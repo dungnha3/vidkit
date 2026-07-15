@@ -1,3 +1,6 @@
+// This file's `resolveStrategy` logic is now handled by the Extractor Provider.
+// The domain blocklist is still valid and used.
+
 import type { ExtractionStrategy } from '../types/extract.types.js';
 
 /**
@@ -13,12 +16,6 @@ export const DEFAULT_BLOCKED_DOMAINS: readonly string[] = [
   'primevideo.com',
   'spotify.com',
 ];
-
-/** yt-dlp friendly sites. */
-const YTDLP_DOMAINS: readonly string[] = ['tiktok.com', 'twitter.com', 'x.com', 'vimeo.com'];
-
-/** Sites that usually need a WebView session cookie. */
-const COOKIE_DOMAINS: readonly string[] = ['instagram.com', 'facebook.com', 'fb.watch'];
 
 /** Extract a normalized lowercase hostname from a URL. Returns null if invalid. */
 export function getHostname(rawUrl: string): string | null {
@@ -42,12 +39,4 @@ function hostMatches(host: string, domain: string): boolean {
 export function isBlockedDomain(host: string, extra: readonly string[] = []): boolean {
   const all = [...DEFAULT_BLOCKED_DOMAINS, ...extra];
   return all.some((d) => d.length > 0 && hostMatches(host, d));
-}
-
-/** Pick a default extraction strategy for a host. */
-export function resolveStrategy(host: string, extra: readonly string[] = []): ExtractionStrategy {
-  if (isBlockedDomain(host, extra)) return 'blocked';
-  if (COOKIE_DOMAINS.some((d) => hostMatches(host, d))) return 'ytdlp_with_cookies';
-  if (YTDLP_DOMAINS.some((d) => hostMatches(host, d))) return 'ytdlp';
-  return 'html_parse';
 }

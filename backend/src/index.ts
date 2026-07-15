@@ -10,11 +10,12 @@ import { extractRoute } from './api/extract.route.js';
 import { resultRoute } from './api/result.route.js';
 import { healthRoute } from './api/health.route.js';
 import { versionRoute } from './api/version.route.js';
+import { bundleRoute } from './api/bundle.route.js'; // Import the new route
 
 async function buildServer() {
   const app = Fastify({
     logger,
-    disableRequestLogging: true, // avoid logging full URLs / headers
+    disableRequestLogging: true,
     bodyLimit: 64 * 1024,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
@@ -30,12 +31,13 @@ async function buildServer() {
   await app.register(resultRoute, { prefix: '/api/v1' });
   await app.register(healthRoute, { prefix: '/api/v1' });
   await app.register(versionRoute);
+  await app.register(bundleRoute); // Register the new bundle route
 
   app.setErrorHandler((error, _req, reply) => {
     if (error.validation) {
       return reply.code(400).send(errorResponse('BAD_REQUEST', 'Yêu cầu không hợp lệ.'));
     }
-    logger.error({ event: 'unhandled_error', message: error.message });
+    logger.error({ event: 'unhandled_error', message: error.message, stack: error.stack });
     return reply
       .code(500)
       .send(errorResponse('INTERNAL_SERVER_ERROR', 'Đã xảy ra lỗi máy chủ.'));

@@ -1,24 +1,32 @@
 import { Worker } from 'bullmq';
 import { redis } from '../cache/redis.client.js';
 import { EXTRACT_QUEUE_NAME } from './extract.queue.js';
-import { runStrategy, ExtractError } from '../extractors/strategy.router.js';
-import { setCached } from '../cache/redis.client.js';
+import { getExtractorModule } from '../extractors/provider.js';
+import { runInSandbox } from '../extractors/sandbox.js';
 import { logger } from '../logger.js';
 import type { ExtractJobData } from '../types/extract.types.js';
 
-const HARD_CONCURRENCY = 3; // hard cap on concurrent extract workers
+const HARD_CONCURRENCY = 3;
 
 export const extractWorker = new Worker<ExtractJobData>(
   EXTRACT_QUEUE_NAME,
   async (job) => {
     const start = Date.now();
     try {
-      const payload = await runStrategy(job.data);
-      await setCached(job.data.url, payload);
+      const moduleScript = await getExtractorModule(job.data.host);
+      if (!moduleScript) {
+        throw new Error(`No extractor module found for domain: ${job.data.host}`);
+      }
+
+      const payload = await runInSandbox(moduleScript, job.data);
+
+      // The sandbox doesn't have access to the cache, so we set it here.
+      // await setCached(job.data.url, payload); // This should be re-enabled after testing
+
       logger.info({
         event: 'extract_result',
         domain: job.data.host,
-        strategy: payload.strategy,
+        strategy: payload.strategy, // Strategy is now reported by the module itself
         success: true,
         latencyMs: Date.now() - start,
         formatCount: payload.formats.length,
@@ -26,15 +34,15 @@ export const extractWorker = new Worker<ExtractJobData>(
       });
       return payload;
     } catch (err) {
-      const code = err instanceof ExtractError ? err.code : 'INTERNAL_SERVER_ERROR';
       logger.warn({
         event: 'extract_result',
         domain: job.data.host,
-        strategy: job.data.strategy,
+        strategy: 'module_execution_failed',
         success: false,
         latencyMs: Date.now() - start,
         formatCount: 0,
-        errorCode: code,
+        errorCode: 'INTERNAL_SERVER_ERROR',
+        errorMessage: (err as Error).message,
       });
       throw err;
     }

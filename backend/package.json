@@ -7,19 +7,21 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "npm run bundle && tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "dev": "node --watch --import tsx src/index.ts",
     "worker": "node --import tsx src/queue/extract.worker.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --ext .ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "bundle": "node scripts/bundle-extractors.js"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
     "@fastify/helmet": "^12.0.1",
     "@fastify/rate-limit": "^10.1.1",
+    "@fastify/static": "^7.0.4",
     "@fastify/type-provider-typebox": "^5.0.0",
     "@sinclair/typebox": "^0.33.17",
     "axios": "^1.7.7",
@@ -28,6 +30,7 @@
     "fastify": "^5.1.0",
     "firebase-admin": "^12.7.0",
     "ioredis": "^5.4.1",
+    "lru-cache": "^11.0.0",
     "pino": "^9.5.0",
     "zod": "^3.23.8"
   },

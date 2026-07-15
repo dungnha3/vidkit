@@ -14,12 +14,13 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  // New environment variable for the bundle URL
+  EXTRACTOR_BUNDLE_URL: z.string().url().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  // Do not print values; only the offending keys.
   const keys = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
   throw new Error(`Invalid environment configuration. Check: ${keys}`);
 }

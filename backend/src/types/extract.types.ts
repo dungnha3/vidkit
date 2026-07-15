@@ -1,11 +1,8 @@
-export type ExtractionStrategy =
-  | 'direct_url'
-  | 'html_parse'
-  | 'ytdlp'
-  | 'ytdlp_with_cookies'
-  | 'blocked';
+// Strategy is now a string, as it's dynamically reported by the module.
+export type ExtractionStrategy = string;
 
 /** Header names allowed to be replayed by the client. */
+// ... (rest of the file is unchanged)
 export const REPLAY_HEADER_WHITELIST = [
   'authorization',
   'cookie',
@@ -23,7 +20,7 @@ export interface ExtractFormat {
   quality: string;
   ext: string;
   url: string;
-  size: number | null;
+  size?: number | null;
   isHLS: boolean;
   replayHeaders?: Partial<Record<ReplayHeaderName, string>>;
   signatureExpiry?: string;
@@ -37,10 +34,10 @@ export interface ExtractPayload {
   formats: ExtractFormat[];
 }
 
+// Job data no longer needs a predefined strategy
 export interface ExtractJobData {
   url: string;
   host: string;
-  strategy: ExtractionStrategy;
   cookies?: string;
   referer?: string;
   userAgent?: string;

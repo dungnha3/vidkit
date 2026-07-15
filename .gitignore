@@ -1,0 +1,53 @@
+# === Generated / Build ===
+node_modules/
+dist/
+
+# === IDE ===
+.idea/
+*.iml
+*.swp
+*.swo
+
+# === OS ===
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# === Env ===
+.env
+.env.local
+
+# === Logs ===
+*.log
+
+# === Flutter / Dart ===
+.dart_tool/
+.pub-cache/
+.pub/
+.flutter-plugins-dependencies
+**/doc/api/
+**/ios/Flutter/.last_build_id
+
+# === Android build cache ===
+**/android/.gradle/
+**/android/build/
+**/android/local.properties
+
+# === iOS ===
+**/ios/Pods/
+**/ios/build/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+
+# === macOS ===
+**/macos/Pods/
+**/macos/build/
+
+# === Linux ===
+**/linux/flutter/ephemeral/
+
+# === Coverage ===
+coverage/
+
+# === Temp ===
+tmp/
