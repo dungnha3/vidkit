@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../config/app_config.dart';
 import '../providers/app_providers.dart';
+import '../services/backend_api.dart';
 
 class BrowserScreen extends ConsumerStatefulWidget {
   const BrowserScreen({super.key});
@@ -19,6 +21,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   InAppWebViewController? _webViewController;
   final _urlController = TextEditingController();
   StreamSubscription? _progressSubscription;
+  final BackendApiService _backendApi = BackendApiService();
+  bool _backendExtractAttempted = false;
 
   @override
   void initState() {
@@ -56,6 +60,39 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       id: taskId, url: url, title: title, progress: 0, status: 'starting',
     ));
     _channel.invokeMethod('startDownload', {'url': url});
+  }
+
+  Future<void> _tryBackendExtract(String pageUrl) async {
+    if (_backendExtractAttempted) return;
+    _backendExtractAttempted = true;
+
+    final detected = ref.read(detectedMediaProvider);
+    if (detected.isNotEmpty) return; // already found media via interception
+
+    final result = await _backendApi.extract(pageUrl, referer: pageUrl);
+
+    if (result.formats != null && result.formats!.isNotEmpty) {
+      for (final fmt in result.formats!) {
+        ref.read(detectedMediaProvider.notifier).add(fmt.url);
+      }
+      return;
+    }
+
+    if (result.jobId != null) {
+      // Poll for async result
+      final start = DateTime.now();
+      while (DateTime.now().difference(start).inMilliseconds < AppConfig.maxPollTimeMs) {
+        await Future.delayed(const Duration(milliseconds: AppConfig.pollIntervalMs));
+        final pollResult = await _backendApi.pollResult(result.jobId!);
+        if (pollResult.formats != null && pollResult.formats!.isNotEmpty) {
+          for (final fmt in pollResult.formats!) {
+            ref.read(detectedMediaProvider.notifier).add(fmt.url);
+          }
+          return;
+        }
+        if (pollResult.jobId == null) return; // failed or completed without formats
+      }
+    }
   }
 
   @override
@@ -97,6 +134,15 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               initialUrlRequest: URLRequest(url: WebUri('https://www.w3schools.com/html/html5_video.asp')),
               initialSettings: InAppWebViewSettings(useShouldInterceptRequest: true),
               onWebViewCreated: (controller) => _webViewController = controller,
+              onLoadStop: (controller, url) {
+                if (url != null) {
+                  _urlController.text = url.toString();
+                  _backendExtractAttempted = false;
+                  Future.delayed(const Duration(seconds: 2), () {
+                    _tryBackendExtract(url.toString());
+                  });
+                }
+              },
               shouldInterceptRequest: (controller, request) async {
                 final url = request.url.toString().toLowerCase();
                 final contentType = request.headers?['Content-Type']?.toLowerCase() ?? '';
