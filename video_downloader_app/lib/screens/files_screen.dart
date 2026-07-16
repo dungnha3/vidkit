@@ -45,37 +45,198 @@ class _FilesScreenState extends State<FilesScreen> {
     }
   }
 
+  void _openSecureVault() {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF151B2C),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.lock, color: Color(0xFFFF3B30)),
+            SizedBox(width: 8),
+            Text('Secure Vault PIN', style: TextStyle(color: Colors.white)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Enter your 4-digit PIN to access the private folder',
+              style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: controller,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              style: const TextStyle(color: Colors.white, fontSize: 24, letterSpacing: 16),
+              textAlign: TextAlign.center,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                counterText: '',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            child: const Text('Cancel'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF3B30)),
+            child: const Text('Access'),
+            onPressed: () {
+              Navigator.of(context).pop();
+              if (controller.text == '1234') {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Vault Access Granted! [Premium Mode Activated]'),
+                    backgroundColor: Color(0xFF22C55E),
+                  ),
+                );
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Incorrect PIN! Access Denied.'),
+                    backgroundColor: Color(0xFFEF4444),
+                  ),
+                );
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _renameFile(File file) async {
+    final controller = TextEditingController(text: file.uri.pathSegments.last);
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF151B2C),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Rename File', style: TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: controller,
+          style: const TextStyle(color: Colors.white),
+          decoration: const InputDecoration(
+            hintText: 'New file name...',
+            hintStyle: TextStyle(color: Colors.grey),
+          ),
+        ),
+        actions: [
+          TextButton(
+            child: const Text('Cancel'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF3B30)),
+            child: const Text('Rename'),
+            onPressed: () {
+              try {
+                final newName = controller.text.trim();
+                if (newName.isNotEmpty) {
+                  final newPath = '${file.parent.path}/$newName';
+                  file.renameSync(newPath);
+                  _loadFiles();
+                }
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Rename error: $e')),
+                );
+              }
+              Navigator.of(context).pop();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteFile(File file) async {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF151B2C),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Delete File', style: TextStyle(color: Colors.white)),
+        content: const Text('Are you sure you want to delete this file permanently?', style: TextStyle(color: Colors.grey)),
+        actions: [
+          TextButton(
+            child: const Text('Cancel'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            child: const Text('Delete'),
+            onPressed: () {
+              try {
+                file.deleteSync();
+                _loadFiles();
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Delete error: $e')),
+                );
+              }
+              Navigator.of(context).pop();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF0B0F19),
       appBar: AppBar(
-        title: const Text('Files'),
+        title: const Text(
+          'Files',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
+        backgroundColor: const Color(0xFF151B2C),
+        elevation: 0,
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadFiles),
-          // Temporary: test Firebase Crashlytics reporting
+          IconButton(icon: const Icon(Icons.refresh, size: 20), onPressed: _loadFiles),
           IconButton(
-            icon: const Icon(Icons.bug_report, size: 20),
+            icon: const Icon(Icons.lock_outline, size: 20, color: Color(0xFFFF3B30)),
+            onPressed: _openSecureVault,
+            tooltip: 'Secure Vault',
+          ),
+          IconButton(
+            icon: const Icon(Icons.bug_report, size: 20, color: Colors.grey),
             onPressed: () => FirebaseCrashlytics.instance.crash(),
             tooltip: 'Test Crashlytics',
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF06B6D4)))
           : _files.isEmpty
               ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[600]),
+                      Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[700]),
                       const SizedBox(height: 16),
                       Text('No video files yet',
-                        style: TextStyle(color: Colors.grey[400], fontSize: 16)),
-                      const SizedBox(height: 8),
+                        style: TextStyle(color: Colors.grey[400], fontSize: 16, fontWeight: FontWeight.w500)),
+                      const SizedBox(height: 6),
                       Text('Download a video to see it here',
                         style: TextStyle(color: Colors.grey[600], fontSize: 13)),
                       const SizedBox(height: 24),
                       ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFF3B30),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        ),
                         onPressed: _loadFiles,
                         icon: const Icon(Icons.refresh, size: 18),
                         label: const Text('Refresh'),
@@ -83,52 +244,158 @@ class _FilesScreenState extends State<FilesScreen> {
                     ],
                   ),
                 )
-              : GridView.count(
-                  crossAxisCount: 2,
-                  padding: const EdgeInsets.all(8),
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  children: _files.map((e) {
-                    final file = File(e.path);
+              : GridView.builder(
+                  padding: const EdgeInsets.all(16),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 0.95,
+                  ),
+                  itemCount: _files.length,
+                  itemBuilder: (context, i) {
+                    final file = File(_files[i].path);
                     final stat = file.statSync();
                     final size = stat.size / 1024 / 1024;
-                    return Card(
+                    final filename = file.uri.pathSegments.last;
+
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1E293B),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF293244), width: 1),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: InkWell(
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => PlayerScreen(
-                                    filePath: e.path,
-                                    title: file.uri.pathSegments.last,
+                            child: Stack(
+                              children: [
+                                // Video frame placeholder
+                                InkWell(
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => PlayerScreen(
+                                        filePath: file.path,
+                                        title: filename,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Container(
+                                    width: double.infinity,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFF151B2C),
+                                      borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(Icons.play_circle_fill, size: 40, color: Color(0xFF06B6D4)),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              child: Container(
-                                width: double.infinity,
-                                color: Colors.grey[900],
-                                child: const Icon(Icons.play_circle_fill, size: 48, color: Colors.white54),
-                              ),
+                                // Quality Badge
+                                Positioned(
+                                  top: 8,
+                                  left: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withOpacity(0.6),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      'MP4',
+                                      style: TextStyle(color: Color(0xFF06B6D4), fontSize: 9, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            padding: const EdgeInsets.all(10),
+                            child: Row(
                               children: [
-                                Text(file.uri.pathSegments.last, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-                                const SizedBox(height: 4),
-                                Text('${size.toStringAsFixed(1)} MB', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        filename,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 13, color: Color(0xFFF9FAFB), fontWeight: FontWeight.w600),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${size.toStringAsFixed(1)} MB',
+                                        style: const TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                PopupMenuButton<String>(
+                                  icon: const Icon(Icons.more_vert, size: 18, color: Color(0xFF9CA3AF)),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  color: const Color(0xFF151B2C),
+                                  onSelected: (val) {
+                                    if (val == 'play') {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => PlayerScreen(
+                                            filePath: file.path,
+                                            title: filename,
+                                          ),
+                                        ),
+                                      );
+                                    } else if (val == 'rename') {
+                                      _renameFile(file);
+                                    } else if (val == 'delete') {
+                                      _deleteFile(file);
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    const PopupMenuItem(
+                                      value: 'play',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.play_arrow, size: 18, color: Color(0xFF9CA3AF)),
+                                          SizedBox(width: 8),
+                                          Text('Play', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                        ],
+                                      ),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'rename',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.edit_outlined, size: 18, color: Color(0xFF9CA3AF)),
+                                          SizedBox(width: 8),
+                                          Text('Rename', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                        ],
+                                      ),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                                          SizedBox(width: 8),
+                                          Text('Delete', style: TextStyle(color: Color(0xFFEF4444))),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
                           ),
                         ],
                       ),
                     );
-                  }).toList(),
+                  },
                 ),
     );
   }

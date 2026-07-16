@@ -11,6 +11,7 @@ import 'firebase_options.dart';
 import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
 import 'screens/files_screen.dart';
+import 'providers/app_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -79,29 +80,24 @@ class VideoDowloadApp extends StatelessWidget {
   }
 }
 
-class MainShell extends StatefulWidget {
+class MainShell extends ConsumerWidget {
   const MainShell({super.key});
 
-  @override
-  State<MainShell> createState() => _MainShellState();
-}
-
-class _MainShellState extends State<MainShell> {
-  int _currentIndex = 0;
-
-  final _screens = const [
+  static const _screens = [
     BrowserScreen(),
     DownloadsScreen(),
     FilesScreen(),
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentIndex = ref.watch(tabIndexProvider);
+
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: _screens[currentIndex],
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (i) => setState(() => _currentIndex = i),
+        selectedIndex: currentIndex,
+        onDestinationSelected: (i) => ref.read(tabIndexProvider.notifier).setIndex(i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.language), label: 'Browser'),
           NavigationDestination(icon: Icon(Icons.download), label: 'Downloads'),

@@ -51,8 +51,8 @@ void main() {
       expect(find.text('Big Buck Bunny'), findsOneWidget);
       expect(find.text('Sample Video'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
-      expect(find.byIcon(Icons.hourglass_empty), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+      expect(find.byIcon(Icons.downloading), findsOneWidget);
     });
 
     testWidgets('should show pending state without progress bar', (tester) async {

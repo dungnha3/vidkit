@@ -112,3 +112,30 @@ Mục tiêu: Đưa mô hình kiếm tiền (Ads & Subscriptions) vào app, phân
         -   Nếu là `Free`: giới hạn 1 thẻ trình duyệt, chất lượng tối đa 720p (muốn 1080p phải xem Rewarded Ad), download đơn luồng, không cho vào Vault.
         -   Nếu là `Pro` (hoặc đã xem Rewarded Ad): Mở khóa toàn bộ giới hạn, tải đa luồng (8 luồng OkHttp), ẩn quảng cáo.
     -   *Verification:* Giả lập trạng thái Free/Pro và xác nhận các giới hạn hoạt động đúng đắn trên UI và engine tải native.
+-   [ ] **Task 7.8 — Gesture Player Controls (Vuốt điều khiển)**
+    -   *Implementation Hint:* Sử dụng `GestureDetector` bọc `Video` widget. Tích hợp `screen_brightness` và `volume_controller` để điều khiển bằng cử chỉ vuốt dọc.
+    -   *Verification:* Chạy thử nghiệm vuốt trên Player, xác nhận HUD hiển thị đúng phần trăm độ sáng/âm lượng tương ứng.
+-   [ ] **Task 7.9 — Picture-in-Picture (PiP) & Background Audio**
+    -   *Implementation Hint:* Cấu hình `supportPictureInPicture` trên AndroidManifest. Gọi native method channel bật PiP. Bật audio background service cho `media_kit`.
+    -   *Verification:* Nhấn nút Home khi đang phát video, xác nhận app chuyển về dạng cửa sổ nhỏ PiP hoặc nhạc vẫn tiếp tục phát khi tắt màn hình.
+-   [ ] **Task 7.10 — Decoy Vault PIN (Mã PIN ngụy trang)**
+    -   *Implementation Hint:* Lưu thêm `decoy_pin` trong secure storage. Kiểm tra mã PIN đầu vào: nếu trùng decoy pin -> điều hướng tới thư mục tệp tin ảo trống.
+    -   *Verification:* Nhập mã PIN thật hiển thị đúng file đã tải. Nhập mã PIN giả hiển thị kho trống ngụy trang.
+-   [ ] **Task 7.11 — Batch Grabber (Tải hàng loạt)**
+    -   *Implementation Hint:* Chạy script evaluate Javascript quét các thẻ `<img>` và `<video>` để lấy link, hiển thị bottom sheet dạng grid có checkbox.
+    -   *Verification:* Mở trang test ảnh/video, nhấn quét hàng loạt, chọn 3 mục và xác nhận 3 tệp được đẩy đồng thời vào hàng đợi tải xuống.
+-   [ ] **Task 7.12 — Tách âm thanh offline (Extract Audio M4A/MP3)**
+    -   *Implementation Hint:* Dùng `ffmpeg_kit_flutter` gọi CLI tách âm thanh không nén video. Lưu tệp `.m4a` hoặc `.mp3` kết quả vào Files.
+    -   *Verification:* Chọn video đã tải, nhấn "Extract Audio", kiểm tra tệp âm thanh đầu ra phát bình thường và hiển thị trong danh sách.
+-   [ ] **Task 7.13 — Subtitle Downloader & Display**
+    -   *Implementation Hint:* Tải tệp phụ đề (.srt/.vtt) từ web nguồn và nạp vào player thông qua `SubtitleTrack` của `media_kit`.
+    -   *Verification:* Phát video có phụ đề, chọn bật phụ đề, kiểm tra text hiển thị đồng bộ thời gian trên màn hình.
+-   [ ] **Task 7.14 — battery Optimization Ignore Dialog**
+    -   *Implementation Hint:* Sử dụng package `permission_handler` hoặc native channel gọi Intent `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
+    -   *Verification:* Mở app lần đầu, tải file > 100MB, kiểm tra dialog hướng dẫn tắt tối ưu pin hiển thị chuẩn xác.
+-   [ ] **Task 7.15 — Lịch sử duyệt web & Trình quản lý Bookmarks UI**
+    -   *Implementation Hint:* Lưu bookmarks và history vào SQLite, tạo màn hình quản lý UI có tìm kiếm và xóa từng mục hoặc xóa hàng loạt.
+    -   *Verification:* Thêm trang yêu thích, mở lịch sử, xác nhận các trang lưu chính xác và xóa được.
+-   [ ] **Task 7.16 — Micro-animations & Shimmer Loaders**
+    -   *Implementation Hint:* Tích hợp hiệu ứng phồng nhẹ (Pulse) trên FAB, co giãn (scale) khi chạm nút và skeletal shimmer khi đang tải dữ liệu.
+    -   *Verification:* Kiểm tra độ nảy của checkmark khi hoàn thành tải và shimmer khi quét danh sách files rỗng.

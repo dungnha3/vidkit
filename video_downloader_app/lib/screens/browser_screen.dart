@@ -24,6 +24,11 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   final BackendApiService _backendApi = BackendApiService();
   bool _backendExtractAttempted = false;
 
+  bool _canGoBack = false;
+  bool _canGoForward = false;
+  bool _isLoading = false;
+  bool _isDesktopMode = false;
+
   @override
   void initState() {
     super.initState();
@@ -95,6 +100,21 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     }
   }
 
+  void _loadUrl(String value) {
+    String targetUrl = value.trim();
+    if (targetUrl.isEmpty) return;
+    if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
+      if (targetUrl.contains('.') && !targetUrl.contains(' ')) {
+        targetUrl = 'https://$targetUrl';
+      } else {
+        targetUrl = 'https://www.google.com/search?q=${Uri.encodeComponent(targetUrl)}';
+      }
+    }
+    _webViewController?.loadUrl(
+      urlRequest: URLRequest(url: WebUri(targetUrl)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final detectedMedia = ref.watch(detectedMediaProvider);
@@ -102,22 +122,163 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: TextField(
-          controller: _urlController,
-          decoration: InputDecoration(
-            hintText: 'Enter URL...',
-            filled: true,
-            fillColor: Theme.of(context).colorScheme.surface,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          ),
-          textInputAction: TextInputAction.go,
-          onSubmitted: (url) {
-            _webViewController?.loadUrl(
-              urlRequest: URLRequest(url: WebUri(url)),
-            );
-          },
+        leadingWidth: 84,
+        leading: Row(
+          children: [
+            IconButton(
+              icon: Icon(
+                Icons.arrow_back,
+                size: 20,
+                color: _canGoBack ? Colors.white : Colors.grey[700],
+              ),
+              onPressed: _canGoBack
+                  ? () => _webViewController?.goBack()
+                  : null,
+            ),
+            IconButton(
+              icon: const Icon(Icons.home, size: 20),
+              onPressed: () {
+                _webViewController?.loadUrl(
+                  urlRequest: URLRequest(url: WebUri('https://www.google.com')),
+                );
+              },
+            ),
+          ],
         ),
+        title: Container(
+          height: 40,
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(left: 10, right: 6),
+                child: Icon(Icons.lock, size: 14, color: Color(0xFF9CA3AF)),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _urlController,
+                  style: const TextStyle(fontSize: 14, color: Colors.white),
+                  decoration: const InputDecoration(
+                    hintText: 'Search or enter URL...',
+                    hintStyle: TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  textInputAction: TextInputAction.go,
+                  onSubmitted: _loadUrl,
+                ),
+              ),
+              if (_isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF06B6D4)),
+                  ),
+                )
+              else
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  icon: const Icon(Icons.refresh, size: 18, color: Color(0xFF9CA3AF)),
+                  onPressed: () {
+                    _webViewController?.reload();
+                  },
+                ),
+              const SizedBox(width: 8),
+            ],
+          ),
+        ),
+        actions: [
+          IconButton(
+            icon: Icon(
+              Icons.arrow_forward,
+              size: 20,
+              color: _canGoForward ? Colors.white : Colors.grey[700],
+            ),
+            onPressed: _canGoForward
+                ? () => _webViewController?.goForward()
+                : null,
+          ),
+          GestureDetector(
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Multi-tab is locked for Free users')),
+              );
+            },
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFFF9FAFB), width: 1.5),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text(
+                '1',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFFF9FAFB)),
+              ),
+            ),
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, size: 20),
+            color: const Color(0xFF151B2C),
+            onSelected: (value) async {
+              if (value == 'clear') {
+                await InAppWebViewController.clearAllCache();
+                final cookieManager = CookieManager.instance();
+                await cookieManager.deleteAllCookies();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Cache & cookies cleared successfully')),
+                  );
+                }
+              } else if (value == 'desktop') {
+                setState(() {
+                  _isDesktopMode = !_isDesktopMode;
+                });
+                final desktopUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+                await _webViewController?.setSettings(
+                  settings: InAppWebViewSettings(
+                    userAgent: _isDesktopMode ? desktopUA : "",
+                    preferredContentMode: _isDesktopMode ? UserPreferredContentMode.DESKTOP : UserPreferredContentMode.MOBILE,
+                  ),
+                );
+                _webViewController?.reload();
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'desktop',
+                child: Row(
+                  children: [
+                    Icon(
+                      _isDesktopMode ? Icons.check_box : Icons.check_box_outline_blank,
+                      size: 18,
+                      color: const Color(0xFF9CA3AF),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('Desktop site', style: TextStyle(color: Color(0xFFF9FAFB))),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'clear',
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline, size: 18, color: Color(0xFF9CA3AF)),
+                    SizedBox(width: 8),
+                    Text('Clear cache', style: TextStyle(color: Color(0xFFF9FAFB))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       floatingActionButton: detectedMedia.isNotEmpty
           ? FloatingActionButton.extended(
@@ -131,10 +292,18 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
           Expanded(
             flex: 3,
             child: InAppWebView(
-              initialUrlRequest: URLRequest(url: WebUri('https://www.w3schools.com/html/html5_video.asp')),
+              initialUrlRequest: URLRequest(url: WebUri('https://www.google.com')),
               initialSettings: InAppWebViewSettings(useShouldInterceptRequest: true),
-              onWebViewCreated: (controller) => _webViewController = controller,
-              onLoadStop: (controller, url) {
+              onWebViewCreated: (controller) {
+                _webViewController = controller;
+                ref.read(webViewControllerProvider.notifier).setController(controller);
+              },
+              onLoadStart: (controller, url) {
+                setState(() {
+                  _isLoading = true;
+                });
+              },
+              onLoadStop: (controller, url) async {
                 if (url != null) {
                   _urlController.text = url.toString();
                   _backendExtractAttempted = false;
@@ -142,6 +311,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                     _tryBackendExtract(url.toString());
                   });
                 }
+                final canBack = await controller.canGoBack();
+                final canForward = await controller.canGoForward();
+                setState(() {
+                  _isLoading = false;
+                  _canGoBack = canBack;
+                  _canGoForward = canForward;
+                });
               },
               shouldInterceptRequest: (controller, request) async {
                 final url = request.url.toString().toLowerCase();

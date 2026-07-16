@@ -24,7 +24,7 @@
 - **Buttons (Pills/Medium):** `borderRadius: 8px` hoặc `20px` (full pill cho CTA lớn).
 - **Cards/Containers:** `borderRadius: 12px` để đồng bộ góc bo.
 - **Bottom Sheets:** `borderRadius: BorderRadius.vertical(top: Radius.circular(20))`
-- **Banned:** Không dùng `backdrop-filter` kính mờ quá mức trên thiết bị di động để tránh gây giật/lag. Ưu tiên các khối màu phẳng/rắn (Solid) nhưng có viền mỏng (`1px` `#293244`) để tăng độ tương tương phản.
+- **Banned:** Không dùng `backdrop-filter` kính mờ quá mức trên thiết bị di động để tránh gây giật/lag. Ưu tiên các khối màu phẳng/rắn (Solid) nhưng có viền mỏng (`1px` `#293244`) để tăng độ tương phản.
 
 ---
 
