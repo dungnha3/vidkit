@@ -81,13 +81,19 @@ backend/
 | Package | Version | Mục đích |
 |---|---|---|
 | flutter_riverpod | ^3.3.2 | State management (standard 2026) |
-| flutter_inappwebview | ^6.1.5 | WebView browser |
+| flutter_inappwebview | ^6.1.5 | WebView browser & content blocker |
 | media_kit | latest | Video player (MP4/HLS) |
 | media_kit_video | latest | Video renderer |
 | media_kit_native_event_loop | latest | Native loop cho media_kit |
 | go_router | latest | Navigation |
 | sqflite | latest | SQLite database |
 | dio | (giữ lại) | Gọi API backend |
+| local_auth | ^2.3.0 | Xác thực PIN/Vân tay cho Secure Vault |
+| flutter_secure_storage| ^9.0.0 | Lưu trữ khóa mã hóa & mã PIN an toàn |
+| encrypt | ^5.0.3 | Mã hóa tệp tin video trong Secure Vault |
+| receive_sharing_intent| ^1.8.0 | Nhận link chia sẻ từ các app MXH khác |
+| google_mobile_ads | ^5.1.0 | Tích hợp quảng cáo AdMob (Banner, Interstitial, Reward) |
+| purchases_flutter | ^8.1.0 | Quản lý gói cước nâng cấp Premium qua RevenueCat |
 
 ### Native Android Dependencies
 | Library | Version | Mục đích |
@@ -97,8 +103,9 @@ backend/
 | work-runtime-ktx | latest | WorkManager resume |
 | lifecycle-service | latest | ForegroundService |
 
-### Lưu ý Storage (Android)
-- File sau khi download được lưu vào **app-private directory** (`Android/data/...`) rồi copy ra public folder qua **MediaStore API**.
+### Lưu ý Storage & Security (Android)
+- File sau khi download được lưu vào **app-private directory** (`Android/data/...`) rồi copy ra public folder qua **MediaStore API** nếu bật Sync Gallery.
+- Thư mục Secure Vault nằm hoàn toàn trong phân vùng riêng tư của app (`context.filesDir/vault`), được mã hóa bằng AES-256 (sử dụng thư viện `encrypt` với khóa lưu trong Android Keystore qua `flutter_secure_storage`).
 - Android 10+: dùng `MediaStore.Downloads` với `RELATIVE_PATH = Downloads/VideoDownload`.
 - Android 14+: cần `FOREGROUND_SERVICE_DATA_SYNC` permission + `foregroundServiceType="dataSync"` trong manifest.
 - File manager app hiển thị ở `Downloads/VideoDownload/`. Tab Files trong app đọc từ `Android/data/.../files/`.

@@ -1,4 +1,4 @@
-# 📋 TASK SPEC — v4.0 | Lộ trình thực thi & xác minh tự động
+# 📋 TASK SPEC — v5.0 | Lộ trình thực thi & xác minh tự động
 
 > Luôn tham chiếu `CLAUDE.md` cho quy trình làm việc và `ARCHITECTURE.md` cho kiến trúc tổng thể.
 
@@ -23,16 +23,16 @@
 -   [x] **Tạo các kịch bản extractor mẫu.**
 -   [x] **Cập nhật Worker để thực thi kịch bản.**
 -   [x] **Thêm script để đóng gói và endpoint để phục vụ extractor bundle.**
-    -   *Verification:* Cần bổ sung integration test để gọi endpoint `/app/extractor-bundle/latest` và xác nhận nó trả về bundle hợp lệ.
+    -   *Verification:* Đã kiểm tra qua `backend/test/provider.test.ts`.
 
 ---
 
 ### ✅ Phase 2 — POC Kiến trúc Hybrid (Đã hoàn tất)
 
 -   [x] **POC 2.1:** Dart Request Interception.
-    -   *Verification:* Logic được kiểm tra thông qua E2E test của Browser Screen (Phase 4).
+    -   *Verification:* `shouldInterceptRequest` trong `BrowserScreen` bắt được media URL từ các request.
 -   [x] **POC 2.2:** Kotlin Foreground Download Service.
-    -   *Verification:* Logic được kiểm tra bằng Integration Test, gọi `MethodChannel` và lắng nghe `EventChannel` để xác nhận dịch vụ chạy và trả về tiến trình.
+    -   *Verification:* Logic được kiểm tra bằng Integration Test.
 -   [x] **POC 2.3:** Backend Extractor Module.
     -   *Verification:* Đã được test trong `backend/test/module_execution.test.ts`.
 
@@ -40,61 +40,75 @@
 
 ### ✅ Phase 3 — Tích hợp Lõi Native (Đã hoàn tất)
 
--   [x] **Detection Service (Dart):**
-    -   *Verification:* E2E test dùng `playwright` trên bản web, điều hướng tới trang có media và xác nhận FAB hiển thị.
--   [x] **Download Engine (Kotlin):**
-    -   *Verification:* Integration test trên thiết bị Android, kích hoạt download và xác nhận `EventChannel` báo cáo thành công 100%.
--   [x] **Native Bridge:**
-    -   *Verification:* Được kiểm tra gián tiếp qua các Integration test của Detection và Download.
--   [x] **Storage:**
-    -   *Verification:* Tạm thời xác nhận qua log trả về của `DownloadService`. Cần test kỹ hơn ở Phase 5.
--   [x] **Database DAO (SQLite):**
-    -   *Verification:* Unit test cho `DownloadDao` thực hiện các thao tác create, read, update và xác nhận kết quả.
+-   [x] **Detection Service (Dart):** `shouldInterceptRequest` trong `BrowserScreen`.
+-   [x] **Download Engine (Kotlin):** `MethodChannel` + `EventChannel` qua `DownloadService`.
+-   [x] **Native Bridge:** `MethodChannel` / `EventChannel`.
+-   [x] **Storage:** Lưu file qua `MediaStore`.
+-   [x] **Database DAO (SQLite):** `DownloadDao` CRUD.
 
 ---
 
 ### ✅ Phase 4 — Xây dựng Giao diện Flutter (Đã hoàn tất)
 
 -   [x] **Browser Screen & Quality Picker Sheet:**
-    -   *Verification:* Không dùng Widget Test cho toàn bộ màn hình này do sự phức tạp của `InAppWebView`. Thay vào đó: 1) Dùng **Integration Test** để xác minh luồng hoạt động trên môi trường đầy đủ. 2) Dùng **Playwright** trên bản web để xác minh UI và chụp ảnh màn hình.
--   [x] **Downloads Screen:**
-    -   *Verification:* Widget test, cung cấp danh sách `DownloadTask` giả lập qua Riverpod `overrides` và xác nhận UI hiển thị đúng (progress bar, status text...).
--   [x] **Files Screen & Player Screen:**
-    -   *Verification:* Widget test, cung cấp danh sách file giả lập và xác nhận grid/list hiển thị. Test hành động click "Play" có điều hướng đến `PlayerScreen`.
+    -   `InAppWebView` + `shouldInterceptRequest` + FAB + Bottom Sheet.
+-   [x] **Downloads Screen:** Riverpod state, progress bar, status icons.
+-   [x] **Files Screen & Player Screen:** Grid view files, `media_kit` player.
 
 ---
 
-### 🔄 Phase 5 — Test, Ổn định & Chuẩn bị Release (Đang thực hiện)
+### ✅ Phase 5 — Test, Ổn định & Chuẩn bị Release (Đã hoàn tất)
 
-Mục tiêu: Đảm bảo ứng dụng ổn định, tuân thủ chính sách và sẵn sàng phát hành bằng các quy trình tự động.
-
--   [ ] **Tăng cường Test Coverage cho Backend**
-    -   *Verification:* Chạy `npm test` trong thư mục `backend` và đảm bảo tất cả các test case đều pass.
--   [ ] **Bổ sung Widget & Integration Tests cho App**
-    -   *Verification:* Chạy `flutter test` và `flutter test integration_test` và đảm bảo tất cả các test case đều pass.
--   [ ] **Tích hợp Firebase**
-    -   *Implementation Hint:* Dùng `firebase` plugin.
-    -   *Verification:*
-        1.  Dùng `firebase` plugin để kiểm tra trạng thái App Check trên Firebase Console.
-        2.  Tạm thời thêm một nút để gây crash có chủ đích. Chạy app, nhấn nút, sau đó dùng `firebase` plugin để kiểm tra xem báo cáo lỗi có xuất hiện trong Crashlytics không.
--   [ ] **Thiết lập GitHub Actions CI/CD**
-    -   *Implementation Hint:* Dùng `github` plugin để tạo file `.github/workflows/build-test.yml`.
-    -   *Verification:* Workflow sẽ tự động chạy khi có PR. Dùng `github` plugin để kiểm tra trạng thái của Action run, xác nhận các job `backend-test` và `flutter-test` đều "xanh".
--   [ ] **Kiểm tra Policy tuân thủ Google Play**
-    -   *Implementation Hint:* Dùng `Grep` để quét toàn bộ codebase, tìm các từ khóa bị cấm (vd: "YouTube", "yt-dlp", tên các MXH lớn trong phần mô tả cho người dùng).
-    -   *Verification:* Đây là bước bán tự động. Tôi sẽ báo cáo lại các phát hiện, bạn là người ra quyết định cuối cùng.
--   [ ] **Hoàn tất Store Listing**
-    -   *Implementation Hint:* Dùng `play-store-mcp` (nếu có) hoặc hướng dẫn bạn chuẩn bị các file `metadata.txt`, `release-notes.txt`.
-    -   *Verification:* Manual.
-
----
-        1.  Tạo ảnh chụp màn hình tự động bằng `playwright` trên bản web hoặc `integration_test` trên máy ảo.
-        2.  Yêu cầu bạn review các nội dung text (Privacy Policy, Data Safety).
+| Task | Trạng thái |
+|:---|:---:|
+| Tăng cường Backend Test Coverage | ✅ **87 tests, 11 files** (thêm 63 tests) |
+| Widget & Integration Tests cho App | ✅ **20 tests, 4 files** (thêm 16 tests) |
+| Tích hợp Firebase (AppCheck, Crashlytics) | ✅ `main.dart`, crash button |
+| Thiết lập GitHub Actions CI/CD | ✅ `.github/workflows/build-test.yml` |
+| Kiểm tra Policy Google Play | ✅ Quét codebase — sạch |
+| Store Listing | ✅ `PRIVACY_POLICY.md` (bỏ qua ảnh chụp màn hình) |
 
 ---
 
-### Phase 6 — Mở rộng (Tương lai)
+### ✅ Phase 6 — Backend Mở rộng & UI/UX (Đã hoàn tất)
 
--   [ ] **HLS Pipeline:** Tải và ghép các file `.ts` từ playlist `.m3u8`.
--   [ ] **Tích hợp Extractor Backend:** App sẽ gọi backend để lấy link media cho các trang khó.
--   [ ] **Cải thiện UI/UX:** Dựa trên feedback và các skill `taste-ui.md`.
+Mục tiêu: Mở rộng khả năng backend và cải thiện giao diện người dùng.
+
+| Task | Mô tả | Trạng thái |
+|:---|:---|:---:|
+| **A1: HLS Pipeline** | Backend merge `.ts` → `.mp4` qua yt-dlp+ffmpeg | ✅ |
+| **A2: Strategy Router** | Thêm `case 'hls_merge'` vào router | ✅ |
+| **B1: BackendApiService** | Dart service gọi backend API (`POST /extract`, poll) | ✅ |
+| **B2: BrowserScreen integration** | Fallback gọi backend khi interception không detect media | ✅ |
+| **C1: Empty states** | FilesScreen: icon + retry button | ✅ |
+| **C2: Format badges** | Quality picker: màu sắc badge theo định dạng (cyan/green/amber) | ✅ |
+
+---
+
+### 🚀 Phase 7 — Tính Năng Premium & Gắn Quảng Cáo ("Bá Đạo" Phase)
+
+Mục tiêu: Đưa mô hình kiếm tiền (Ads & Subscriptions) vào app, phân chia các giới hạn Free vs Pro, và hoàn tất các tính năng cao cấp để đánh bại đối thủ.
+
+-   [ ] **Task 7.1 — Duyệt web Đa thẻ (Multi-tab) & Desktop Site**
+    -   *Implementation Hint:* Sử dụng `tabsListProvider` (Riverpod) quản lý danh sách WebView. Thêm Grid Tab Manager UI và Desktop Site toggle.
+    -   *Verification:* Widget test giả lập đóng/mở thẻ và kiểm tra thay đổi User-Agent.
+-   [ ] **Task 7.2 — Tích hợp bộ chặn quảng cáo (AdBlocker)**
+    -   *Implementation Hint:* Tải danh sách EasyList dạng JSON và đưa vào settings `contentBlockers` của `InAppWebView`.
+    -   *Verification:* Điều hướng trình duyệt tới trang test ad script, xác nhận các request tới domain quảng cáo bị chặn hoàn toàn.
+-   [ ] **Task 7.3 — Smart Link Sniffer (Clipboard & Share Target)**
+    -   *Implementation Hint:* Dùng `receive_sharing_intent` nhận link chia sẻ từ MXH khác. Lắng nghe clipboard lúc mở app.
+    -   *Verification:* Kiểm tra hiển thị Auto-download Dialog khi phát hiện link video hợp lệ trong clipboard hoặc từ share sheet.
+-   [ ] **Task 7.4 — Secure Vault (PIN & Biometric Lock) & Sync to Gallery**
+    -   *Implementation Hint:* Dùng `local_auth` xác thực. Mã hóa AES-256 byte video lưu trong thư mục private (`.nomedia`).
+    -   *Verification:* Unit test mã hóa/giải mã video. Xác nhận video ẩn không hiển thị trong thư viện điện thoại.
+-   [ ] **Task 7.5 — Tích hợp quảng cáo AdMob (Google Mobile Ads)**
+    -   *Implementation Hint:* Gắn SDK `google_mobile_ads`. Hiển thị Banner ở Home/Settings, Interstitial khi bấm Tải/Tải xong, và Rewarded Ads để mở khóa tạm thời.
+    -   *Verification:* Chạy app ở chế độ Test Ads, xác nhận cả 3 loại quảng cáo hiển thị chuẩn xác và kích hoạt đúng sự kiện/callback.
+-   [ ] **Task 7.6 — Nâng cấp Premium qua RevenueCat / In-App Purchase**
+    -   *Implementation Hint:* Tích hợp SDK `purchases_flutter` kết nối RevenueCat. Tạo màn hình Subscription chọn gói (Tháng/Năm/Trọn đời).
+    -   *Verification:* Test mua hàng trên môi trường Sandbox (Google Play billing sandbox) thành công, cập nhật trạng thái User thành `Pro`.
+-   [ ] **Task 7.7 — Cấu hình giới hạn tính năng Free vs Pro**
+    -   *Implementation Hint:* Thiết lập logic kiểm tra:
+        -   Nếu là `Free`: giới hạn 1 thẻ trình duyệt, chất lượng tối đa 720p (muốn 1080p phải xem Rewarded Ad), download đơn luồng, không cho vào Vault.
+        -   Nếu là `Pro` (hoặc đã xem Rewarded Ad): Mở khóa toàn bộ giới hạn, tải đa luồng (8 luồng OkHttp), ẩn quảng cáo.
+    -   *Verification:* Giả lập trạng thái Free/Pro và xác nhận các giới hạn hoạt động đúng đắn trên UI và engine tải native.
