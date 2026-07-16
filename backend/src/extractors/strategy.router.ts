@@ -1,6 +1,7 @@
 import type { ExtractPayload } from '../types/extract.types.js';
 import type { ExtractJobData } from '../types/extract.types.js';
 import { extractWithYtdlp, YtdlpError } from './ytdlp.extractor.js';
+import { extractHls } from './hls.extractor.js';
 import { extractWithHtml, HtmlParseError } from './html.extractor.js';
 import type { ErrorCode } from '../types/api.types.js';
 
@@ -44,6 +45,9 @@ export async function runStrategy(job: ExtractJobData): Promise<ExtractPayload> 
             },
           ],
         };
+
+      case 'hls_merge':
+        return await extractHls(job.url);
 
       case 'html_parse':
       default:
