@@ -1,0 +1,15 @@
+{
+  "name": "video_downloader_app_tests",
+  "version": "1.0.0",
+  "description": "E2E tests for the web version of the video downloader app.",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.61.1"
+  }
+}
