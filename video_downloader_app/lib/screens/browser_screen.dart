@@ -5,6 +5,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_config.dart';
 import '../providers/app_providers.dart';
+import '../services/adblock_manager.dart';
 import '../services/backend_api.dart';
 
 class BrowserScreen extends ConsumerStatefulWidget {
@@ -320,6 +321,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                 });
               },
               shouldInterceptRequest: (controller, request) async {
+                // AdBlock: block known ad domains
+                if (AdBlockManager.isBlocked(request.url.toString())) return null;
                 final url = request.url.toString().toLowerCase();
                 final contentType = request.headers?['Content-Type']?.toLowerCase() ?? '';
 
