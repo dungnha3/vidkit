@@ -12,6 +12,7 @@ import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
 import 'screens/files_screen.dart';
 import 'providers/app_providers.dart';
+import 'services/clipboard_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -80,8 +81,26 @@ class VideoDowloadApp extends StatelessWidget {
   }
 }
 
-class MainShell extends ConsumerWidget {
+class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
+
+  @override
+  ConsumerState<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends ConsumerState<MainShell> {
+  @override
+  void initState() {
+    super.initState();
+    _checkClipboard();
+  }
+
+  Future<void> _checkClipboard() async {
+    final text = await ClipboardService.getClipboardText();
+    if (text != null && ClipboardService.hasVideoUrl(text) && mounted) {
+      ClipboardService.showDownloadPrompt(context, text);
+    }
+  }
 
   static const _screens = [
     BrowserScreen(),
@@ -90,7 +109,7 @@ class MainShell extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final currentIndex = ref.watch(tabIndexProvider);
 
     return Scaffold(
