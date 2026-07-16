@@ -1,17 +1,52 @@
+import 'dart:io' show Platform;
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'firebase_options.dart';
 import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
 import 'screens/files_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize MediaKit
   try {
     MediaKit.ensureInitialized();
   } catch (e) {
     debugPrint('MediaKit initialization error: $e');
   }
+
+  // Initialize Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // Configure Crashlytics
+  FlutterError.onError = (errorDetails) {
+    FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
+  };
+  // Pass all uncaught asynchronous errors that aren't handled by the Flutter framework to Crashlytics
+  PlatformDispatcher.instance.onError = (error, stack) {
+    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+    return true;
+  };
+
+  // Activate App Check
+  // Use PlayIntegrity on Android and AppAttest on iOS for production.
+  // Fall back to debug provider for local dev (non-profile, non-release).
+  final isRelease = kReleaseMode || (Platform.isAndroid && !kDebugMode);
+  await FirebaseAppCheck.instance.activate(
+    androidProvider: isRelease ? AndroidProvider.playIntegrity : AndroidProvider.debug,
+    appleProvider: isRelease ? AppleProvider.appAttest : AppleProvider.debug,
+  );
+
+
   runApp(const ProviderScope(child: VideoDowloadApp()));
 }
 

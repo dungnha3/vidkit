@@ -37,6 +37,7 @@ function hostMatches(host: string, domain: string): boolean {
  * `extra` is a comma-separated list from Remote Config (blocked_domains_extra).
  */
 export function isBlockedDomain(host: string, extra: readonly string[] = []): boolean {
+  const normalizedHost = host.toLowerCase();
   const all = [...DEFAULT_BLOCKED_DOMAINS, ...extra];
-  return all.some((d) => d.length > 0 && hostMatches(host, d));
+  return all.some((d) => d.length > 0 && hostMatches(normalizedHost, d));
 }

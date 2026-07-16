@@ -24,7 +24,8 @@ function resolveUrl(base: string, candidate: string): string | null {
 }
 
 function extToFormat(url: string): ExtractFormat | null {
-  const lower = url.split('?')[0]?.toLowerCase() ?? '';
+  // Strip query string and fragment before extension detection
+  const lower = url.split('?')[0]?.split('#')[0]?.toLowerCase() ?? '';
   const isHLS = lower.endsWith('.m3u8');
   const ext = isHLS ? 'm3u8' : (lower.split('.').pop() ?? 'mp4');
   return { quality: 'source', ext, url, size: null, isHLS };

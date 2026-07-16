@@ -128,27 +128,123 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     );
   }
 
+  String _extLabel(String url) {
+    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
+    if (path.endsWith('.m3u8')) return 'M3U8';
+    if (path.endsWith('.webm')) return 'WEBM';
+    if (path.endsWith('.mp4')) return 'MP4';
+    return 'MEDIA';
+  }
+
   void _showQualityPicker(BuildContext context) {
     final mediaUrls = ref.read(detectedMediaProvider);
+    if (mediaUrls.isEmpty) return;
+    final pageUrl = _urlController.text;
+    final domain = Uri.tryParse(mediaUrls.first)?.host ?? '';
+    final title = pageUrl.isNotEmpty ? pageUrl : domain;
+
     showModalBottomSheet(
       context: context,
+      backgroundColor: const Color(0xFF151B2C),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.7,
+      ),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('Detected Media', style: Theme.of(context).textTheme.titleLarge),
+            // Drag handle
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 12),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF293244),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
-            ...mediaUrls.map((url) => ListTile(
-              leading: const Icon(Icons.videocam_outlined),
-              title: Text(Uri.decodeComponent(url.split('/').last), maxLines: 1, overflow: TextOverflow.ellipsis),
-              trailing: const Icon(Icons.download),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                _startDownload(url);
-              },
-            )),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFFF9FAFB),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                domain,
+                style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                itemCount: mediaUrls.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (_, i) {
+                  final url = mediaUrls[i];
+                  return Material(
+                    color: const Color(0xFF1E293B),
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _startDownload(url);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF06B6D4).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                _extLabel(url),
+                                style: const TextStyle(
+                                  color: Color(0xFF06B6D4),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                Uri.decodeComponent(url.split('/').last.split('?').first),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Color(0xFFF9FAFB), fontSize: 14),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Icon(Icons.download, color: Color(0xFFFF3B30), size: 22),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ],
         ),
       ),

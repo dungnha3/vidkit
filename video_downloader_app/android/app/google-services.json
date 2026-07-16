@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "439658372202",
+    "project_id": "videodownloader-app-dmluc",
+    "storage_bucket": "videodownloader-app-dmluc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:439658372202:android:9152ba9d327a7edee83e13",
+        "android_client_info": {
+          "package_name": "com.example.video_downloader_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCnpILBDBzPLpm2lnkWR3SbkiD1ybwxkGo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

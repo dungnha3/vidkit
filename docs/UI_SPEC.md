@@ -1,240 +1,92 @@
-# 🎨 UI SPEC — Premium Dark Downloader UI
-> v2.1 | Cập nhật: 2026-07-15  
-> Design tokens, layout, components. Áp dụng taste-ui skill (`.claude/skills/taste-ui.md`) cho UI methodology & anti-patterns.
+# 🎨 UI SPEC — v3.0 | Premium Dark Downloader UI (Executable)
+> Luôn tham chiếu `CLAUDE.md` và `.claude/skills/taste-ui.md` khi thực thi spec này.
 
 ---
 
-## 1. Hướng Thiết Kế
+## 1. Design Tokens & Foundations
 
-Ảnh tham chiếu là icon app tải video màu đỏ. Không sao chép trực tiếp. Direction nên là:
-
-- Brand riêng.
-- Tối, hiện đại, dễ đọc.
-- Tập trung vào thao tác: browse → detect → chọn chất lượng → tải → xem lại.
-- Không dùng biểu tượng/tên/logo của YouTube, Facebook, TikTok, Instagram trong icon hoặc UI chính.
-
-Tone: utility premium, không marketing rườm rà.
-
----
-
-## 2. Design Tokens
-
-### Colors
+> **Implementation Hint:** Các giá trị này nên được định nghĩa trong `ThemeData` của file `main.dart`. Nếu có `figma` plugin, dùng nó để xác thực lại các giá trị hex.
 
 | Token | Hex | Dùng cho |
 |---|---|---|
 | `background` | `#0B0F19` | nền app |
 | `surface` | `#151B2C` | app bar, sheet |
 | `surfaceAlt` | `#1E293B` | item/card |
-| `primary` | `#FF3B30` | CTA chính, lấy cảm hứng đỏ từ icon nhưng không clone |
+| `primary` | `#FF3B30` | CTA chính |
 | `secondary` | `#06B6D4` | progress, selected state |
-| `success` | `#22C55E` | completed |
-| `warning` | `#F59E0B` | retry/storage warning |
-| `danger` | `#EF4444` | delete/error |
 | `textPrimary` | `#F9FAFB` | title |
 | `textSecondary` | `#9CA3AF` | subtitle |
 | `divider` | `#293244` | separator |
 
-Không để toàn bộ app thành một màu đỏ. Đỏ chỉ là CTA/brand accent.
+---
 
-### Typography
+## 2. Navigation
 
-- Font ưu tiên: Inter.
-- Heading: 18-22sp.
-- Body: 14-16sp.
-- Metadata: 12-13sp.
-- Button: 14-15sp medium.
-
-Không scale font theo viewport width. Text phải có ellipsis hoặc wrap rõ ràng.
-
-### Shape & Spacing
-
-- App container/card radius: 8-12dp.
-- Bottom sheet top radius: 20dp.
-- Icon button touch target: tối thiểu 44dp.
-- Page padding: 16dp.
-- Card gap: 10-12dp.
+- **Cấu trúc:** `BottomNavigationBar` với 3 tab: Browser, Downloads, Files.
+- **Component:** `NavigationBar` widget của Material 3.
+- `PlayerScreen` không nằm trong tab, được điều hướng riêng.
 
 ---
 
-## 3. Navigation
+## 3. Browser Screen
 
-Bottom navigation gồm 3 tab:
+### 3.1. Layout & Components
+- **URL Bar:** `TextField` với `InputDecoration` được style theo tokens.
+- **Web View:** `InAppWebView`.
+- **Detect FAB:** `FloatingActionButton.extended`. Hiển thị có điều kiện dựa trên `detectedMediaProvider`.
 
-1. Browser
-2. Downloads
-3. Files
-
-Player là màn hình full-screen mở từ Files hoặc Downloads, không nằm trong bottom tab.
-
----
-
-## 4. Browser Screen
-
-Layout:
-
-```text
-┌────────────────────────────────────┐
-│ ←  →  ↻  [ URL / search bar     ] ⋮ │
-├────────────────────────────────────┤
-│                                    │
-│             InAppWebView           │
-│                                    │
-│                       [⬇ Tải] ②    │
-└────────────────────────────────────┘
-```
-
-Components:
-
-- Top bar cao 56dp, nền `surface`.
-- Back/Forward/Reload là icon button.
-- URL bar nền `background`, radius 24dp.
-- HTTPS có lock icon nhỏ.
-- Menu chỉ chứa MVP actions: copy URL, clear history nếu đã build.
-
-Detect FAB:
-
-- Chỉ hiện khi có media hợp lệ.
-- Label mặc định: `Tải`.
-- Nếu nhiều media: badge count.
-- Animation: slide up + fade, 180-240ms.
-- Không rung liên tục; chỉ pulse nhẹ một lần khi detect mới.
-
-Empty/browser state:
-
-- Không làm landing page.
-- Nếu chưa nhập URL, hiển thị URL bar focus và recent history đơn giản.
+### 3.2. Quality Picker Bottom Sheet
+- **Mô tả:** Mở khi nhấn FAB, hiển thị danh sách các media link có thể tải.
+- **Layout:**
+    ```text
+    ┌──────────────────────────────┐
+    │            ───               │ (Drag Handle)
+    │ Title video...               │ (Max 2 dòng)
+    │ example.com                  │ (Domain)
+    │ ┌──────────────────────────┐ │
+    │ │ 720p  MP4     45 MB   ↓  │ │ (List các media items)
+    │ └──────────────────────────┘ │
+    └──────────────────────────────┘
+    ```
+- **Quy tắc:**
+    - `shape`: `RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)))`.
+    - `constraints`: `maxHeight` bằng 70% chiều cao màn hình.
+    - **Implementation Hint:** Dùng `showModalBottomSheet`, bên trong là `Column` chứa các `ListTile` hoặc `InkWell` được custom.
 
 ---
 
-## 5. Quality Picker Bottom Sheet
+## 4. Downloads Screen
 
-Mở khi bấm FAB.
+### 4.1. Layout & Components
+- **Cấu trúc:** `Scaffold` với `AppBar` và `ListView.builder`.
+- **Tabs (tương lai):** Có thể dùng `TabBar` và `TabBarView` để chia Active/History.
+- **Download Card:** `Card` hoặc `Material` widget với `surfaceAlt` color. Bên trong là `Row` chứa `Thumbnail`, `Column` (Title, Subtitle), và `ProgressBar`.
 
-Layout:
-
-```text
-┌──────────────────────────────┐
-│            ───               │
-│ Title video...               │
-│ example.com                  │
-│ ┌──────────────────────────┐ │
-│ │ 720p  MP4     45 MB   ↓  │ │
-│ │ 360p  MP4     18 MB   ↓  │ │
-│ │ HLS   M3U8    --      ↓  │ │
-│ └──────────────────────────┘ │
-└──────────────────────────────┘
-```
-
-Rules:
-
-- Bottom sheet tối đa 70% chiều cao.
-- Title tối đa 2 dòng.
-- Mỗi format là một row/card nhỏ.
-- Nút tải dùng icon download, không cần chữ dài nếu chật.
-- Nếu format cần replay/cookie, hiển thị chip nhỏ `session`.
-- Nếu URL sắp expire, hiển thị trạng thái `refreshing`.
+### 4.2. Trạng thái
+- **Implementation Hint:** Dùng Riverpod `watch` để lắng nghe `downloadsListProvider`. UI sẽ tự cập nhật khi trạng thái task thay đổi (`running`, `completed`, `failed`).
+- **Progress Bar:** `LinearProgressIndicator` với value được tính từ `task.progress`.
 
 ---
 
-## 6. Downloads Screen
+## 5. Files Screen & Player Screen
 
-Tabs nội bộ:
+### 5.1. Files Screen
+- **Layout:** `GridView.builder` với `gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2)`.
+- **File Item:** `Card` chứa `Stack` (Thumbnail và Duration badge), bên dưới là `Column` (Filename, Metadata).
+- **Menu:** Dùng `PopupMenuButton` cho các action (Play, Share, Delete).
 
-- Active
-- History
-
-Download card:
-
-- Thumbnail 16:9 bên trái.
-- Title 2 dòng.
-- Quality/ext + size.
-- Progress bar `secondary`.
-- Speed + downloaded/total.
-- Actions:
-  - pause/resume icon
-  - cancel/delete icon
-  - retry icon nếu failed
-
-States:
-
-- `pending`: icon clock.
-- `running`: progress + speed.
-- `paused`: pause label.
-- `failed`: error text ngắn + retry.
-- `completed`: check + open.
+### 5.2. Player Screen
+- **Implementation Hint:** Dùng `media_kit` package. Bọc `Video` widget trong một `Scaffold` nền đen và bật chế độ full-screen.
+- **Controls:** `media_kit` cung cấp bộ điều khiển mặc định. Có thể custom nếu cần.
 
 ---
 
-## 7. Files Screen
+## 6. Verification Strategy chung cho UI
 
-Grid 2 cột trên mobile portrait.
+Mỗi khi một màn hình hoặc component được implement hoặc sửa đổi, các bước sau phải được thực hiện:
 
-File item:
-
-- Thumbnail 16:9.
-- Duration badge nếu có.
-- File name 2 dòng.
-- Size + date.
-- Overflow menu:
-  - Play
-  - Share
-  - Rename nếu đã implement an toàn
-  - Delete
-
-Delete phải có confirm dialog. Không dùng swipe-to-delete trong MVP nếu dễ gây mất file ngoài ý muốn.
-
----
-
-## 8. Player Screen
-
-Full-screen dark.
-
-Controls:
-
-- Tap để hiện/ẩn overlay.
-- Auto-hide sau 3 giây.
-- Back button top-left.
-- Title top, ellipsis.
-- Bottom:
-  - play/pause
-  - current/duration
-  - seek bar
-  - fullscreen/orientation nếu cần
-
-Gestures MVP:
-
-- Double tap left/right seek ±10s.
-- Vertical volume/brightness chỉ bật nếu test ổn định trên thiết bị thật.
-
-Không nhồi quá nhiều nút trong MVP.
-
----
-
-## 9. Icon Direction
-
-Không clone ảnh tham chiếu.
-
-Gợi ý icon riêng:
-
-- Nền squircle đỏ/coral hoặc nền tối.
-- Biểu tượng download + play/video strip tự vẽ.
-- Tránh chữ `V` lớn giống ảnh.
-- Tránh dùng biểu tượng thương hiệu nền tảng khác.
-
-Deliverable icon sau này:
-
-- 512x512 Play Store.
-- Adaptive icon foreground/background.
-- Monochrome icon Android 13+.
-
----
-
-## 10. Accessibility & Polish
-
-- Contrast tối thiểu đủ đọc trên dark mode.
-- Tất cả icon-only button có tooltip/semantic label.
-- Tap target tối thiểu 44dp.
-- Trạng thái lỗi nói rõ user có thể làm gì.
-- Không dùng text quá dài trong button.
-- Không để progress/card resize nhảy layout khi speed thay đổi.
+1.  **Static Analysis:** Chạy `flutter analyze` và đảm bảo không có lỗi.
+2.  **Widget Test:** Viết hoặc cập nhật widget test trong thư mục `test/` để xác minh các trạng thái UI khác nhau (e.g., loading, empty, has data).
+3.  **E2E Test (Web):** Dùng `playwright` plugin để chạy phiên bản web của app, tương tác với luồng vừa thay đổi, và **chụp ảnh màn hình**. So sánh ảnh chụp với spec này.
+4.  **Code Review:** Dùng `code-review` plugin để tự động phân tích code trước khi tạo PR.
+5.  **Manual Check (nếu cần):** Với các tính năng phức tạp về giao diện hoặc animation, yêu cầu người dùng kiểm tra lại trên thiết bị thật.

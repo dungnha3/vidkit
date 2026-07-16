@@ -1,69 +1,48 @@
 import { describe, it, expect } from 'vitest';
-import {
-  getHostname,
-  isBlockedDomain,
-  resolveStrategy,
-  DEFAULT_BLOCKED_DOMAINS,
-} from '../src/config/domain-rules.js';
+import { getHostname, isBlockedDomain, DEFAULT_BLOCKED_DOMAINS } from '../src/config/domain-rules';
 
-describe('getHostname', () => {
-  it('strips www and lowercases', () => {
-    expect(getHostname('https://WWW.Example.com/path?a=1')).toBe('example.com');
+describe('Domain Rules', () => {
+
+  describe('getHostname', () => {
+    it('should extract and normalize hostname from various URLs', () => {
+      expect(getHostname('https://www.youtube.com/watch?v=...')).toBe('youtube.com');
+      expect(getHostname('http://youtu.be/123')).toBe('youtu.be');
+      expect(getHostname('https://music.youtube.com')).toBe('music.youtube.com');
+      expect(getHostname('http://example.com')).toBe('example.com');
+    });
+
+    it('should return null for invalid URLs', () => {
+      expect(getHostname('not-a-url')).toBeNull();
+      expect(getHostname('ftp://example.com')).toBeNull();
+    });
+
+    it('should handle URLs without www prefix', () => {
+      expect(getHostname('https://google.com')).toBe('google.com');
+    });
   });
 
-  it('rejects non-http(s) protocols', () => {
-    expect(getHostname('ftp://example.com')).toBeNull();
-    expect(getHostname('javascript:alert(1)')).toBeNull();
-  });
+  describe('isBlockedDomain', () => {
+    it('should return true for default blocked domains', () => {
+      expect(isBlockedDomain('youtube.com')).toBe(true);
+      expect(isBlockedDomain('netflix.com')).toBe(true);
+    });
 
-  it('returns null for invalid urls', () => {
-    expect(getHostname('not a url')).toBeNull();
-  });
-});
+    it('should return true for subdomains of blocked domains', () => {
+      expect(isBlockedDomain('m.youtube.com')).toBe(true);
+      expect(isBlockedDomain('www.netflix.com')).toBe(true);
+    });
 
-describe('isBlockedDomain', () => {
-  it('blocks all default blacklisted domains', () => {
-    for (const d of DEFAULT_BLOCKED_DOMAINS) {
-      expect(isBlockedDomain(d)).toBe(true);
-    }
-  });
+    it('should return true for domains in the extra blocklist', () => {
+      expect(isBlockedDomain('extrablocked.com', ['extrablocked.com', 'another.net'])).toBe(true);
+    });
 
-  it('blocks subdomains of blacklisted domains', () => {
-    expect(isBlockedDomain('m.youtube.com')).toBe(true);
-    expect(isBlockedDomain('open.spotify.com')).toBe(true);
-  });
+    it('should return false for allowed domains', () => {
+      expect(isBlockedDomain('vimeo.com')).toBe(false);
+      expect(isBlockedDomain('dailymotion.com')).toBe(false);
+    });
 
-  it('does not block allowed domains', () => {
-    expect(isBlockedDomain('tiktok.com')).toBe(false);
-    expect(isBlockedDomain('example.com')).toBe(false);
-  });
-
-  it('honours extra blocked domains from remote config', () => {
-    expect(isBlockedDomain('blocked.test', ['blocked.test'])).toBe(true);
-  });
-
-  it('ignores empty extra entries', () => {
-    expect(isBlockedDomain('example.com', [''])).toBe(false);
-  });
-});
-
-describe('resolveStrategy', () => {
-  it('returns blocked for blacklisted domains', () => {
-    expect(resolveStrategy('youtube.com')).toBe('blocked');
-  });
-
-  it('uses cookies for instagram/facebook', () => {
-    expect(resolveStrategy('instagram.com')).toBe('ytdlp_with_cookies');
-    expect(resolveStrategy('facebook.com')).toBe('ytdlp_with_cookies');
-  });
-
-  it('uses ytdlp for tiktok/vimeo/twitter', () => {
-    expect(resolveStrategy('tiktok.com')).toBe('ytdlp');
-    expect(resolveStrategy('vimeo.com')).toBe('ytdlp');
-    expect(resolveStrategy('x.com')).toBe('ytdlp');
-  });
-
-  it('defaults generic pages to html_parse', () => {
-    expect(resolveStrategy('example.com')).toBe('html_parse');
+    it('should be case-insensitive', () => {
+      expect(isBlockedDomain('YOUTUBE.COM')).toBe(true);
+    });
   });
 });

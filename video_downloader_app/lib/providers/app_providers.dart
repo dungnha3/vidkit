@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../services/download_dao.dart';
+
 // --- Detected Media ---
 final detectedMediaProvider = NotifierProvider<DetectedMediaNotifier, List<String>>(DetectedMediaNotifier.new);
 
@@ -48,14 +50,27 @@ class DownloadTask {
   DownloadTask({required this.id, required this.url, required this.title, this.progress = 0, this.status = 'pending'});
 }
 
+final downloadDaoProvider = Provider<DownloadDao>((ref) => DownloadDao());
+
 final downloadsListProvider = NotifierProvider<DownloadsListNotifier, List<DownloadTask>>(DownloadsListNotifier.new);
 
 class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
+  DownloadDao get _dao => ref.read(downloadDaoProvider);
+
   @override
-  List<DownloadTask> build() => [];
+  List<DownloadTask> build() {
+    _loadFromDb();
+    return [];
+  }
+
+  Future<void> _loadFromDb() async {
+    final tasks = await _dao.getAll();
+    if (tasks.isNotEmpty) state = tasks;
+  }
 
   void add(DownloadTask task) {
     state = [...state, task];
+    _dao.insert(task);
   }
 
   void updateProgress(String id, double progress) {
@@ -64,6 +79,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
           ? DownloadTask(id: t.id, url: t.url, title: t.title, progress: progress, status: 'running')
           : t
     ).toList();
+    _dao.update(id, progress, 'running');
   }
 
   void markComplete(String id) {
@@ -72,5 +88,6 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
           ? DownloadTask(id: t.id, url: t.url, title: t.title, progress: 100, status: 'completed')
           : t
     ).toList();
+    _dao.update(id, 100, 'completed');
   }
 }

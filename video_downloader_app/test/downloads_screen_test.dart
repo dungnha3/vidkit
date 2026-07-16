@@ -1,0 +1,79 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:video_downloader_app/providers/app_providers.dart';
+import 'package:video_downloader_app/screens/downloads_screen.dart';
+
+/// A test notifier that returns a fixed list without DB dependency.
+class _FixedDownloadsNotifier extends DownloadsListNotifier {
+  final List<DownloadTask> tasks;
+  _FixedDownloadsNotifier(this.tasks);
+  @override
+  List<DownloadTask> build() => tasks;
+}
+
+void main() {
+  group('DownloadsScreen', () {
+    testWidgets('should show empty state when no downloads', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            downloadsListProvider.overrideWith(() => _FixedDownloadsNotifier([])),
+          ],
+          child: const MaterialApp(home: Scaffold(body: DownloadsScreen())),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('No downloads yet'), findsOneWidget);
+    });
+
+    testWidgets('should show running and completed items', (tester) async {
+      final running = DownloadTask(
+        id: '1', url: 'https://example.com/v.mp4', title: 'Big Buck Bunny',
+        progress: 50, status: 'running',
+      );
+      final completed = DownloadTask(
+        id: '2', url: 'https://example.com/v2.mp4', title: 'Sample Video',
+        progress: 100, status: 'completed',
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            downloadsListProvider.overrideWith(() => _FixedDownloadsNotifier([running, completed])),
+          ],
+          child: const MaterialApp(home: Scaffold(body: DownloadsScreen())),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Big Buck Bunny'), findsOneWidget);
+      expect(find.text('Sample Video'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.hourglass_empty), findsOneWidget);
+    });
+
+    testWidgets('should show pending state without progress bar', (tester) async {
+      final pending = DownloadTask(
+        id: '1', url: 'https://example.com/v.mp4', title: 'Pending Video',
+        progress: 0, status: 'pending',
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            downloadsListProvider.overrideWith(() => _FixedDownloadsNotifier([pending])),
+          ],
+          child: const MaterialApp(home: Scaffold(body: DownloadsScreen())),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Pending Video'), findsOneWidget);
+      expect(find.byIcon(Icons.hourglass_empty), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    });
+  });
+}

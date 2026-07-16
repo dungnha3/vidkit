@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'player_screen.dart';
 
 class FilesScreen extends StatefulWidget {
@@ -51,6 +52,12 @@ class _FilesScreenState extends State<FilesScreen> {
         title: const Text('Files'),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _loadFiles),
+          // Temporary: test Firebase Crashlytics reporting
+          IconButton(
+            icon: const Icon(Icons.bug_report, size: 20),
+            onPressed: () => FirebaseCrashlytics.instance.crash(),
+            tooltip: 'Test Crashlytics',
+          ),
         ],
       ),
       body: _loading
