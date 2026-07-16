@@ -63,7 +63,26 @@ class _FilesScreenState extends State<FilesScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _files.isEmpty
-              ? const Center(child: Text('No files found'))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[600]),
+                      const SizedBox(height: 16),
+                      Text('No video files yet',
+                        style: TextStyle(color: Colors.grey[400], fontSize: 16)),
+                      const SizedBox(height: 8),
+                      Text('Download a video to see it here',
+                        style: TextStyle(color: Colors.grey[600], fontSize: 13)),
+                      const SizedBox(height: 24),
+                      ElevatedButton.icon(
+                        onPressed: _loadFiles,
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('Refresh'),
+                      ),
+                    ],
+                  ),
+                )
               : GridView.count(
                   crossAxisCount: 2,
                   padding: const EdgeInsets.all(8),
