@@ -182,6 +182,15 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     return 'MEDIA';
   }
 
+  Color _badgeColor(String label) {
+    switch (label) {
+      case 'MP4':   return const Color(0xFF06B6D4); // cyan
+      case 'WEBM':  return const Color(0xFF22C55E); // green
+      case 'M3U8':  return const Color(0xFFF59E0B); // amber
+      default:      return const Color(0xFF9CA3AF); // grey
+    }
+  }
+
   void _showQualityPicker(BuildContext context) {
     final mediaUrls = ref.read(detectedMediaProvider);
     if (mediaUrls.isEmpty) return;
@@ -260,13 +269,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF06B6D4).withValues(alpha: 0.15),
+                                color: _badgeColor(_extLabel(url)).withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 _extLabel(url),
-                                style: const TextStyle(
-                                  color: Color(0xFF06B6D4),
+                                style: TextStyle(
+                                  color: _badgeColor(_extLabel(url)),
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
