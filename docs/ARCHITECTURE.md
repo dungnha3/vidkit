@@ -65,3 +65,36 @@ Native Service Layer (Kotlin)
 - **Strategy Router:** `direct_url`, `ytdlp`, `ytdlp_with_cookies`, `html_parse`, `hls_merge`, `blocked`
 - **Extractor Provider:** Tải bundle extractor từ URL (cache LRU)
 - **Sandbox:** Chạy extractor script trong Node.js `vm`
+
+---
+
+## 4. Kiến Trúc Các Tính Năng Premium Mở Rộng
+
+Để đạt được chất lượng và độ "bá đạo" hơn hẳn đối thủ, hệ thống kiến trúc bổ sung các khối chức năng nâng cao sau:
+
+### 4.1. Player Gestures, PiP & Background Audio
+- **Cử chỉ trên Player:** Bọc màn hình phát video trong `GestureDetector` để bắt sự kiện vuốt (PanUpdate):
+  - *Vuốt dọc nửa màn hình trái:* Điều khiển độ sáng bằng package `screen_brightness`.
+  - *Vuốt dọc nửa màn hình phải:* Điều khiển âm lượng bằng package `volume_controller`.
+  - *Vuốt ngang:* Tua nhanh/chậm video bằng lệnh `player.seek()`.
+- **PiP (Picture-in-Picture):** Cấu hình thuộc tính `android:supportsPictureInPicture="true"` trong `AndroidManifest.xml` và điều khiển bật chế độ cửa sổ nhỏ thông qua native bridge.
+- **Background Audio:** Nạp cấu hình dịch vụ âm thanh nền cho `media_kit` player để tiếp tục nghe tiếng của video khi màn hình điện thoại tắt hoặc ứng dụng bị ẩn.
+
+### 4.2. Secure Vault & Fake Passcode (Ngụy Trang Bảo Mật)
+- **Mã hóa file:** Video đưa vào Secure Vault được mã hóa đối xứng AES-256 (bằng thư viện `encrypt`) và lưu trong thư mục riêng tư của App kèm file `.nomedia`.
+- **Ngụy trang (Fake Passcode):** 
+  - Đăng ký hai mã PIN trong `flutter_secure_storage` (Mã PIN thật và Mã PIN giả).
+  - Nếu người dùng nhập mã PIN thật -> App giải mã khóa chính và hiển thị danh sách tệp tin riêng tư thực tế.
+  - Nếu người dùng nhập mã PIN giả -> App chuyển hướng sang một giao diện ngụy trang hoàn toàn trống hoặc chỉ chứa một vài file video phong cảnh/học tập ảo, giúp đối phó khi bị ép mở kho mật.
+
+### 4.3. Batch Grabber (Tải Hàng Loạt Trên Trang Web)
+- **Trích xuất DOM:** Sử dụng lệnh JavaScript gọn nhẹ qua `InAppWebViewController.evaluateJavascript` quét toàn bộ cấu trúc cây DOM trang web để thu thập danh sách tất cả các liên kết hình ảnh (`<img>`) và liên kết video (`<video>`, `<source>`).
+- **Chọn lọc & Tải:** Trả danh sách liên kết về Flutter, hiển thị giao diện danh sách kèm checkbox, người dùng chọn hàng loạt và nhấn tải để đẩy song song vào Kotlin `DownloadService` mà không bị gián đoạn.
+
+### 4.4. Extract Audio & Phụ Đề (SRT/VTT)
+- **Tách nhạc (Demux Audio):** Tích hợp thư viện `ffmpeg_kit_flutter` ở client để chạy tiến trình command-line tách file âm thanh trực tiếp trên thiết bị sau khi tải video xong:
+  `ffmpeg -i input.mp4 -vn -acodec copy output.m4a` (hoặc chuyển đổi sang `.mp3`).
+- **Phụ đề:** Lắng nghe và tải tệp tin phụ đề (.srt hoặc .vtt) nếu có, nạp trực tiếp vào Player qua API `SubtitleTrack` của `media_kit`.
+
+### 4.5. Battery Optimization Dialog
+- Để việc tải tệp tin dung lượng lớn dưới nền (Background) không bị hệ điều hành Android tự động kill (ngắt tiến trình đột ngột do tối ưu hóa pin), app sẽ hiển thị một Popup hướng dẫn và sử dụng quyền `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` đưa ứng dụng vào danh sách loại trừ tối ưu pin của Android.

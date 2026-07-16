@@ -58,16 +58,24 @@
 - AdBlocker
 - Clipboard detection
 - Share intent receiver
-- Secure Vault
+- Secure Vault (bao gồm mã khóa PIN & Vân tay)
+- Fake passcode (Mã PIN giả lập mở kho ngụy trang cho Secure Vault)
 - Settings screen
-- Onboarding
+- Onboarding screen
 - User-Agent switcher
 - Thumbnail video thực tế
 - Rename file trước tải
 - Tốc độ mạng realtime
-- Gesture player controls
+- Gesture player controls (vuốt tăng giảm Âm lượng/Độ sáng/Tua nhanh chậm)
+- PiP (Picture-in-Picture) & Phát nhạc nền (Background Audio) cho Player
+- Batch Grabber (Quét và tải hàng loạt ảnh/media trên trang)
+- Extract Audio (Trích xuất nhạc âm thanh MP3/M4A từ video)
+- Subtitle downloader (Tải và hiển thị phụ đề SRT/VTT)
+- Battery optimization dialog (Hộp thoại xin quyền chạy nền không bị ngắt tối ưu pin)
+- Bookmark & History manager UI (Giao diện quản lý trang yêu thích và lịch sử duyệt)
+- Micro-animations (Hiệu ứng động nhỏ cho nút nhấn, checkmark, skeletal load)
 - Quảng cáo (AdMob)
-- In-App Purchase / Subscription
+- In-App Purchase / Subscription (Nâng cấp Pro qua RevenueCat)
 
 ---
 
