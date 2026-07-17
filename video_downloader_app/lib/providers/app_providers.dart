@@ -111,3 +111,5 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     _dao.update(id, 100, 'completed');
   }
 }
+
+final adServiceProvider = Provider<AdService>((ref) => AdService());

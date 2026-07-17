@@ -48,6 +48,8 @@ Future<void> main() async {
     appleProvider: isRelease ? AppleProvider.appAttest : AppleProvider.debug,
   );
 
+  // Initialize Mobile Ads SDK
+  await MobileAds.instance.initialize();
 
   runApp(const ProviderScope(child: VideoDowloadApp()));
 }

@@ -11,6 +11,8 @@ import '../providers/history_provider.dart';
 import '../providers/bookmarks_provider.dart';
 import '../services/battery_service.dart';
 import '../services/batch_grabber.dart';
+import '../services/feature_gate.dart';
+import '../providers/subscription_provider.dart';
 import '../widgets/batch_download_sheet.dart';
 import '../widgets/micro_animations.dart';
 import 'history_screen.dart';
@@ -31,6 +33,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   final _urlController = TextEditingController();
   StreamSubscription? _progressSubscription;
   final BackendApiService _backendApi = BackendApiService();
+  late final AdService _adService;
   bool _backendExtractAttempted = false;
 
   bool _canGoBack = false;
@@ -42,6 +45,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   @override
   void initState() {
     super.initState();
+    _adService = ref.read(adServiceProvider);
+    _adService.loadRewardedAd();
     _progressSubscription = _progressChannel.receiveBroadcastStream().listen((data) {
       if (data is Map) {
         final progress = (data['progress'] as num?)?.toDouble() ?? 0;
@@ -130,6 +135,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   }
 
   Future<void> _onGrabPressed() async {
+    if (!FeatureGate.canUseBatchGrab(ref.read(subscriptionProvider))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Batch Grabber is a Pro feature')),
+      );
+      return;
+    }
     final controller = _webViewController;
     if (controller == null) return;
     List<MediaItem> items;
@@ -288,9 +299,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
           ),
           GestureDetector(
             onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Multi-tab is locked for Free users')),
-              );
+              if (!FeatureGate.canUseMultiTab(ref.read(subscriptionProvider))) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Multi-tab is locked for Free users')),
+                );
+              }
+              // TODO(7.1/7.7): open tab switcher for Pro users
             },
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -501,6 +515,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final pageUrl = _urlController.text;
     final domain = Uri.tryParse(mediaUrls.first)?.host ?? '';
     final title = pageUrl.isNotEmpty ? pageUrl : domain;
+    final subscription = ref.read(subscriptionProvider);
+    final canUpgrade = !subscription.isPro && !subscription.hasRewardedUnlock;
 
     showModalBottomSheet(
       context: context,
@@ -553,10 +569,50 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               child: ListView.separated(
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                itemCount: mediaUrls.length,
+                itemCount: mediaUrls.length + (canUpgrade ? 1 : 0),
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (_, i) {
-                  final url = mediaUrls[i];
+                  if (canUpgrade && i == 0) {
+                    return Material(
+                      color: const Color(0xFFF59E0B).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _adService.showRewardedAd(onUserEarnedReward: () {
+                            ref.read(subscriptionProvider.notifier).grantRewardedUnlock();
+                             if(mounted) {
+                               ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Unlocked Pro features for this session!'),
+                                  backgroundColor: Color(0xFF22C55E),
+                                ),
+                              );
+                             }
+                          });
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Icon(Icons.star, color: Color(0xFFF59E0B), size: 22),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Watch Ad for 4K & Vault',
+                                  style: TextStyle(color: Color(0xFFFCD34D), fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              Icon(Icons.ondemand_video, color: Color(0xFFFCD34D), size: 22),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
+                  final url = mediaUrls[canUpgrade ? i - 1 : i];
                   return Material(
                     color: const Color(0xFF1E293B),
                     borderRadius: BorderRadius.circular(10),
@@ -573,7 +629,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: _badgeColor(_extLabel(url)).withValues(alpha: 0.15),
+                                color: _badgeColor(_extLabel(url)).withOpacity(0.15),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
