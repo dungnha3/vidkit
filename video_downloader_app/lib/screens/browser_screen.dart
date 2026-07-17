@@ -17,6 +17,7 @@ import '../widgets/batch_download_sheet.dart';
 import '../widgets/micro_animations.dart';
 import 'history_screen.dart';
 import 'bookmarks_screen.dart';
+import 'subscription_screen.dart';
 
 class BrowserScreen extends ConsumerStatefulWidget {
   const BrowserScreen({super.key});
@@ -354,9 +355,24 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                   ),
                 );
                 _webViewController?.reload();
+              } else if (value == 'pro') {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
+                );
               }
             },
             itemBuilder: (context) => [
+              if (!ref.watch(subscriptionProvider).isPro)
+              const PopupMenuItem(
+                value: 'pro',
+                child: Row(
+                  children: [
+                    Icon(Icons.star, size: 18, color: Color(0xFFFCD34D)),
+                    SizedBox(width: 8),
+                    Text('Go Pro', style: TextStyle(color: Color(0xFFFCD34D), fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
               const PopupMenuItem(
                 value: 'grab',
                 child: Row(

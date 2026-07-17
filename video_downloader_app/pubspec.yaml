@@ -52,6 +52,7 @@ dependencies:
   firebase_app_check: ^0.2.2+6
   ffmpeg_kit_flutter_new: ^4.5.1
   google_mobile_ads: ^9.0.0
+  purchases_flutter: ^8.11.0
 
 dev_dependencies:
   flutter_test:

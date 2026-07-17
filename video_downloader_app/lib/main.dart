@@ -51,7 +51,10 @@ Future<void> main() async {
   // Initialize Mobile Ads SDK
   await MobileAds.instance.initialize();
 
-  runApp(const ProviderScope(child: VideoDowloadApp()));
+  final container = ProviderContainer();
+  container.read(purchaseServiceProvider); // Initialize PurchaseService
+
+  runApp(ProviderScope(parent: container, child: const VideoDowloadApp()));
 }
 
 class VideoDowloadApp extends StatelessWidget {

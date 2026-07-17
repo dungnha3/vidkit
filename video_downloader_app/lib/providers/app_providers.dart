@@ -112,4 +112,8 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   }
 }
 
+import 'package:video_downloader_app/services/purchase_service.dart';
+
 final adServiceProvider = Provider<AdService>((ref) => AdService());
+
+final purchaseServiceProvider = Provider<PurchaseService>((ref) => PurchaseService(ref));
