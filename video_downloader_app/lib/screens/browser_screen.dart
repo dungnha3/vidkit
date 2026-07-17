@@ -7,6 +7,13 @@ import '../config/app_config.dart';
 import '../providers/app_providers.dart';
 import '../services/adblock_manager.dart';
 import '../services/backend_api.dart';
+import '../providers/history_provider.dart';
+import '../providers/bookmarks_provider.dart';
+import '../services/battery_service.dart';
+import '../services/batch_grabber.dart';
+import '../widgets/batch_download_sheet.dart';
+import 'history_screen.dart';
+import 'bookmarks_screen.dart';
 
 class BrowserScreen extends ConsumerStatefulWidget {
   const BrowserScreen({super.key});
@@ -29,6 +36,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   bool _canGoForward = false;
   bool _isLoading = false;
   bool _isDesktopMode = false;
+  String _pageTitle = '';
 
   @override
   void initState() {
@@ -68,6 +76,25 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     _channel.invokeMethod('startDownload', {'url': url});
   }
 
+  Future<void> _onDownloadPressed(String url) async {
+    // Show battery dialog for files that might be large (estimated >10MB)
+    // The actual check happens for downloads — .m3u8 and unknown size trigger dialog
+    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
+    final isLarge = path.endsWith('.m3u8') || path.endsWith('.mp4') || path.endsWith('.webm');
+    if (isLarge) {
+      final granted = await BatteryService.showBatteryDialog(context);
+      if (!granted && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Battery optimization may interrupt large downloads'),
+            backgroundColor: Color(0xFFF59E0B),
+          ),
+        );
+      }
+    }
+    _startDownload(url);
+  }
+
   Future<void> _tryBackendExtract(String pageUrl) async {
     if (_backendExtractAttempted) return;
     _backendExtractAttempted = true;
@@ -99,6 +126,39 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         if (pollResult.jobId == null) return; // failed or completed without formats
       }
     }
+  }
+
+  Future<void> _onGrabPressed() async {
+    final controller = _webViewController;
+    if (controller == null) return;
+    List<MediaItem> items;
+    try {
+      items = await BatchGrabber.scanPage(controller);
+    } catch (_) {
+      items = [];
+    }
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF151B2C),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.7,
+      ),
+      builder: (_) => BatchDownloadSheet(
+        items: items,
+        onDownload: (selected) {
+          for (final item in selected) {
+            _startDownload(item.url);
+          }
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${selected.length} downloads queued')),
+          );
+        },
+      ),
+    );
   }
 
   void _loadUrl(String value) {
@@ -206,6 +266,25 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                 ? () => _webViewController?.goForward()
                 : null,
           ),
+          IconButton(
+            icon: const Icon(Icons.star_border, size: 20),
+            tooltip: 'Bookmark this page',
+            onPressed: () {
+              final url = _urlController.text;
+              if (url.isNotEmpty) {
+                ref.read(bookmarksProvider.notifier).add(
+                      _pageTitle.isNotEmpty ? _pageTitle : url,
+                      url,
+                    );
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Bookmarked'),
+                    duration: Duration(seconds: 1),
+                  ),
+                );
+              }
+            },
+          ),
           GestureDetector(
             onTap: () {
               ScaffoldMessenger.of(context).showSnackBar(
@@ -229,7 +308,17 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
             icon: const Icon(Icons.more_vert, size: 20),
             color: const Color(0xFF151B2C),
             onSelected: (value) async {
-              if (value == 'clear') {
+              if (value == 'grab') {
+                await _onGrabPressed();
+              } else if (value == 'history') {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const HistoryScreen()),
+                );
+              } else if (value == 'bookmarks') {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const BookmarksScreen()),
+                );
+              } else if (value == 'clear') {
                 await InAppWebViewController.clearAllCache();
                 final cookieManager = CookieManager.instance();
                 await cookieManager.deleteAllCookies();
@@ -253,6 +342,16 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               }
             },
             itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'grab',
+                child: Row(
+                  children: [
+                    Icon(Icons.grid_view, size: 18, color: Color(0xFF9CA3AF)),
+                    SizedBox(width: 8),
+                    Text('Grab all media', style: TextStyle(color: Color(0xFFF9FAFB))),
+                  ],
+                ),
+              ),
               PopupMenuItem(
                 value: 'desktop',
                 child: Row(
@@ -264,6 +363,26 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                     ),
                     const SizedBox(width: 8),
                     const Text('Desktop site', style: TextStyle(color: Color(0xFFF9FAFB))),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'history',
+                child: Row(
+                  children: [
+                    Icon(Icons.history, size: 18, color: Color(0xFF9CA3AF)),
+                    SizedBox(width: 8),
+                    Text('History', style: TextStyle(color: Color(0xFFF9FAFB))),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'bookmarks',
+                child: Row(
+                  children: [
+                    Icon(Icons.bookmark, size: 18, color: Color(0xFF9CA3AF)),
+                    SizedBox(width: 8),
+                    Text('Bookmarks', style: TextStyle(color: Color(0xFFF9FAFB))),
                   ],
                 ),
               ),
@@ -308,6 +427,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                 if (url != null) {
                   _urlController.text = url.toString();
                   _backendExtractAttempted = false;
+                  final title = await controller.getTitle() ?? url.toString();
+                  _pageTitle = title;
+                  ref.read(historyProvider.notifier).add(title, url.toString());
                   Future.delayed(const Duration(seconds: 2), () {
                     _tryBackendExtract(url.toString());
                   });
@@ -439,7 +561,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                       borderRadius: BorderRadius.circular(10),
                       onTap: () {
                         Navigator.of(ctx).pop();
-                        _startDownload(url);
+                        _onDownloadPressed(url);
                       },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
