@@ -20,10 +20,17 @@ class VaultService {
     }
   }
 
-  /// Verify PIN stored in local file
+  /// Verify the real PIN
   static Future<bool> verifyPin(String pin) async {
     final file = await _pinFile();
     if (!await file.exists()) return pin.isEmpty;
+    return await file.readAsString() == pin;
+  }
+
+  /// Verify the decoy (fake) PIN
+  static Future<bool> verifyDecoyPin(String pin) async {
+    final file = await _decoyPinFile();
+    if (!await file.exists()) return false;
     return await file.readAsString() == pin;
   }
 
@@ -32,9 +39,25 @@ class VaultService {
     await file.writeAsString(pin);
   }
 
+  static Future<void> setDecoyPin(String pin) async {
+    final file = await _decoyPinFile();
+    await file.writeAsString(pin);
+  }
+
+  /// Check if a real PIN has been set
+  static Future<bool> hasPin() async {
+    final file = await _pinFile();
+    return await file.exists();
+  }
+
   static Future<File> _pinFile() async {
     final dir = await getApplicationDocumentsDirectory();
     return File('${dir.path}/.vault_pin');
+  }
+
+  static Future<File> _decoyPinFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}/.vault_decoy_pin');
   }
 
   /// Encrypt a file
