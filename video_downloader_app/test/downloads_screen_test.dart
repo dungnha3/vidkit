@@ -51,7 +51,7 @@ void main() {
       expect(find.text('Big Buck Bunny'), findsOneWidget);
       expect(find.text('Sample Video'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget); // BouncyCheckmark
       expect(find.byIcon(Icons.downloading), findsOneWidget);
     });
 

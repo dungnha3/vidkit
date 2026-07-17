@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/app_providers.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import '../widgets/micro_animations.dart';
 
 class DownloadsScreen extends ConsumerWidget {
   const DownloadsScreen({super.key});
@@ -141,7 +142,7 @@ class DownloadsScreen extends ConsumerWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (isCompleted)
-                              const Icon(Icons.check_circle_outline, color: Color(0xFF22C55E), size: 22)
+                              const BouncyCheckmark(size: 22)
                             else if (isRunning)
                               const Icon(Icons.downloading, color: Color(0xFF06B6D4), size: 22)
                             else

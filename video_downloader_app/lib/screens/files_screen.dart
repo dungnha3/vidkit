@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import '../services/vault_service.dart';
 import '../services/audio_extractor.dart';
+import '../widgets/micro_animations.dart';
 import 'fake_vault_screen.dart';
 import 'player_screen.dart';
 
@@ -317,7 +318,7 @@ class _FilesScreenState extends State<FilesScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF06B6D4)))
+          ? const ShimmerFileGrid()
           : _files.isEmpty
               ? Center(
                   child: Column(

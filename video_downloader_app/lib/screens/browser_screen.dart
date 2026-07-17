@@ -12,6 +12,7 @@ import '../providers/bookmarks_provider.dart';
 import '../services/battery_service.dart';
 import '../services/batch_grabber.dart';
 import '../widgets/batch_download_sheet.dart';
+import '../widgets/micro_animations.dart';
 import 'history_screen.dart';
 import 'bookmarks_screen.dart';
 
@@ -401,10 +402,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         ],
       ),
       floatingActionButton: detectedMedia.isNotEmpty
-          ? FloatingActionButton.extended(
-              onPressed: () => _showQualityPicker(context),
-              icon: const Icon(Icons.download_for_offline),
-              label: Text(detectedMedia.length.toString()),
+          ? PulseAnimation(
+              child: FloatingActionButton.extended(
+                onPressed: () => _showQualityPicker(context),
+                icon: const Icon(Icons.download_for_offline),
+                label: Text(detectedMedia.length.toString()),
+              ),
             )
           : null,
       body: Column(
