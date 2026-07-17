@@ -3,20 +3,23 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/subscription_provider.dart';
+import '../services/feature_gate.dart';
 import '../services/vault_service.dart';
 import '../services/audio_extractor.dart';
 import '../widgets/micro_animations.dart';
 import 'fake_vault_screen.dart';
 import 'player_screen.dart';
 
-class FilesScreen extends StatefulWidget {
+class FilesScreen extends ConsumerStatefulWidget {
   const FilesScreen({super.key});
 
   @override
-  State<FilesScreen> createState() => _FilesScreenState();
+  ConsumerState<FilesScreen> createState() => _FilesScreenState();
 }
 
-class _FilesScreenState extends State<FilesScreen> {
+class _FilesScreenState extends ConsumerState<FilesScreen> {
   List<FileSystemEntity> _files = [];
   bool _loading = false;
   bool _hasVaultPin = false;
@@ -57,6 +60,12 @@ class _FilesScreenState extends State<FilesScreen> {
   }
 
   void _openSecureVault() {
+    if (!FeatureGate.canUseVault(ref.read(subscriptionProvider))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Secure Vault is a Pro feature — upgrade or watch an ad to unlock')),
+      );
+      return;
+    }
     final pinCtrl = TextEditingController();
     final decoyCtrl = TextEditingController();
     final setupMode = !_hasVaultPin;

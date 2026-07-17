@@ -13,6 +13,7 @@ import '../services/battery_service.dart';
 import '../services/batch_grabber.dart';
 import '../services/feature_gate.dart';
 import '../providers/subscription_provider.dart';
+import 'package:video_downloader_app/services/ad_service.dart';
 import '../widgets/batch_download_sheet.dart';
 import '../widgets/micro_animations.dart';
 import 'history_screen.dart';
@@ -84,6 +85,26 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   }
 
   Future<void> _onDownloadPressed(String url) async {
+    // Feature gate: Free users (no Pro, no rewarded unlock) are limited to
+    // 720p. High-quality streaming media (HLS/.m3u8, which commonly carries
+    // up to 4K adaptive streams) requires the unlock — otherwise the
+    // monetization strategy is bypassed entirely. This is the actual
+    // enforcement of FeatureGate.maxQuality at the download entry point.
+    if (_isHighQualityMedia(url)) {
+      final subscription = ref.read(subscriptionProvider);
+      if (!subscription.isPro && !subscription.hasRewardedUnlock) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('4K/HD streaming is a Pro feature. Watch an ad or go Pro to unlock.'),
+            backgroundColor: Color(0xFFF59E0B),
+          ),
+        );
+        _showQualityPicker(context); // Re-open so they can pick "Watch Ad"
+        return;
+      }
+    }
+
     // Show battery dialog for files that might be large (estimated >10MB)
     // The actual check happens for downloads — .m3u8 and unknown size trigger dialog
     final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
@@ -100,6 +121,14 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       }
     }
     _startDownload(url);
+  }
+
+  /// Heuristic: high-quality media that Free users must unlock to download.
+  /// HLS adaptive streams (.m3u8) routinely carry up to 4K renditions, so they
+  /// are gated. Progressive formats (.mp4/.webm) are treated as basic quality.
+  bool _isHighQualityMedia(String url) {
+    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
+    return path.endsWith('.m3u8');
   }
 
   Future<void> _tryBackendExtract(String pageUrl) async {
@@ -594,19 +623,33 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                       borderRadius: BorderRadius.circular(10),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(10),
-                        onTap: () {
+                        onTap: () async {
                           Navigator.of(ctx).pop();
-                          _adService.showRewardedAd(onUserEarnedReward: () {
-                            ref.read(subscriptionProvider.notifier).grantRewardedUnlock();
-                             if(mounted) {
-                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Unlocked Pro features for this session!'),
-                                  backgroundColor: Color(0xFF22C55E),
-                                ),
-                              );
-                             }
-                          });
+                          // Try to show the rewarded ad. If no ad is ready yet,
+                          // surface it to the user instead of silently doing
+                          // nothing — otherwise the button looks broken.
+                          final shown = await _adService.showRewardedAd(
+                            onUserEarnedReward: () {
+                              ref.read(subscriptionProvider.notifier).grantRewardedUnlock();
+                            },
+                          );
+                          if (!shown && mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Ad is still loading — please try again in a moment.'),
+                                backgroundColor: Color(0xFFF59E0B),
+                              ),
+                            );
+                            return;
+                          }
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Unlocked Pro features for this session!'),
+                                backgroundColor: Color(0xFF22C55E),
+                              ),
+                            );
+                          }
                         },
                         child: const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -629,6 +672,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                   }
 
                   final url = mediaUrls[canUpgrade ? i - 1 : i];
+                  final locked = canUpgrade && _isHighQualityMedia(url);
                   return Material(
                     color: const Color(0xFF1E293B),
                     borderRadius: BorderRadius.circular(10),
@@ -657,17 +701,42 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                                 ),
                               ),
                             ),
+                            if (locked) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B).withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  '4K',
+                                  style: TextStyle(
+                                    color: Color(0xFFF59E0B),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 Uri.decodeComponent(url.split('/').last.split('?').first),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Color(0xFFF9FAFB), fontSize: 14),
+                                style: TextStyle(
+                                  color: locked ? const Color(0xFF9CA3AF) : const Color(0xFFF9FAFB),
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 12),
-                            const Icon(Icons.download, color: Color(0xFFFF3B30), size: 22),
+                            Icon(
+                              locked ? Icons.lock : Icons.download,
+                              color: locked ? const Color(0xFFF59E0B) : const Color(0xFFFF3B30),
+                              size: 22,
+                            ),
                           ],
                         ),
                       ),

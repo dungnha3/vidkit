@@ -17,6 +17,7 @@ class DownloadsScreen extends ConsumerStatefulWidget {
 
 class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   BannerAd? _bannerAd;
+  bool _isBannerAdLoaded = false;
   late final AdService _adService;
 
   @override
@@ -25,6 +26,26 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     _adService = ref.read(adServiceProvider);
     _adService.loadInterstitialAd();
     _loadBannerAd();
+
+    // Register the "show interstitial on download complete" listener ONCE.
+    // This must not live in build() — build re-runs on every change, which
+    // would stack duplicate listeners and fire multiple interstitials for a
+    // single completed download.
+    ref.listenManual<List<DownloadTask>>(downloadsListProvider, (previous, next) {
+      final newlyCompleted = next.where((task) {
+        final prevTask = previous?.firstWhere((p) => p.id == task.id, orElse: () => task);
+        return task.status == 'completed' && prevTask?.status != 'completed';
+      });
+
+      if (newlyCompleted.isEmpty) return;
+
+      // Re-read subscription at fire time so the ad gate reflects the
+      // current Pro/Free state rather than whatever it was at registration.
+      final subscription = ref.read(subscriptionProvider);
+      if (FeatureGate.showAds(subscription)) {
+        _adService.showInterstitialAd();
+      }
+    });
   }
 
   void _loadBannerAd() {
@@ -34,11 +55,16 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       size: AdSize.banner,
       listener: BannerAdListener(
         onAdLoaded: (ad) {
-          setState(() {});
+          setState(() {
+            _isBannerAdLoaded = true;
+          });
         },
         onAdFailedToLoad: (ad, err) {
           debugPrint('BannerAd failed to load: $err');
           ad.dispose();
+          setState(() {
+            _isBannerAdLoaded = false;
+          });
         },
       ),
     )..load();
@@ -55,17 +81,6 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     final downloads = ref.watch(downloadsListProvider);
     final subscription = ref.watch(subscriptionProvider);
     final showAds = FeatureGate.showAds(subscription);
-
-    ref.listen<List<DownloadTask>>(downloadsListProvider, (previous, next) {
-      final newlyCompleted = next.where((task) {
-        final prevTask = previous?.firstWhere((p) => p.id == task.id, orElse: () => task);
-        return task.status == 'completed' && prevTask?.status != 'completed';
-      });
-
-      if (newlyCompleted.isNotEmpty && showAds) {
-        _adService.showInterstitialAd();
-      }
-    });
 
     return Scaffold(
       backgroundColor: const Color(0xFF0B0F19),
@@ -234,7 +249,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                     },
                   ),
           ),
-          if (showAds && _bannerAd != null)
+          if (showAds && _isBannerAdLoaded && _bannerAd != null)
             Container(
               alignment: Alignment.center,
               width: _bannerAd!.size.width.toDouble(),

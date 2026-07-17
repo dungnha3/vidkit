@@ -1,16 +1,34 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/subscription_provider.dart';
-
-// TODO: Replace with your actual RevenueCat API keys
-const _revenueCatApiKey = 'goog_YOUR_REVENUECAT_API_KEY';
 
 class PurchaseService {
   final Ref _ref;
 
   PurchaseService(this._ref) {
     _init();
+  }
+
+  /// Resolves the RevenueCat public SDK API key for the current platform from .env.
+  /// Falls back to a placeholder in debug mode so dev keeps working; in release,
+  /// a missing key is a hard error — the app cannot monetize without it.
+  String get _revenueCatApiKey {
+    final envKey = Platform.isAndroid ? 'REVENUECAT_API_KEY_ANDROID' : 'REVENUECAT_API_KEY_IOS';
+    final value = dotenv.maybeGet(envKey);
+    if (value != null && value.isNotEmpty) {
+      return value;
+    }
+    if (kReleaseMode) {
+      throw StateError(
+        'Missing $envKey in .env — real RevenueCat API key required for release builds.',
+      );
+    }
+    debugPrint('PurchaseService: $envKey not set in .env, IAP will not function until configured.');
+    return Platform.isAndroid ? 'goog_PLACEHOLDER_DEV_ONLY' : 'appl_PLACEHOLDER_DEV_ONLY';
   }
 
   Future<void> _init() async {

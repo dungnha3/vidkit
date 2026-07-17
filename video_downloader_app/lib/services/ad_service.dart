@@ -1,48 +1,64 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 /// Service to manage AdMob ads.
 /// Follows Task 7.5 spec.
 class AdService {
-  // Use test ad units for development. Replace with real ones for production.
-  static String get bannerAdUnitId {
+  // Ad Unit IDs are read from the .env file so secrets are never hardcoded.
+  // In debug mode, falls back to AdMob's official test IDs if .env is missing
+  // or unset, so development keeps working out of the box.
+  static const String _androidTestBanner = 'ca-app-pub-3940256099942544/6300978111';
+  static const String _androidTestInterstitial = 'ca-app-pub-3940256099942544/1033173712';
+  static const String _androidTestRewarded = 'ca-app-pub-3940256099942544/5224354917';
+  static const String _iosTestBanner = 'ca-app-pub-3940256099942544/2934735716';
+  static const String _iosTestInterstitial = 'ca-app-pub-3940256099942544/4411468910';
+  static const String _iosTestRewarded = 'ca-app-pub-3940256099942544/1712485313';
+
+  static String _resolve(String androidKey, String iosKey, String androidTest, String iosTest) {
+    final envKey = Platform.isAndroid ? androidKey : iosKey;
+    final testKey = Platform.isAndroid ? androidTest : iosTest;
+    final value = dotenv.maybeGet(envKey);
+    if (value != null && value.isNotEmpty) {
+      return value;
+    }
+    // Production builds MUST ship a real ad unit ID; fall back to test IDs only
+    // in debug so a missing .env never silently disables monetization in prod.
     if (kReleaseMode) {
-      // return 'YOUR_REAL_BANNER_AD_UNIT_ID'; // TODO: Replace before prod
-      return 'ca-app-pub-3940256099942544/6300978111'; // Test ID
+      throw StateError(
+        'Missing $envKey in .env — real AdMob ad unit ID required for release builds.',
+      );
     }
-    if (Platform.isAndroid) {
-      return 'ca-app-pub-3940256099942544/6300978111';
-    } else if (Platform.isIOS) {
-      return 'ca-app-pub-3940256099942544/2934735716';
-    }
-    throw UnsupportedError('Unsupported platform');
+    debugPrint('AdService: $envKey not set in .env, falling back to test ID.');
+    return testKey;
+  }
+
+  static String get bannerAdUnitId {
+    return _resolve(
+      'ADMOB_BANNER_AD_UNIT_ID_ANDROID',
+      'ADMOB_BANNER_AD_UNIT_ID_IOS',
+      _androidTestBanner,
+      _iosTestBanner,
+    );
   }
 
   static String get interstitialAdUnitId {
-    if (kReleaseMode) {
-      // return 'YOUR_REAL_INTERSTITIAL_AD_UNIT_ID'; // TODO: Replace before prod
-      return 'ca-app-pub-3940256099942544/1033173712'; // Test ID
-    }
-    if (Platform.isAndroid) {
-      return 'ca-app-pub-3940256099942544/1033173712';
-    } else if (Platform.isIOS) {
-      return 'ca-app-pub-3940256099942544/4411468910';
-    }
-    throw UnsupportedError('Unsupported platform');
+    return _resolve(
+      'ADMOB_INTERSTITIAL_AD_UNIT_ID_ANDROID',
+      'ADMOB_INTERSTITIAL_AD_UNIT_ID_IOS',
+      _androidTestInterstitial,
+      _iosTestInterstitial,
+    );
   }
 
   static String get rewardedAdUnitId {
-    if (kReleaseMode) {
-      // return 'YOUR_REAL_REWARDED_AD_UNIT_ID'; // TODO: Replace before prod
-      return 'ca-app-pub-3940256099942544/5224354917'; // Test ID
-    }
-    if (Platform.isAndroid) {
-      return 'ca-app-pub-3940256099942544/5224354917';
-    } else if (Platform.isIOS) {
-      return 'ca-app-pub-3940256099942544/1712485313';
-    }
-    throw UnsupportedError('Unsupported platform');
+    return _resolve(
+      'ADMOB_REWARDED_AD_UNIT_ID_ANDROID',
+      'ADMOB_REWARDED_AD_UNIT_ID_IOS',
+      _androidTestRewarded,
+      _iosTestRewarded,
+    );
   }
 
   InterstitialAd? _interstitialAd;
@@ -105,19 +121,24 @@ class AdService {
   }
 
   /// Shows the rewarded ad if it's ready.
-  void showRewardedAd({required Function onUserEarnedReward}) {
+  ///
+  /// Returns `true` if the ad was shown, `false` if no ad was ready (the
+  /// caller should surface this to the user so the "watch ad" button isn't a
+  /// silent dead-end). A fresh ad is pre-loaded in either case. [onUserEarnedReward]
+  /// is invoked only when the user actually earns the reward.
+  Future<bool> showRewardedAd({required Function onUserEarnedReward}) async {
     if (_rewardedAd == null) {
       debugPrint('Warning: Rewarded ad is not loaded yet.');
       loadRewardedAd(); // Pre-load for next time
-      return;
+      return false;
     }
-     _rewardedAd!.fullScreenContentCallback = FullScreenContentCallback(
+    _rewardedAd!.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (ad) {
         ad.dispose();
         loadRewardedAd(); // Pre-load for next time
       },
       onAdFailedToShowFullScreenContent: (ad, error) {
-         debugPrint('RewardedAd failed to show: $error');
+        debugPrint('RewardedAd failed to show: $error');
         ad.dispose();
         loadRewardedAd();
       },
@@ -126,5 +147,6 @@ class AdService {
       onUserEarnedReward();
     });
     _rewardedAd = null;
+    return true;
   }
 }

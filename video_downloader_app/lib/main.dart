@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -16,6 +18,11 @@ import 'services/clipboard_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Load environment variables (API keys, ad unit IDs) before any service
+  // that depends on them is initialized. In release, a missing .env would
+  // cause ad/IAP services to throw — so load eagerly and fail loudly here.
+  await dotenv.load(fileName: '.env');
 
   // Initialize MediaKit
   try {
@@ -52,9 +59,17 @@ Future<void> main() async {
   await MobileAds.instance.initialize();
 
   final container = ProviderContainer();
-  container.read(purchaseServiceProvider); // Initialize PurchaseService
+  // Warm up PurchaseService eagerly so the customer info listener is attached
+  // before the UI renders — otherwise Pro users are misclassified as Free
+  // until the first screen happens to read the provider.
+  final purchaseService = container.read(purchaseServiceProvider);
 
-  runApp(ProviderScope(parent: container, child: const VideoDowloadApp()));
+  runApp(ProviderScope(
+    overrides: [
+      purchaseServiceProvider.overrideWithValue(purchaseService),
+    ],
+    child: const VideoDowloadApp(),
+  ));
 }
 
 class VideoDowloadApp extends StatelessWidget {
