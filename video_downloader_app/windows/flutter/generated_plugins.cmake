@@ -3,7 +3,9 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  ffmpeg_kit_flutter_new
   firebase_core
+  local_auth_windows
   media_kit_video
   permission_handler_windows
   screen_brightness_windows

@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import '../services/vault_service.dart';
+import '../services/audio_extractor.dart';
+import 'fake_vault_screen.dart';
 import 'player_screen.dart';
 
 class FilesScreen extends StatefulWidget {
@@ -15,11 +18,18 @@ class FilesScreen extends StatefulWidget {
 class _FilesScreenState extends State<FilesScreen> {
   List<FileSystemEntity> _files = [];
   bool _loading = false;
+  bool _hasVaultPin = false;
 
   @override
   void initState() {
     super.initState();
     _loadFiles();
+    _checkVaultPin();
+  }
+
+  Future<void> _checkVaultPin() async {
+    final has = await VaultService.hasPin();
+    if (mounted) setState(() => _hasVaultPin = has);
   }
 
   Future<void> _loadFiles() async {
@@ -46,71 +56,161 @@ class _FilesScreenState extends State<FilesScreen> {
   }
 
   void _openSecureVault() {
-    final controller = TextEditingController();
+    final pinCtrl = TextEditingController();
+    final decoyCtrl = TextEditingController();
+    final setupMode = !_hasVaultPin;
+    final title = setupMode ? 'Set Vault PIN' : 'Secure Vault PIN';
+    final subtitle = setupMode
+        ? 'Create a 4-digit PIN to protect your private videos'
+        : 'Enter your PIN to access the private folder';
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF151B2C),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.lock, color: Color(0xFFFF3B30)),
-            SizedBox(width: 8),
-            Text('Secure Vault PIN', style: TextStyle(color: Colors.white)),
+            Icon(Icons.lock, color: setupMode ? const Color(0xFF06B6D4) : const Color(0xFFFF3B30)),
+            const SizedBox(width: 8),
+            Text(title, style: const TextStyle(color: Colors.white)),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Enter your 4-digit PIN to access the private folder',
-              style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
+            Text(
+              subtitle,
+              style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
             ),
             const SizedBox(height: 16),
             TextField(
-              controller: controller,
+              controller: pinCtrl,
               obscureText: true,
               keyboardType: TextInputType.number,
               maxLength: 4,
               style: const TextStyle(color: Colors.white, fontSize: 24, letterSpacing: 16),
               textAlign: TextAlign.center,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
                 counterText: '',
+                hintText: setupMode ? 'Real PIN' : 'PIN',
+                hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
               ),
             ),
+            if (setupMode) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: decoyCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                style: const TextStyle(color: Colors.white, fontSize: 24, letterSpacing: 16),
+                textAlign: TextAlign.center,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  counterText: '',
+                  hintText: 'Decoy PIN (fake unlock)',
+                  hintStyle: TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
           TextButton(
             child: const Text('Cancel'),
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(ctx).pop(),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF3B30)),
-            child: const Text('Access'),
-            onPressed: () {
-              Navigator.of(context).pop();
-              if (controller.text == '1234') {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Vault Access Granted! [Premium Mode Activated]'),
-                    backgroundColor: Color(0xFF22C55E),
-                  ),
-                );
+            style: ElevatedButton.styleFrom(
+              backgroundColor: setupMode ? const Color(0xFF06B6D4) : const Color(0xFFFF3B30),
+            ),
+            child: Text(setupMode ? 'Create' : 'Access'),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              final pin = pinCtrl.text.trim();
+              if (pin.length != 4) return;
+
+              if (setupMode) {
+                await VaultService.setPin(pin);
+                final decoy = decoyCtrl.text.trim();
+                if (decoy.length == 4 && decoy != pin) {
+                  await VaultService.setDecoyPin(decoy);
+                }
+                setState(() => _hasVaultPin = true);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Vault PIN created!'),
+                      backgroundColor: Color(0xFF22C55E),
+                    ),
+                  );
+                }
               } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Incorrect PIN! Access Denied.'),
-                    backgroundColor: Color(0xFFEF4444),
-                  ),
-                );
+                // Check decoy PIN first
+                final isDecoy = await VaultService.verifyDecoyPin(pin);
+                if (isDecoy) {
+                  if (context.mounted) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const FakeVaultScreen()),
+                    );
+                  }
+                  return;
+                }
+
+                // Check real PIN
+                final isReal = await VaultService.verifyPin(pin);
+                if (isReal) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Vault Access Granted!'),
+                        backgroundColor: Color(0xFF22C55E),
+                      ),
+                    );
+                  }
+                } else {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Incorrect PIN!'),
+                        backgroundColor: Color(0xFFEF4444),
+                      ),
+                    );
+                  }
+                }
               }
             },
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _extractAudio(File file) async {
+    final filename = file.uri.pathSegments.last;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Extracting audio from $filename...')),
+    );
+    final outputPath = await AudioExtractor.extract(file.path);
+    if (!mounted) return;
+    if (outputPath != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Audio saved: ${outputPath.split('/').last}'),
+          backgroundColor: const Color(0xFF22C55E),
+        ),
+      );
+      _loadFiles();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Audio extraction failed'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+    }
   }
 
   Future<void> _renameFile(File file) async {
@@ -350,6 +450,8 @@ class _FilesScreenState extends State<FilesScreen> {
                                           ),
                                         ),
                                       );
+                                    } else if (val == 'extract') {
+                                      _extractAudio(file);
                                     } else if (val == 'rename') {
                                       _renameFile(file);
                                     } else if (val == 'delete') {
@@ -364,6 +466,16 @@ class _FilesScreenState extends State<FilesScreen> {
                                           Icon(Icons.play_arrow, size: 18, color: Color(0xFF9CA3AF)),
                                           SizedBox(width: 8),
                                           Text('Play', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                        ],
+                                      ),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'extract',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.audiotrack, size: 18, color: Color(0xFF9CA3AF)),
+                                          SizedBox(width: 8),
+                                          Text('Extract Audio', style: TextStyle(color: Color(0xFFF9FAFB))),
                                         ],
                                       ),
                                     ),

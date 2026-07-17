@@ -44,10 +44,13 @@ dependencies:
   permission_handler: ^11.3.1
   local_auth: ^2.1.0
   encrypt: ^5.0.0
+  screen_brightness: ^0.2.2
+  volume_controller: ^2.0.8
   media_kit_libs_android_video: ^1.2.4
   firebase_core: ^2.32.0
   firebase_crashlytics: ^3.5.0
   firebase_app_check: ^0.2.2+6
+  ffmpeg_kit_flutter_new: ^4.5.1
 
 dev_dependencies:
   flutter_test:
