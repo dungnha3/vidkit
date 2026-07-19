@@ -1,8 +1,9 @@
-import 'package:sqflite/sqflite.dart';
+﻿import 'package:sqflite/sqflite.dart';
 
 import '../providers/app_providers.dart';
 
-/// DAO lưu lịch sử download vào SQLite.
+// FIXED: Comment translated to English
+/// DAO for storing download history in SQLite.
 class DownloadDao {
   static const _dbName = 'downloads.db';
   static const _table = 'downloads';
@@ -15,7 +16,7 @@ class DownloadDao {
       version: 1,
       onCreate: (db, version) async {
         await db.execute('''
-          CREATE TABLE $_table (
+          CREATE TABLE  (
             id TEXT PRIMARY KEY,
             url TEXT NOT NULL,
             title TEXT NOT NULL,
@@ -24,7 +25,7 @@ class DownloadDao {
             created_at INTEGER NOT NULL
           )
         ''');
-        await db.execute('CREATE INDEX idx_downloads_created_at ON $_table (created_at)');
+        await db.execute('CREATE INDEX idx_downloads_created_at ON  (created_at)');
       },
     );
     return _db!;
@@ -39,7 +40,7 @@ class DownloadDao {
         'url': task.url,
         'title': task.title,
         'progress': task.progress,
-        'status': task.status,
+        'status': task.status.name, // FIXED: Store enum name (string)
         'created_at': DateTime.now().millisecondsSinceEpoch,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -60,13 +61,22 @@ class DownloadDao {
     final db = await _database;
     final rows = await db.query(_table, orderBy: 'created_at ASC');
     return rows
-        .map((r) => DownloadTask(
-              id: r['id'] as String,
-              url: r['url'] as String,
-              title: r['title'] as String,
-              progress: (r['progress'] as num).toDouble(),
-              status: r['status'] as String,
-            ))
+        .map((r) {
+          // FIXED: Map string back to enum
+          final statusString = r['status'] as String? ?? 'starting';
+          final status = DownloadStatus.values.firstWhere(
+            (e) => e.name == statusString,
+            orElse: () => DownloadStatus.failed, // Fallback for unknown status
+          );
+
+          return DownloadTask(
+            id: r['id'] as String,
+            url: r['url'] as String,
+            title: r['title'] as String,
+            progress: (r['progress'] as num).toDouble(),
+            status: status,
+          );
+        })
         .toList();
   }
 }

@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -37,6 +37,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   InAppWebViewController? _webViewController;
   final _urlController = TextEditingController();
   StreamSubscription? _progressSubscription;
+  Timer? _backendExtractTimer; // Debounce timer for backend extraction
   final BackendApiService _backendApi = BackendApiService();
   late final AdService _adService;
   bool _backendExtractAttempted = false;
@@ -106,7 +107,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   Future<void> _onDownloadPressed(String url, String filename) async {
     // Feature gate: Free users (no Pro, no rewarded unlock) are limited to
     // 720p. High-quality streaming media (HLS/.m3u8, which commonly carries
-    // up to 4K adaptive streams) requires the unlock — otherwise the
+    // up to 4K adaptive streams) requires the unlock â€” otherwise the
     // monetization strategy is bypassed entirely. This is the actual
     // enforcement of FeatureGate.maxQuality at the download entry point.
     if (_isHighQualityMedia(url)) {
@@ -125,7 +126,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     }
 
     // Show battery dialog for files that might be large (estimated >10MB)
-    // The actual check happens for downloads — .m3u8 and unknown size trigger dialog
+    // The actual check happens for downloads â€” .m3u8 and unknown size trigger dialog
     final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
     final isLarge = path.endsWith('.m3u8') || path.endsWith('.mp4') || path.endsWith('.webm');
     if (isLarge) {
@@ -178,7 +179,17 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
           }
           return;
         }
-        if (pollResult.jobId == null) return; // failed or completed without formats
+        if (pollResult.formats != null && pollResult.formats!.isNotEmpty) {
+            for (final fmt in pollResult.formats!) {
+              ref.read(detectedMediaProvider.notifier).add(fmt.url);
+            }
+            return; // Success, stop polling
+          }
+
+          if (pollResult.jobId == null) {
+            // Job failed or completed without formats
+            return;
+          }
       }
     }
   }
@@ -764,7 +775,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                                 Navigator.of(ctx).pop();
                                 // Try to show the rewarded ad. If no ad is ready yet,
                                 // surface it to the user instead of silently doing
-                                // nothing — otherwise the button looks broken.
+                                // nothing â€” otherwise the button looks broken.
                                 final shown = await _adService.showRewardedAd(
                                 onUserEarnedReward: () {
                                     ref.read(subscriptionProvider.notifier).grantRewardedUnlock();
@@ -773,7 +784,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                                 if (!shown && mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                    content: Text('Ad is still loading — please try again in a moment.'),
+                                    content: Text('Ad is still loading â€” please try again in a moment.'),
                                     backgroundColor: Color(0xFFF59E0B),
                                     ),
                                 );
@@ -1045,3 +1056,5 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     );
   }
 }
+
+

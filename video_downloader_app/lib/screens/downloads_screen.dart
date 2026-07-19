@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -31,22 +31,16 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     _loadBannerAd();
 
     // Register the "show interstitial on download complete" listener ONCE.
-    // This must not live in build() — build re-runs on every change, which
-    // would stack duplicate listeners and fire multiple interstitials for a
-    // single completed download.
     ref.listenManual<List<DownloadTask>>(downloadsListProvider, (previous, next) {
-      final newlyCompleted = next.where((task) {
-        final prevTask = previous?.firstWhere((p) => p.id == task.id, orElse: () => task);
-        return task.status == 'completed' && prevTask?.status != 'completed';
-      });
-
-      if (newlyCompleted.isEmpty) return;
-
-      // Re-read subscription at fire time so the ad gate reflects the
-      // current Pro/Free state rather than whatever it was at registration.
-      final subscription = ref.read(subscriptionProvider);
-      if (FeatureGate.showAds(subscription)) {
-        _adService.showInterstitialAd();
+      // Find tasks that just completed
+      for (final task in next) {
+        final prevTask = previous?.firstWhere((p) => p.id == task.id);
+        if (task.status.value == DownloadStatus.completed && prevTask?.status.value != DownloadStatus.completed) {
+          final subscription = ref.read(subscriptionProvider);
+          if (FeatureGate.showAds(subscription)) {
+            _adService.showInterstitialAd();
+          }
+        }
       }
     });
   }
@@ -63,7 +57,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
           });
         },
         onAdFailedToLoad: (ad, err) {
-          debugPrint('BannerAd failed to load: $err');
+          debugPrint('BannerAd failed to load: \');
           ad.dispose();
           setState(() {
             _isBannerAdLoaded = false;
@@ -81,7 +75,8 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final downloads = ref.watch(downloadsListProvider);
+    // Watch the list of tasks. This will only rebuild when tasks are added/removed.
+    final downloads = ref.watch(downloadsListProvider); 
     final subscription = ref.watch(subscriptionProvider);
     final showAds = FeatureGate.showAds(subscription);
 
@@ -99,179 +94,26 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         children: [
           Expanded(
             child: downloads.isEmpty
-                ? Center(
+                ? const Center(
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.cloud_download_outlined, size: 64, color: Colors.grey[700]),
-                        const SizedBox(height: 16),
+                        Icon(Icons.download_done, size: 64, color: Colors.grey),
+                        SizedBox(height: 16),
                         Text(
                           'No downloads yet',
-                          style: TextStyle(color: Colors.grey[400], fontSize: 16, fontWeight: FontWeight.w500),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Files you download will appear here',
-                          style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                          style: TextStyle(color: Colors.grey, fontSize: 16),
                         ),
                       ],
                     ),
                   )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                : ListView.builder(
                     itemCount: downloads.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (context, i) {
-                      final d = downloads[i];
-                      final isRunning = d.status == 'running';
-                      final isCompleted = d.status == 'completed';
-
-                      // Estimate size display if running
-                      final sizeStr = isCompleted ? "Completed" : "${d.progress.toStringAsFixed(0)}% • Estimating...";
-
-                      return Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).brightness == Brightness.dark 
-                              ? const Color(0xFF1E293B) 
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Theme.of(context).brightness == Brightness.dark 
-                                ? const Color(0xFF293244) 
-                                : const Color(0xFFE5E7EB),
-                            width: 1,
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Dynamic Thumbnail Preview
-                              FutureBuilder<String>(
-                                future: getExternalStorageDirectory().then((appDir) =>
-                                    ThumbnailService.getThumbnailPath('${appDir!.path}/${d.title}')),
-                                builder: (ctx, snapshot) {
-                                  final hasThumb = snapshot.hasData && File(snapshot.data!).existsSync();
-                                  return Container(
-                                    width: 80,
-                                    height: 48,
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context).brightness == Brightness.dark
-                                          ? const Color(0xFF151B2C)
-                                          : const Color(0xFFE5E7EB),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: hasThumb
-                                          ? Image.file(File(snapshot.data!), fit: BoxFit.cover)
-                                          : Icon(
-                                              isCompleted ? Icons.video_library : Icons.movie_creation_outlined,
-                                              color: isCompleted ? const Color(0xFF06B6D4) : Colors.grey[500],
-                                              size: 24,
-                                            ),
-                                    ),
-                                  );
-                                },
-                              ),
-                              const SizedBox(width: 12),
-                              // Details Column
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      d.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Theme.of(context).brightness == Brightness.dark 
-                                            ? const Color(0xFFF9FAFB) 
-                                            : Colors.black87,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        Text(
-                                          isRunning ? "Tốc độ: ${d.speed}" : sizeStr,
-                                          style: const TextStyle(
-                                            color: Color(0xFF9CA3AF),
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                        if (isRunning) ...[
-                                          const SizedBox(width: 8),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF06B6D4).withOpacity(0.15),
-                                              borderRadius: BorderRadius.circular(4),
-                                            ),
-                                            child: const Text(
-                                              'HD',
-                                              style: TextStyle(
-                                                color: Color(0xFF06B6D4),
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ),
-                                        ]
-                                      ],
-                                    ),
-                                    if (isRunning) ...[
-                                      const SizedBox(height: 8),
-                                      LinearProgressIndicator(
-                                        value: (d.progress / 100).clamp(0.0, 1.0),
-                                        color: const Color(0xFF06B6D4),
-                                        backgroundColor: const Color(0xFF293244),
-                                        borderRadius: BorderRadius.circular(2),
-                                        minHeight: 4,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              // Actions Column
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  if (isCompleted)
-                                    const BouncyCheckmark(size: 22)
-                                  else if (isRunning)
-                                    const Icon(Icons.downloading, color: Color(0xFF06B6D4), size: 22)
-                                  else
-                                    const Icon(Icons.hourglass_empty, color: Colors.grey, size: 20),
-                                  const SizedBox(height: 4),
-                                  // Globe icon button to navigate back to web page
-                                  IconButton(
-                                    icon: const Icon(Icons.public, size: 18, color: Color(0xFF9CA3AF)),
-                                    onPressed: () {
-                                      final webController = ref.read(webViewControllerProvider);
-                                      if (webController != null) {
-                                        webController.loadUrl(urlRequest: URLRequest(url: WebUri(d.url)));
-                                        ref.read(tabIndexProvider.notifier).setIndex(0); // Go to browser
-                                      } else {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('No active browser session found')),
-                                        );
-                                      }
-                                    },
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    tooltip: 'Open in Browser',
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
+                    itemBuilder: (context, index) {
+                      // Each item in the list is now a _DownloadItem widget.
+                      // This widget will listen to its own task's notifiers,
+                      // preventing the entire list from rebuilding.
+                      return _DownloadItem(task: downloads[index]);
                     },
                   ),
           ),
@@ -284,6 +126,115 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
             ),
         ],
       ),
+    );
+  }
+}
+
+// FIXED: Extracted into a dedicated widget to isolate rebuilds.
+class _DownloadItem extends StatelessWidget {
+  final DownloadTask task;
+
+  const _DownloadItem({required this.task});
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final onSurfaceColor = isLight ? Colors.black87 : const Color(0xFFF9FAFB);
+
+    // This widget listens to the notifiers inside the DownloadTask.
+    // Only this small widget will rebuild on progress/status change.
+    return ValueListenableBuilder<DownloadStatus>(
+      valueListenable: task.status,
+      builder: (context, status, _) {
+        final isRunning = status == DownloadStatus.running;
+        final isCompleted = status == DownloadStatus.completed;
+
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: isLight ? Colors.white : const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: isLight
+                ? [
+                    BoxShadow(
+                      color: Colors.grey.withOpacity(0.1),
+                      spreadRadius: 1,
+                      blurRadius: 5,
+                    )
+                  ]
+                : null,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: isLight ? Colors.grey[200] : const Color(0xFF293244),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: isCompleted
+                    ? const BouncyCheckmark(size: 32)
+                    : const Icon(Icons.movie, color: Colors.grey),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      task.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: onSurfaceColor,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ValueListenableBuilder<double>(
+                      valueListenable: task.progress,
+                      builder: (context, progress, _) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: progress / 100,
+                                backgroundColor: isLight ? Colors.grey[300] : const Color(0xFF293244),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  isCompleted ? Colors.green : const Color(0xFF06B6D4),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            ValueListenableBuilder<String>(
+                              valueListenable: task.speed,
+                              builder: (context, speed, _) {
+                                final sizeStr = isCompleted ? "Completed" : "\%";
+                                return Text(
+                                  isRunning ? "Speed: \" : sizeStr,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
