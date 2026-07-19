@@ -1,0 +1,479 @@
+import 'package:share_plus/share_plus.dart';
+import 'package:flutter/material.dart';
+import 'dart:io';
+import 'package:path/path.dart' as path;
+
+/// NEW: Social Features Service
+/// 
+/// FEATURES:
+/// - Share downloaded videos
+/// - Playlist/Collections management
+/// - Favorites system
+/// - Video tagging
+/// - Quick sharing to social media
+class SocialFeaturesService {
+  static SocialFeaturesService? _instance;
+  static SocialFeaturesService get instance {
+    _instance ??= SocialFeaturesService._();
+    return _instance!;
+  }
+
+  SocialFeaturesService._();
+
+  // ==========================================
+  // SHARE VIDEO
+  // ==========================================
+
+  /// Share video file to other apps
+  Future<bool> shareVideo(String filePath, {String? text}) async {
+    try {
+      final file = File(filePath);
+      if (!await file.exists()) {
+        throw Exception('File not found: $filePath');
+      }
+
+      final xFile = XFile(filePath);
+      final result = await Share.shareXFiles(
+        [xFile],
+        text: text ?? 'Check out this video from VideoDowload!',
+      );
+
+      return result.status == ShareResultStatus.success;
+    } catch (e) {
+      debugPrint('Failed to share video: $e');
+      return false;
+    }
+  }
+
+  /// Share multiple videos
+  Future<bool> shareMultipleVideos(List<String> filePaths, {String? text}) async {
+    try {
+      final xFiles = <XFile>[];
+      
+      for (final filePath in filePaths) {
+        final file = File(filePath);
+        if (await file.exists()) {
+          xFiles.add(XFile(filePath));
+        }
+      }
+
+      if (xFiles.isEmpty) {
+        throw Exception('No valid files to share');
+      }
+
+      final result = await Share.shareXFiles(
+        xFiles,
+        text: text ?? 'Sharing ${xFiles.length} videos from VideoDowload',
+      );
+
+      return result.status == ShareResultStatus.success;
+    } catch (e) {
+      debugPrint('Failed to share videos: $e');
+      return false;
+    }
+  }
+
+  /// Share video URL (before downloading)
+  Future<bool> shareVideoUrl(String url, {String? title}) async {
+    try {
+      final text = title != null 
+          ? '$title\n$url\nDownloaded with VideoDowload'
+          : '$url\nDownloaded with VideoDowload';
+
+      await Share.share(text);
+      return true;
+    } catch (e) {
+      debugPrint('Failed to share URL: $e');
+      return false;
+    }
+  }
+
+
+  /// Show share sheet with custom options
+  Future<void> showShareSheet(BuildContext context, {
+    required String filePath,
+    required String title,
+    String? thumbnail,
+  }) async {
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF151B2C),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => ShareBottomSheet(
+        filePath: filePath,
+        title: title,
+        thumbnail: thumbnail,
+      ),
+    );
+  }
+
+  // ==========================================
+  // QUICK SHARE TO SPECIFIC APPS
+  // ==========================================
+
+  /// Share to WhatsApp
+  Future<bool> shareToWhatsApp(String filePath) async {
+    // In production, use platform channels to open WhatsApp directly
+    return await shareVideo(filePath, text: 'Shared via VideoDowload');
+  }
+
+  /// Share to Telegram
+  Future<bool> shareToTelegram(String filePath) async {
+    return await shareVideo(filePath, text: 'Shared via VideoDowload');
+  }
+
+  /// Share to Instagram Stories
+  Future<bool> shareToInstagramStory(String filePath) async {
+    // This requires platform-specific implementation
+    return await shareVideo(filePath);
+  }
+}
+
+// ==========================================
+// SHARE BOTTOM SHEET UI
+// ==========================================
+
+class ShareBottomSheet extends StatelessWidget {
+  final String filePath;
+  final String title;
+  final String? thumbnail;
+
+  const ShareBottomSheet({
+    super.key,
+    required this.filePath,
+    required this.title,
+    this.thumbnail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Handle bar
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey[700],
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 20),
+          
+          // Title
+          const Text(
+            'Share Video',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Video preview
+          if (thumbnail != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(
+                File(thumbnail!),
+                height: 100,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          const SizedBox(height: 12),
+          
+          Text(
+            title,
+            style: const TextStyle(color: Colors.white70, fontSize: 14),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+
+          // Share options
+          Wrap(
+            spacing: 16,
+            runSpacing: 16,
+            alignment: WrapAlignment.center,
+            children: [
+              _ShareOption(
+                icon: Icons.share,
+                label: 'Share',
+                color: const Color(0xFF06B6D4),
+                onTap: () {
+                  Navigator.pop(context);
+                  SocialFeaturesService.instance.shareVideo(filePath);
+                },
+              ),
+              _ShareOption(
+                icon: Icons.chat,
+                label: 'WhatsApp',
+                color: const Color(0xFF25D366),
+                onTap: () {
+                  Navigator.pop(context);
+                  SocialFeaturesService.instance.shareToWhatsApp(filePath);
+                },
+              ),
+
+              _ShareOption(
+                icon: Icons.telegram,
+                label: 'Telegram',
+                color: const Color(0xFF0088cc),
+                onTap: () {
+                  Navigator.pop(context);
+                  SocialFeaturesService.instance.shareToTelegram(filePath);
+                },
+              ),
+              _ShareOption(
+                icon: Icons.link,
+                label: 'Copy Link',
+                color: const Color(0xFFF59E0B),
+                onTap: () {
+                  Navigator.pop(context);
+                  // Copy file path to clipboard
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShareOption extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _ShareOption({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: color.withOpacity(0.3)),
+            ),
+            child: Icon(icon, color: color, size: 28),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ==========================================
+// PLAYLIST/COLLECTIONS SERVICE
+// ==========================================
+
+class PlaylistService {
+  static PlaylistService? _instance;
+  static PlaylistService get instance {
+    _instance ??= PlaylistService._();
+    return _instance!;
+  }
+
+  PlaylistService._();
+
+  final List<Playlist> _playlists = [];
+
+  // ==========================================
+  // PLAYLIST CRUD
+  // ==========================================
+
+  Future<Playlist> createPlaylist(String name, {String? description}) async {
+    final playlist = Playlist(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      name: name,
+      description: description,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+
+    _playlists.add(playlist);
+    await _savePlaylists();
+    return playlist;
+  }
+
+  Future<void> deletePlaylist(String playlistId) async {
+    _playlists.removeWhere((p) => p.id == playlistId);
+    await _savePlaylists();
+  }
+
+  Future<void> updatePlaylist(Playlist playlist) async {
+    final index = _playlists.indexWhere((p) => p.id == playlist.id);
+    if (index != -1) {
+      _playlists[index] = playlist.copyWith(updatedAt: DateTime.now());
+      await _savePlaylists();
+    }
+  }
+
+  List<Playlist> getPlaylists() => List.unmodifiable(_playlists);
+
+  Playlist? getPlaylist(String playlistId) {
+    try {
+      return _playlists.firstWhere((p) => p.id == playlistId);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // ==========================================
+  // VIDEO MANAGEMENT IN PLAYLIST
+  // ==========================================
+
+  Future<void> addVideoToPlaylist(String playlistId, String videoPath) async {
+    final playlist = getPlaylist(playlistId);
+    if (playlist != null) {
+      final updatedPlaylist = playlist.copyWith(
+        videoPaths: [...playlist.videoPaths, videoPath],
+        updatedAt: DateTime.now(),
+      );
+      await updatePlaylist(updatedPlaylist);
+    }
+  }
+
+  Future<void> removeVideoFromPlaylist(String playlistId, String videoPath) async {
+    final playlist = getPlaylist(playlistId);
+    if (playlist != null) {
+      final updatedPaths = List<String>.from(playlist.videoPaths)
+        ..remove(videoPath);
+      final updatedPlaylist = playlist.copyWith(
+        videoPaths: updatedPaths,
+        updatedAt: DateTime.now(),
+      );
+      await updatePlaylist(updatedPlaylist);
+    }
+  }
+
+  // ==========================================
+  // PERSISTENCE
+  // ==========================================
+
+  Future<void> _savePlaylists() async {
+    // TODO: Save to SQLite or SharedPreferences
+    debugPrint('Saved \ playlists');
+  }
+
+  Future<void> _loadPlaylists() async {
+    // TODO: Load from SQLite or SharedPreferences
+  }
+}
+
+// ==========================================
+// PLAYLIST MODEL
+// ==========================================
+
+class Playlist {
+  final String id;
+  final String name;
+  final String? description;
+  final List<String> videoPaths;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const Playlist({
+    required this.id,
+    required this.name,
+    this.description,
+    this.videoPaths = const [],
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  Playlist copyWith({
+    String? name,
+    String? description,
+    List<String>? videoPaths,
+    DateTime? updatedAt,
+  }) {
+    return Playlist(
+      id: id,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      videoPaths: videoPaths ?? this.videoPaths,
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  int get videoCount => videoPaths.length;
+
+  String get formattedDate {
+    final now = DateTime.now();
+    final diff = now.difference(updatedAt);
+
+    if (diff.inDays > 7) {
+      return '${updatedAt.day}/${updatedAt.month}/${updatedAt.year}';
+    } else if (diff.inDays > 0) {
+      return '${diff.inDays} days ago';
+    } else if (diff.inHours > 0) {
+      return '${diff.inHours} hours ago';
+    } else {
+      return 'Just now';
+    }
+  }
+}
+
+
+// ==========================================
+// FAVORITES SERVICE
+// ==========================================
+
+class FavoritesService {
+  static FavoritesService? _instance;
+  static FavoritesService get instance {
+    _instance ??= FavoritesService._();
+    return _instance!;
+  }
+
+  FavoritesService._();
+
+  final Set<String> _favorites = {};
+
+  Future<void> addToFavorites(String videoPath) async {
+    _favorites.add(videoPath);
+    await _saveFavorites();
+  }
+
+  Future<void> removeFromFavorites(String videoPath) async {
+    _favorites.remove(videoPath);
+    await _saveFavorites();
+  }
+
+  bool isFavorite(String videoPath) => _favorites.contains(videoPath);
+
+  List<String> getFavorites() => List.unmodifiable(_favorites);
+
+  Future<void> _saveFavorites() async {
+    // TODO: Save to SharedPreferences
+  }
+}

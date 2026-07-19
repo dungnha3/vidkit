@@ -1,4 +1,3 @@
-﻿import 'dart:io';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -14,24 +13,27 @@ import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
 import 'screens/files_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/subscription_screen.dart';
+import 'screens/history_screen.dart';
+import 'screens/paste_and_download_screen.dart';
+import 'screens/vault_screen.dart';
 import 'providers/app_providers.dart';
 import 'services/clipboard_service.dart';
 import 'providers/tabs_provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'config/env_config.dart';
+import 'services/ad_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Keep this for AdMob test devices if needed
-  // RequestConfiguration configuration = RequestConfiguration(
-  //   testDeviceIds: ["YOUR_DEVICE_ID_HERE"], 
-  // );
-  // MobileAds.instance.updateRequestConfiguration(configuration);
-
-  await dotenv.load(fileName: ".env");
+  // Load environment variables
+  await dotenv.load(fileName: '.env');
+  
+  // Print environment config
+  EnvConfig.instance.printConfig();
 
   try {
     MediaKit.ensureInitialized();
@@ -51,10 +53,16 @@ Future<void> main() async {
       return true;
     };
   } catch (e) {
-    debugPrint('Initialization error: \');
+    debugPrint('Initialization error: $e');
   }
 
-  runApp(const ProviderScope(child: MyApp()));
+  final container = ProviderContainer();
+  await container.read(adBlockManagerProvider).initialize();
+  
+  // Initialize Ad Service
+  await AdService.instance.initialize();
+  
+  runApp(UncontrolledProviderScope(container: container, child: const MyApp()));
 }
 
 class MyApp extends ConsumerWidget {
@@ -75,6 +83,22 @@ class MyApp extends ConsumerWidget {
         ),
       ),
       home: isOnboardingCompleted ? const MainShell() : const OnboardingScreen(),
+      // Define routes for navigation
+      routes: {
+        '/settings': (context) => const SettingsScreen(),
+        '/subscription': (context) => const SubscriptionScreen(),
+        '/history': (context) => const HistoryScreen(),
+        '/vault': (context) => const VaultScreen(),
+      },
+      onGenerateRoute: (settings) {
+        if (settings.name == '/paste-download') {
+          final sharedUrl = settings.arguments as String?;
+          return MaterialPageRoute(
+            builder: (context) => PasteAndDownloadScreen(initialUrl: sharedUrl),
+          );
+        }
+        return null;
+      },
     );
   }
 }
@@ -103,18 +127,36 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
     // FIXED: Check clipboard only after the first frame is built
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkClipboard());
 
-    _intentDataStreamSubscription = ReceiveSharingIntent.getMediaStream()
+    _intentDataStreamSubscription = ReceiveSharingIntent.instance
+        .getMediaStream()
         .listen((List<SharedMediaFile> value) {
-      if (value.isNotEmpty) {
-        // Handle shared media
+      if (value.isNotEmpty && mounted) {
+        // Navigate to paste-download with shared URL
+        final sharedUrl = value.first.path;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          Navigator.pushNamed(
+            context,
+            '/paste-download',
+            arguments: sharedUrl,
+          );
+        });
       }
     }, onError: (err) {
-      debugPrint("getIntentDataStream error: \");
+      debugPrint("getIntentDataStream error: $err");
     });
 
-    ReceiveSharingIntent.getInitialMedia().then((List<SharedMediaFile> value) {
-      if (value.isNotEmpty) {
-        // Handle initial shared media
+    ReceiveSharingIntent.instance
+        .getInitialMedia()
+        .then((List<SharedMediaFile> value) {
+      if (value.isNotEmpty && mounted) {
+        final sharedUrl = value.first.path;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          Navigator.pushNamed(
+            context,
+            '/paste-download',
+            arguments: sharedUrl,
+          );
+        });
       }
     });
   }
@@ -144,7 +186,7 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFF1E293B),
-          content: Text('Link detected in clipboard: \', style: const TextStyle(color: Colors.white)),
+          content: Text('Link detected in clipboard: $domain', style: const TextStyle(color: Colors.white)),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           margin: const EdgeInsets.all(12),
@@ -173,7 +215,7 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
   @override
   Widget build(BuildContext context) {
     final tabIndex = ref.watch(tabIndexProvider);
-    // ... (rest of the build method is unchanged)
+    
     return Scaffold(
       body: IndexedStack(
         index: tabIndex,
@@ -218,4 +260,3 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
     );
   }
 }
-

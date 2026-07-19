@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_downloader_app/config/app_config.dart';
@@ -11,12 +11,14 @@ class PasteAndDownloadScreen extends ConsumerStatefulWidget {
   final String siteName;
   final IconData siteIcon;
   final Color siteColor;
+  final String? initialUrl; // Optional: pre-fill URL (e.g. from Share Intent)
 
   const PasteAndDownloadScreen({
     super.key,
-    required this.siteName,
-    required this.siteIcon,
-    required this.siteColor,
+    this.siteName = 'Video',
+    this.siteIcon = Icons.video_library,
+    this.siteColor = const Color(0xFF06B6D4),
+    this.initialUrl,
   });
 
   @override
@@ -30,7 +32,12 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
   @override
   void initState() {
     super.initState();
-    _pasteFromClipboard(); // Auto-paste on screen open
+    // If an initial URL was passed (e.g., from Share Intent), pre-fill it
+    if (widget.initialUrl != null && widget.initialUrl!.isNotEmpty) {
+      _urlController.text = widget.initialUrl!;
+    } else {
+      _pasteFromClipboard(); // Auto-paste from clipboard on screen open
+    }
   }
 
   Future<void> _pasteFromClipboard() async {
@@ -72,7 +79,7 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
 
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: \')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) {
@@ -97,9 +104,7 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
     return null; // Timeout
   }
 
-  // ADDED: Quality picker logic
   void _showQualityPicker(List<ExtractFormat> formats) {
-    // This is a simplified version. A real implementation would reuse a shared widget.
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF151B2C),
@@ -113,14 +118,14 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
               const Text('Select Quality', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               ...formats.map((fmt) => ListTile(
-                title: Text('\ (\)', style: const TextStyle(color: Colors.white)),
-                subtitle: Text(fmt.size != null ? '\ MB' : 'Size unknown', style: const TextStyle(color: Colors.grey)),
+                title: Text('${fmt.quality} (${fmt.ext})', style: const TextStyle(color: Colors.white)),
+                subtitle: Text(fmt.size != null ? '${fmt.size} MB' : 'Size unknown', style: const TextStyle(color: Colors.grey)),
                 onTap: () {
                   final taskId = DateTime.now().millisecondsSinceEpoch.toString();
                   ref.read(downloadsListProvider.notifier).add(DownloadTask(
                     id: taskId,
                     url: fmt.url,
-                    title: 'Downloaded from \',
+                    title: 'Downloaded from ${widget.siteName}',
                   ));
                   Navigator.of(ctx).pop();
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Download started!')));
@@ -135,36 +140,62 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
 
   @override
   Widget build(BuildContext context) {
-    // ... (build method remains mostly the same)
     return Scaffold(
       backgroundColor: const Color(0xFF0B0F19),
       appBar: AppBar(
-        title: Text('Download from \'),
+        title: Text('Download from ${widget.siteName}'),
         backgroundColor: const Color(0xFF151B2C),
-        // ...
+        foregroundColor: Colors.white,
+        elevation: 0,
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(20.0),
         child: Column(
-          // ...
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const Text(
+              'Paste video link below',
+              style: TextStyle(color: Color(0xFFA8B0BA), fontSize: 14),
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _urlController,
-              // ...
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'https://',
+                hintStyle: const TextStyle(color: Color(0xFF4B5563)),
+                filled: true,
+                fillColor: const Color(0xFF1E293B),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                prefixIcon: Icon(widget.siteIcon, color: widget.siteColor),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.paste, color: Color(0xFF06B6D4)),
+                  onPressed: _pasteFromClipboard,
+                  tooltip: 'Paste from clipboard',
+                ),
+              ),
             ),
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
+              height: 52,
               child: ElevatedButton.icon(
                 onPressed: _isLoading ? null : _startDownload,
-                icon: _isLoading 
+                icon: _isLoading
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.download_rounded),
                 label: Text(_isLoading ? 'ANALYZING LINK...' : 'DOWNLOAD'),
-                // ...
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: widget.siteColor,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
               ),
             ),
-            // ...
           ],
         ),
       ),

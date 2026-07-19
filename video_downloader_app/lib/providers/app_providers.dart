@@ -1,9 +1,11 @@
-﻿import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/services/purchase_service.dart';
 import 'package:video_downloader_app/services/settings_service.dart';
+
+import 'package:video_downloader_app/services/adblock_manager.dart';
 
 import '../services/download_dao.dart';
 
@@ -51,6 +53,7 @@ enum DownloadStatus {
   completed,
   failed,
   paused,
+  queued, // NEW: Waiting in queue
 }
 
 class DownloadState {
@@ -78,9 +81,9 @@ class DownloadProgressNotifier extends Notifier<DownloadState> {
   void reset() => state = const DownloadState();
 }
 
-// --- Downloads List ---
+// --- Downloads List with Queue Management ---
 
-// FIXED: Use ValueNotifier for mutable progress/status to avoid list rebuilds
+// IMPROVED: Use ValueNotifier for mutable progress/status to avoid list rebuilds
 class DownloadTask {
   final String id;
   final String url;
@@ -94,13 +97,12 @@ class DownloadTask {
     required this.url,
     required this.title,
     double progress = 0,
-    DownloadStatus status = DownloadStatus.starting,
+    DownloadStatus status = DownloadStatus.queued, // Start as queued
     String speed = '0 KB/s',
   }) : progress = ValueNotifier(progress),
        status = ValueNotifier(status),
        speed = ValueNotifier(speed);
 }
-
 
 final downloadDaoProvider = Provider<DownloadDao>((ref) => DownloadDao());
 
@@ -108,6 +110,9 @@ final downloadsListProvider = NotifierProvider<DownloadsListNotifier, List<Downl
 
 class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   DownloadDao get _downloadsStorage => ref.read(downloadDaoProvider);
+  
+  // IMPROVED: Maximum concurrent downloads (like competitors)
+  static const int _maxConcurrentDownloads = 3;
 
   @override
   List<DownloadTask> build() {
@@ -120,12 +125,42 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     if (tasks.isNotEmpty) state = tasks;
   }
 
+  // IMPROVED: Add with queue management
   void add(DownloadTask task) {
     state = [...state, task];
     _downloadsStorage.insert(task);
+    
+    // Automatically start if under concurrent limit
+    _processQueue();
   }
 
-  // FIXED: Update notifiers directly, no list rebuild
+  // IMPROVED: Smart queue processing
+  void _processQueue() {
+    final running = state.where((t) => 
+      t.status.value == DownloadStatus.running || 
+      t.status.value == DownloadStatus.starting
+    ).length;
+    
+    if (running >= _maxConcurrentDownloads) return;
+    
+    // Find queued tasks and start them
+    final queued = state.where((t) => t.status.value == DownloadStatus.queued).toList();
+    final toStart = _maxConcurrentDownloads - running;
+    
+    for (var i = 0; i < toStart && i < queued.length; i++) {
+      queued[i].status.value = DownloadStatus.starting;
+      // Trigger native download start
+      _startDownload(queued[i].id);
+    }
+  }
+
+  // Native bridge to start download
+  void _startDownload(String id) {
+    // TODO: Call MethodChannel to start native download
+    debugPrint('Starting download: $id');
+  }
+
+  // Update progress (no list rebuild)
   void updateProgress(String id, double progress, [String speed = '0 KB/s']) {
     final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
     task.progress.value = progress;
@@ -134,18 +169,57 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     _downloadsStorage.update(id, progress, 'running');
   }
 
-  // FIXED: Update notifiers directly, no list rebuild
+  // Mark complete and process queue
   void markComplete(String id) {
     final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
     task.progress.value = 100;
     task.status.value = DownloadStatus.completed;
     task.speed.value = '0 KB/s';
     _downloadsStorage.update(id, 100, 'completed');
+    
+    // IMPROVED: Start next queued download
+    _processQueue();
+  }
+
+  // Mark failed and process queue
+  void markFailed(String id, String error) {
+    final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
+    task.progress.value = 0;
+    task.status.value = DownloadStatus.failed;
+    task.speed.value = error;
+    _downloadsStorage.update(id, 0, 'failed');
+    
+    // IMPROVED: Start next queued download
+    _processQueue();
+  }
+
+  // Pause download
+  void pause(String id) {
+    final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
+    task.status.value = DownloadStatus.paused;
+    _downloadsStorage.update(id, task.progress.value, 'paused');
+    
+    // Process queue to start next
+    _processQueue();
+  }
+
+  // Resume download (add to queue)
+  void resume(String id) {
+    final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
+    task.status.value = DownloadStatus.queued;
+    _processQueue();
+  }
+
+  // Remove download
+  void remove(String id) {
+    state = state.where((t) => t.id != id).toList();
+    _downloadsStorage.delete(id);
+    _processQueue();
   }
 }
 
 // --- Service Providers ---
-final adServiceProvider = Provider<AdService>((ref) => AdService());
+final adServiceProvider = Provider<AdService>((ref) => AdService.instance);
 final purchaseServiceProvider = Provider<PurchaseService>((ref) => PurchaseService(ref));
 
 // --- Chameleon State & Preferences Providers ---
@@ -186,3 +260,6 @@ class OnboardingCompletedNotifier extends Notifier<bool> {
 }
 
 final onboardingCompletedProvider = NotifierProvider<OnboardingCompletedNotifier, bool>(OnboardingCompletedNotifier.new);
+
+// AdGuard-style AdBlocker Provider
+final adBlockManagerProvider = Provider<AdBlockManager>((ref) => AdBlockManager());

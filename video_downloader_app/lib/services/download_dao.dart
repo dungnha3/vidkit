@@ -1,4 +1,4 @@
-﻿import 'package:sqflite/sqflite.dart';
+import 'package:sqflite/sqflite.dart';
 import '../providers/app_providers.dart';
 
 /// DAO for storing download history in SQLite.
@@ -13,7 +13,7 @@ class DownloadDao {
       version: 1,
       onCreate: (db, version) async {
         await db.execute('''
-          CREATE TABLE \ (
+          CREATE TABLE $_table (
             id TEXT PRIMARY KEY,
             url TEXT NOT NULL,
             title TEXT NOT NULL,
@@ -22,7 +22,7 @@ class DownloadDao {
             created_at INTEGER NOT NULL
           )
         ''');
-        await db.execute('CREATE INDEX idx_downloads_created_at ON \ (created_at)');
+        await db.execute('CREATE INDEX idx_downloads_created_at ON $_table (created_at)');
       },
     );
     return _db!;
@@ -54,6 +54,15 @@ class DownloadDao {
     );
   }
 
+  Future<void> delete(String id) async {
+    final db = await _database;
+    await db.delete(
+      _table,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<List<DownloadTask>> getAll() async {
     final db = await _database;
     final rows = await db.query(_table, orderBy: 'created_at DESC'); // FIXED: Show newest first
@@ -69,9 +78,10 @@ class DownloadDao {
         id: r['id'] as String,
         url: r['url'] as String,
         title: r['title'] as String,
-        initialProgress: (r['progress'] as num).toDouble(),
-        initialStatus: status,
+        progress: (r['progress'] as num).toDouble(),
+        status: status,
       );
     }).toList();
   }
+
 }

@@ -1,4 +1,4 @@
-﻿import '../services/default_browser_service.dart';
+import '../services/default_browser_service.dart';
 import '../services/settings_service.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -35,7 +35,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     ref.listenManual<List<DownloadTask>>(downloadsListProvider, (previous, next) {
       for (final task in next) {
         final prevTask = previous?.firstWhere((p) => p.id == task.id, orElse: () => task);
-        if (task.status.value == DownloadStatus.completed && prevTask.status.value != DownloadStatus.completed) {
+        if (task.status.value == DownloadStatus.completed && (prevTask?.status.value ?? DownloadStatus.queued) != DownloadStatus.completed) {
           final subscription = ref.read(subscriptionProvider);
           if (FeatureGate.showAds(subscription)) {
             _adService.showInterstitialAd();
@@ -46,7 +46,24 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   }
 
   void _loadBannerAd() {
-    // Logic to load banner ad
+    final subscription = ref.read(subscriptionProvider);
+    if (!FeatureGate.showBannerAds(subscription)) return;
+
+    _adService.loadBannerAd(
+      adSize: AdSize.banner,
+      onAdLoaded: (ad) {
+        if (mounted) {
+          setState(() {
+            _bannerAd = ad as BannerAd;
+            _isBannerAdLoaded = true;
+          });
+        }
+      },
+      onAdFailedToLoad: (ad, error) {
+        ad.dispose();
+        debugPrint('Banner ad failed to load: $error');
+      },
+    );
   }
 
   @override
@@ -61,15 +78,51 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     final subscription = ref.watch(subscriptionProvider);
     final showAds = FeatureGate.showAds(subscription);
 
+    // IMPROVED: Separate downloads by status
+    final running = downloads.where((d) => 
+      d.status.value == DownloadStatus.running || 
+      d.status.value == DownloadStatus.starting
+    ).length;
+    final queued = downloads.where((d) => d.status.value == DownloadStatus.queued).length;
+
     return Scaffold(
       backgroundColor: const Color(0xFF0B0F19),
       appBar: AppBar(
-        title: const Text('Downloads', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Downloads', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
+            if (queued > 0)
+              Text(
+                '$running downloading • $queued waiting',
+                style: const TextStyle(fontSize: 12, color: Color(0xFFA8B0BA)),
+              ),
+          ],
+        ),
         backgroundColor: const Color(0xFF151B2C),
         elevation: 1,
       ),
       body: Column(
         children: [
+          // IMPROVED: Queue info banner
+          if (queued > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              color: const Color(0xFF1E293B),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline, color: Color(0xFF06B6D4), size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Tải tối đa 3 video cùng lúc. $queued video đang chờ...',
+                      style: const TextStyle(color: Color(0xFFA8B0BA), fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          
           Expanded(
             child: downloads.isEmpty
                 ? const Center(
@@ -108,9 +161,17 @@ class _DownloadItem extends StatelessWidget {
 
   const _DownloadItem({required this.task});
   
-  // FIXED: Helper to get icon and color based on status
+  // IMPROVED: Helper to get icon, color, and text based on status
   Widget _buildStatusIcon(DownloadStatus status) {
     switch (status) {
+      case DownloadStatus.queued:
+        return const Icon(Icons.schedule, color: Color(0xFFF59E0B), size: 24);
+      case DownloadStatus.starting:
+        return const SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF06B6D4)),
+        );
       case DownloadStatus.running:
         return const SizedBox(
           width: 24,
@@ -128,6 +189,24 @@ class _DownloadItem extends StatelessWidget {
     }
   }
 
+  String _getStatusText(DownloadStatus status, double progress, String speed) {
+    switch (status) {
+      case DownloadStatus.queued:
+        return 'Đang chờ... (Tải tối đa 3 video cùng lúc)';
+      case DownloadStatus.starting:
+        return 'Đang bắt đầu...';
+      case DownloadStatus.running:
+        return 'Tốc độ: $speed';
+      case DownloadStatus.completed:
+        return 'Hoàn thành';
+      case DownloadStatus.failed:
+        return 'Lỗi: $speed'; // speed field contains error message
+      case DownloadStatus.paused:
+        return 'Đã tạm dừng (${progress.toStringAsFixed(0)}%)';
+      default:
+        return 'Đang chờ...';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -135,6 +214,7 @@ class _DownloadItem extends StatelessWidget {
       valueListenable: task.status,
       builder: (context, status, _) {
         final isCompleted = status == DownloadStatus.completed;
+        final isQueued = status == DownloadStatus.queued;
 
         return Container(
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -142,6 +222,8 @@ class _DownloadItem extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xFF1E293B),
             borderRadius: BorderRadius.circular(12),
+            // IMPROVED: Visual indicator for queued items
+            border: isQueued ? Border.all(color: const Color(0xFFF59E0B), width: 1.5) : null,
           ),
           child: Row(
             children: [
@@ -172,24 +254,28 @@ class _DownloadItem extends StatelessWidget {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: progress / 100,
-                                backgroundColor: const Color(0xFF293244),
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  isCompleted ? const Color(0xFF22C55E) : const Color(0xFF06B6D4),
+                            // IMPROVED: Hide progress bar for queued items
+                            if (!isQueued)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  value: progress / 100,
+                                  backgroundColor: const Color(0xFF293244),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    isCompleted ? const Color(0xFF22C55E) : const Color(0xFF06B6D4),
+                                  ),
                                 ),
                               ),
-                            ),
                             const SizedBox(height: 4),
                             ValueListenableBuilder<String>(
                               valueListenable: task.speed,
                               builder: (context, speed, _) {
-                                final sizeStr = isCompleted ? "Completed" : "\%";
                                 return Text(
-                                  status == DownloadStatus.running ? "Speed: \" : sizeStr,
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFFA8B0BA)),
+                                  _getStatusText(status, progress, speed),
+                                  style: TextStyle(
+                                    fontSize: 11, 
+                                    color: isQueued ? const Color(0xFFF59E0B) : const Color(0xFFA8B0BA),
+                                  ),
                                 );
                               },
                             ),
@@ -201,7 +287,7 @@ class _DownloadItem extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              // FIXED: Add animated status icon
+              // IMPROVED: Add animated status icon
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 300),
                 child: _buildStatusIcon(status),
@@ -213,4 +299,3 @@ class _DownloadItem extends StatelessWidget {
     );
   }
 }
-

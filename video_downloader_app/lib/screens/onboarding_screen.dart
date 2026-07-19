@@ -1,22 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:introduction_screen/introduction_screen.dart';
 import '../providers/app_providers.dart';
+import '../providers/subscription_provider.dart';
+import '../config/monetization_config.dart';
 
-// FIXED: Renamed to match the new design focus
-class OnboardingData {
-  final String title;
-  final String description;
-  final IconData icon;
-  final Color color;
-
-  OnboardingData({
-    required this.title,
-    required this.description,
-    required this.icon,
-    required this.color,
-  });
-}
-
+/// IMPROVED Onboarding Screen with Interactive Tutorial
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -25,165 +14,359 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  final PageController _pageController = PageController();
-  int _currentPage = 0;
-
-  // FIXED: Updated content to focus on core values (Find, Download, Secure)
-  final List<OnboardingData> _slides = [
-    OnboardingData(
-      title: 'Find Any Video Online',
-      description: 'Browse any site. Our engine will detect downloadable media for you automatically.',
-      icon: Icons.travel_explore_rounded,
-      color: const Color(0xFF06B6D4), // secondary color
-    ),
-    OnboardingData(
-      title: 'Download in One Tap',
-      description: 'Choose your preferred quality, rename the file, and download. It all runs in the background.',
-      icon: Icons.download_for_offline_rounded,
-      color: const Color(0xFF22C55E), // success color
-    ),
-    OnboardingData(
-      title: 'Keep It Private & Secure',
-      description: 'Lock your personal videos in a secure vault, protected by your PIN or biometrics.',
-      icon: Icons.verified_user_rounded,
-      color: const Color(0xFFF59E0B), // warning color
-    ),
-  ];
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  void _onNext() {
-    if (_currentPage < _slides.length - 1) {
-      _pageController.nextPage(
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeInOutCubic,
-      );
-    } else {
-      // Done, proceed to app
-      ref.read(onboardingCompletedProvider.notifier).setCompleted(true);
-    }
-  }
+  final _introKey = GlobalKey<IntroductionScreenState>();
+  bool _agreedToTerms = false;
 
   @override
   Widget build(BuildContext context) {
-    // FIXED: Use dark theme consistent with the rest of the app
-    return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19), // background color
-      body: SafeArea(
-        child: Column(
-          children: [
-            // FIXED: Removed the skip button to encourage users to see value props
-            const SizedBox(height: 56), // Placeholder for button space
-
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                onPageChanged: (page) {
-                  setState(() {
-                    _currentPage = page;
-                  });
-                },
-                itemCount: _slides.length,
-                itemBuilder: (context, index) {
-                  final slide = _slides[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(32),
-                          decoration: BoxDecoration(
-                            color: slide.color.withOpacity(0.1),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            slide.icon,
-                            size: 100,
-                            color: slide.color,
-                          ),
-                        ),
-                        const SizedBox(height: 48),
-                        Text(
-                          slide.title,
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFFF9FAFB), // textPrimary
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          slide.description,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: Color(0xFFA8B0BA), // textSecondary
-                            height: 1.5,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Page Indicators
-                  Row(
-                    children: List.generate(
-                      _slides.length,
-                      (index) => AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        width: _currentPage == index ? 24 : 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: _currentPage == index
-                              ? _slides[_currentPage].color
-                              : const Color(0xFF293244), // border color
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // Next/Get Started Button
-                  ElevatedButton(
-                    onPressed: _onNext,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _slides[_currentPage].color,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      elevation: 4,
-                      shadowColor: _slides[_currentPage].color.withOpacity(0.4),
-                    ),
-                    child: Text(
-                      _currentPage == _slides.length - 1 ? 'GET STARTED' : 'NEXT',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return IntroductionScreen(
+      key: _introKey,
+      pages: [
+        _buildWelcomePage(),
+        _buildSmartDetectionPage(),
+        _buildSecurityPage(),
+        _buildMultiTabPage(),
+        _buildFreeTrialPage(),
+      ],
+      onDone: () => _onOnboardingComplete(context),
+      onSkip: () => _onOnboardingComplete(context),
+      showSkipButton: true,
+      skip: const Text('Skip', style: TextStyle(color: Color(0xFF06B6D4))),
+      next: const Icon(Icons.arrow_forward, color: Color(0xFF06B6D4)),
+      done: const Text('Start', style: TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF06B6D4))),
+      dotsDecorator: DotsDecorator(
+        size: const Size.square(10.0),
+        activeSize: const Size(20.0, 10.0),
+        activeColor: const Color(0xFF06B6D4),
+        color: Colors.grey,
+        spacing: const EdgeInsets.symmetric(horizontal: 3.0),
+        activeShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(25.0),
         ),
       ),
+      globalBackgroundColor: const Color(0xFF0B0F19),
     );
+  }
+
+  PageViewModel _buildWelcomePage() {
+    return PageViewModel(
+      title: 'Welcome to VideoDowload',
+      body: 'Your all-in-one browser and video downloader.\n\nBrowse, detect, and download videos with ease.',
+      image: Center(
+        child: Container(
+          width: 200,
+          height: 200,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFFFF3B30), Color(0xFF06B6D4)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.video_library, size: 100, color: Colors.white),
+        ),
+      ),
+      decoration: _getPageDecoration(),
+    );
+  }
+
+  PageViewModel _buildSmartDetectionPage() {
+    return PageViewModel(
+      title: '🎯 Smart Detection',
+      bodyWidget: Column(
+        children: [
+          _buildFeatureCard(
+            icon: Icons.content_paste,
+            title: 'Clipboard Sniffer',
+            description: 'Copy a video link anywhere, open the app, and we\'ll ask if you want to download it.',
+            color: Color(0xFFFF3B30),
+          ),
+          const SizedBox(height: 12),
+          _buildFeatureCard(
+            icon: Icons.auto_awesome,
+            title: 'Auto-Detect',
+            description: 'Browse any website. When a video plays, we\'ll show a download button automatically.',
+            color: Color(0xFF06B6D4),
+          ),
+          const SizedBox(height: 12),
+          _buildFeatureCard(
+            icon: Icons.share,
+            title: 'Share to Download',
+            description: 'Share a link from TikTok, Instagram, or Facebook directly to this app.',
+            color: Color(0xFFF59E0B),
+          ),
+        ],
+      ),
+      decoration: _getPageDecoration(),
+    );
+  }
+
+  PageViewModel _buildSecurityPage() {
+    return PageViewModel(
+      title: '🔒 Privacy & Security',
+      bodyWidget: Column(
+        children: [
+          _buildFeatureCard(
+            icon: Icons.lock,
+            title: 'Secure Vault',
+            description: 'Hide private videos in an encrypted vault with AES-256 military-grade encryption.',
+            color: Color(0xFFFF3B30),
+          ),
+          const SizedBox(height: 12),
+          _buildFeatureCard(
+            icon: Icons.fingerprint,
+            title: 'PIN + Decoy',
+            description: 'Create a fake PIN that opens an empty vault to protect your privacy.',
+            color: Color(0xFF06B6D4),
+          ),
+          const SizedBox(height: 12),
+          _buildFeatureCard(
+            icon: Icons.shield,
+            title: 'No Data Collection',
+            description: 'We don\'t collect your personal data. Everything stays on your device.',
+            color: Color(0xFF10B981),
+          ),
+        ],
+      ),
+      decoration: _getPageDecoration(),
+    );
+  }
+
+  PageViewModel _buildMultiTabPage() {
+    return PageViewModel(
+      title: '🌐 Powerful Browser',
+      bodyWidget: Column(
+        children: [
+          _buildFeatureCard(
+            icon: Icons.tab,
+            title: 'Multi-Tab Browsing',
+            description: 'Open multiple tabs just like Chrome. Free users get 3 tabs!',
+            color: Color(0xFF06B6D4),
+          ),
+          const SizedBox(height: 12),
+          _buildFeatureCard(
+            icon: Icons.block,
+            title: 'AdBlocker',
+            description: 'Built-in ad blocker removes annoying ads and speeds up page loading.',
+            color: Color(0xFFFF3B30),
+          ),
+          const SizedBox(height: 12),
+          _buildFeatureCard(
+            icon: Icons.hd,
+            title: '1080p Downloads',
+            description: 'Free users can download up to 1080p quality. Pro users get 4K!',
+            color: Color(0xFFF59E0B),
+          ),
+        ],
+      ),
+      decoration: _getPageDecoration(),
+    );
+  }
+
+  PageViewModel _buildFreeTrialPage() {
+    return PageViewModel(
+      title: '🎁 Start Your Free Trial',
+      bodyWidget: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFFF3B30), Color(0xFFF59E0B)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.star, size: 60, color: Colors.white),
+                const SizedBox(height: 16),
+                Text(
+                  '${MonetizationConfig.freeTrialDays} Days Free Trial',
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'All Pro features unlocked',
+                  style: TextStyle(fontSize: 16, color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          _buildProFeatureList(),
+          const SizedBox(height: 24),
+          _buildTermsCheckbox(),
+          const SizedBox(height: 12),
+          const Text(
+            'No credit card required • Cancel anytime',
+            style: TextStyle(fontSize: 12, color: Colors.grey),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+      decoration: _getPageDecoration(),
+    );
+  }
+
+  Widget _buildFeatureCard({
+    required IconData icon,
+    required String title,
+    required String description,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF151B2C),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 28),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  description,
+                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProFeatureList() {
+    final features = [
+      'Unlimited tabs',
+      '4K video quality',
+      'Fast downloads (8x speed)',
+      'Secure Vault access',
+      'Batch Grabber',
+      'No ads',
+    ];
+
+    return Column(
+      children: features.map((feature) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              const Icon(Icons.check_circle, color: Color(0xFF10B981), size: 20),
+              const SizedBox(width: 12),
+              Text(
+                feature,
+                style: const TextStyle(fontSize: 14, color: Colors.white),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildTermsCheckbox() {
+    return Row(
+      children: [
+        Checkbox(
+          value: _agreedToTerms,
+          onChanged: (value) {
+            setState(() {
+              _agreedToTerms = value ?? false;
+            });
+          },
+          activeColor: const Color(0xFF06B6D4),
+        ),
+        Expanded(
+          child: GestureDetector(
+            onTap: () {
+              setState(() {
+                _agreedToTerms = !_agreedToTerms;
+              });
+            },
+            child: const Text(
+              'I agree to the Terms of Service and Privacy Policy',
+              style: TextStyle(fontSize: 12, color: Colors.white70),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  PageDecoration _getPageDecoration() {
+    return const PageDecoration(
+      titleTextStyle: TextStyle(
+        fontSize: 28,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
+      bodyTextStyle: TextStyle(fontSize: 16, color: Colors.grey),
+      imagePadding: EdgeInsets.only(top: 40),
+      pageColor: Color(0xFF0B0F19),
+      contentMargin: EdgeInsets.symmetric(horizontal: 16),
+      bodyAlignment: Alignment.topCenter,
+      imageAlignment: Alignment.topCenter,
+    );
+  }
+
+  Future<void> _onOnboardingComplete(BuildContext context) async {
+    if (!_agreedToTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please agree to the Terms of Service to continue'),
+          backgroundColor: Color(0xFFFF3B30),
+        ),
+      );
+      return;
+    }
+
+    // Mark onboarding as completed
+    await ref.read(onboardingCompletedProvider.notifier).setCompleted(true);
+
+    // Start free trial
+    final subscriptionNotifier = ref.read(subscriptionProvider.notifier);
+    final success = await subscriptionNotifier.startFreeTrial();
+
+    if (success && context.mounted) {
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '🎉 ${MonetizationConfig.freeTrialDays}-day free trial activated! Enjoy all Pro features.',
+          ),
+          backgroundColor: const Color(0xFF10B981),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
   }
 }

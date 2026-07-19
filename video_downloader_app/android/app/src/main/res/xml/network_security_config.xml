@@ -1,0 +1,27 @@
+﻿<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<network-security-config>
+    <domain-config cleartextTrafficPermitted=\"false\">
+        <domain includeSubdomains=\"true\">api.videodownload.app</domain>
+        <domain includeSubdomains=\"true\">your-backend-domain.com</domain>
+        
+        <!-- Certificate pinning for backend API -->
+        <pin-set expiration=\"2026-12-31\">
+            <!-- Add your actual SHA-256 pins here -->
+            <!-- <pin algorithm=\"SHA-256\">BASE64_ENCODED_SHA256_PIN</pin> -->
+            <!-- <pin algorithm=\"SHA-256\">BASE64_ENCODED_SHA256_BACKUP_PIN</pin> -->
+        </pin-set>
+        
+        <!-- Trust system CAs + our pins -->
+        <trust-anchors>
+            <certificates src=\"system\"/>
+        </trust-anchors>
+    </domain-config>
+    
+    <!-- Debug config for development -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src=\"system\"/>
+            <certificates src=\"user\"/>
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

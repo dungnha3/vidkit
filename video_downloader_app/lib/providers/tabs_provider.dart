@@ -7,7 +7,7 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
   @override
   List<TabInstance> build() => [];
 
-  void addTab({String url = 'https://www.google.com'}) {
+  void addTab([String url = 'https://www.google.com']) {
     final newId = "tab_${++_tabCounter}";
     state = [
       ...state,
@@ -52,6 +52,24 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
       if (t.id == id) t.title = title;
       return t;
     }).toList();
+  }
+
+  void setLoading(String id, bool loading) {
+    state = state.map((t) {
+      if (t.id == id) t.isPageLoading = loading;
+      return t;
+    }).toList();
+  }
+
+  /// Alias for ActiveTabIdProvider setter — convenience method
+  void setActiveTab(String id) {
+    ref.read(activeTabIdProvider.notifier).setActive(id);
+  }
+
+  /// Returns the WebViewController for a given tab, if available
+  InAppWebViewController? getController(String id) {
+    final tab = state.where((t) => t.id == id).firstOrNull;
+    return tab?.controller;
   }
 }
 

@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 class SettingsService {
@@ -30,7 +30,7 @@ class SettingsService {
     final file = await _file('.chameleon_unlocked');
     await file.writeAsString(value.toString());
   }
-}
+
 
   // --- Default Browser Prompt ---
 
@@ -55,3 +55,5 @@ class SettingsService {
     final file = await _file('.default_browser_prompt_shown');
     await file.writeAsString('true');
   }
+}
+
