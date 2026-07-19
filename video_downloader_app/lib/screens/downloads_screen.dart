@@ -1,4 +1,6 @@
-﻿import 'dart:io';
+﻿import '../services/default_browser_service.dart';
+import '../services/settings_service.dart';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -211,3 +213,4 @@ class _DownloadItem extends StatelessWidget {
     );
   }
 }
+
