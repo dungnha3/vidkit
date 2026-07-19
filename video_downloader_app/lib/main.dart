@@ -19,6 +19,7 @@ import 'services/clipboard_service.dart';
 import 'providers/tabs_provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 Future<void> main() async {
@@ -198,7 +199,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       if (activeTabId != null) {
         final activeTab = tabs.firstWhere((t) => t.id == activeTabId, orElse: () => tabs.first);
         if (activeTab.controller != null) {
-          activeTab.controller!.loadUrl(urlRequest: URLRequest(url: Uri.parse(url)));
+          activeTab.controller!.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
         } else {
           ref.read(tabsProvider.notifier).updateUrl(activeTabId, url);
         }

@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+﻿import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -10,7 +10,7 @@ import { extractRoute } from './api/extract.route.js';
 import { resultRoute } from './api/result.route.js';
 import { healthRoute } from './api/health.route.js';
 import { versionRoute } from './api/version.route.js';
-import { bundleRoute } from './api/bundle.route.js'; // Import the new route
+import { bundleRoute } from './api/bundle.route.js';
 
 async function buildServer() {
   const app = Fastify({
@@ -19,20 +19,64 @@ async function buildServer() {
     bodyLimit: 64 * 1024,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  await app.register(helmet);
-  await app.register(cors, { origin: true });
+  // FIXED: Helmet with HSTS
+  await app.register(helmet, {
+    hsts: {
+      maxAge: 31536000, // 1 year
+      includeSubDomains: true,
+      preload: true,
+    },
+    contentSecurityPolicy: env.NODE_ENV === 'production' ? {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'"],
+      },
+    } : false, // Disable CSP in dev
+  });
+
+  // FIXED: CORS with origin whitelist
+  const allowedOrigins = env.NODE_ENV === 'production'
+    ? (env.ALLOWED_ORIGINS || [
+        'https://videodownloader-app-dmluc.web.app',
+        'https://videodownloader-app-dmluc.firebaseapp.com',
+      ])
+    : true; // Allow all in development
+
+  await app.register(cors, {
+    origin: allowedOrigins,
+    credentials: true,
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['Content-Type', 'x-firebase-appcheck'],
+  });
+
+  // Rate limiting
   await app.register(rateLimit, {
     max: 30,
     timeWindow: '1 minute',
     errorResponseBuilder: () => errorResponse('RATE_LIMITED', 'Quá giới hạn request.'),
   });
 
+  // HTTPS redirect in production
+  if (env.NODE_ENV === 'production') {
+    app.addHook('onRequest', async (request, reply) => {
+      const proto = request.headers['x-forwarded-proto'];
+      if (proto && proto !== 'https') {
+        reply.redirect(301, \https://\\\);
+      }
+    });
+  }
+
+  // Routes
   await app.register(extractRoute, { prefix: '/api/v1' });
   await app.register(resultRoute, { prefix: '/api/v1' });
   await app.register(healthRoute, { prefix: '/api/v1' });
   await app.register(versionRoute);
-  await app.register(bundleRoute); // Register the new bundle route
+  await app.register(bundleRoute);
 
+  // Error handler
   app.setErrorHandler((error, _req, reply) => {
     if (error.validation) {
       return reply.code(400).send(errorResponse('BAD_REQUEST', 'Yêu cầu không hợp lệ.'));
@@ -48,13 +92,12 @@ async function buildServer() {
 
 async function main() {
   const app = await buildServer();
-  try {
-    await app.listen({ port: env.PORT, host: '0.0.0.0' });
-    logger.info({ event: 'server_started', port: env.PORT });
-  } catch (err) {
-    logger.error({ event: 'server_start_failed', message: (err as Error).message });
-    process.exit(1);
-  }
+  const port = env.PORT;
+  await app.listen({ port, host: '0.0.0.0' });
+  logger.info(\Server listening on port \\);
 }
 
-void main();
+main().catch((err) => {
+  logger.error({ event: 'startup_failed', error: err });
+  process.exit(1);
+});

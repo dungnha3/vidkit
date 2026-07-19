@@ -1,9 +1,4 @@
-// No changes needed here. The routing logic inside this file remains valid.
-// It correctly identifies the host, checks the blocklist, and enqueues a job.
-// The logic of *how* that job is executed has been moved into the worker
-// and the new extractor provider/sandbox system, which is the correct separation
-// of concerns.
-import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
+﻿import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { ExtractRequestSchema } from '../types/api.types.js';
 import { errorResponse } from '../types/api.types.js';
 import { getHostname, isBlockedDomain } from '../config/domain-rules.js';
@@ -12,12 +7,68 @@ import { extractQueue } from '../queue/extract.queue.js';
 import { verifyAppCheck } from '../middleware/app-check.js';
 import type { ExtractPayload } from '../types/extract.types.js';
 
+/**
+ * SSRF Protection: Check if hostname is private IP range
+ */
+function isPrivateIP(hostname: string): boolean {
+  // Localhost variants
+  if (['localhost', '127.0.0.1', '0.0.0.0', '::1', '::'].includes(hostname)) {
+    return true;
+  }
+
+  // IPv4 private ranges
+  const ipv4Regex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+  const match = hostname.match(ipv4Regex);
+  if (match) {
+    const [, a, b] = match.map(Number);
+    
+    // 10.0.0.0/8
+    if (a === 10) return true;
+    
+    // 172.16.0.0/12
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    
+    // 192.168.0.0/16
+    if (a === 192 && b === 168) return true;
+    
+    // 169.254.0.0/16 (link-local)
+    if (a === 169 && b === 254) return true;
+    
+    // 127.0.0.0/8 (full loopback range)
+    if (a === 127) return true;
+  }
+
+  return false;
+}
+
 export const extractRoute: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.post(
     '/extract',
     { schema: { body: ExtractRequestSchema }, preHandler: verifyAppCheck },
     async (request, reply) => {
       const { url, cookies, referer, userAgent } = request.body;
+
+      // FIXED: Validate URL format and protocol
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(url);
+      } catch {
+        return reply.code(400).send(errorResponse('BAD_REQUEST', 'URL không hợp lệ.'));
+      }
+
+      // FIXED: Only allow HTTP(S)
+      if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+        return reply.code(400).send(
+          errorResponse('BAD_REQUEST', 'Chỉ hỗ trợ HTTP và HTTPS.')
+        );
+      }
+
+      // FIXED: SSRF Protection - Block private IPs
+      if (isPrivateIP(parsedUrl.hostname)) {
+        return reply.code(403).send(
+          errorResponse('DOMAIN_BLOCKED', 'Không thể truy cập địa chỉ nội bộ.')
+        );
+      }
 
       const host = getHostname(url);
       if (!host) {
@@ -35,12 +86,9 @@ export const extractRoute: FastifyPluginAsyncTypebox = async (fastify) => {
         return reply.code(200).send({ jobId: null, ...cached });
       }
 
-      // The key change is that 'strategy' is no longer resolved here.
-      // The worker will resolve it by picking the right module.
       const job = await extractQueue.add('extract', {
         url,
         host,
-        // strategy is removed from here
         ...(cookies ? { cookies } : {}),
         ...(referer ? { referer } : {}),
         ...(userAgent ? { userAgent } : {}),

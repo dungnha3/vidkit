@@ -251,7 +251,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       }
     }
     _webViewController?.loadUrl(
-      urlRequest: URLRequest(url: Uri.parse(targetUrl)),
+      urlRequest: URLRequest(url: WebUri(targetUrl)),
     );
   }
 
@@ -318,7 +318,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                 icon: Icon(Icons.home, size: 20, color: onSurfaceColor),
                 onPressed: () {
                   _webViewController?.loadUrl(
-                    urlRequest: URLRequest(url: Uri.parse('https://www.google.com')),
+                    urlRequest: URLRequest(url: WebUri('https://www.google.com')),
                   );
                 },
               ),
@@ -566,7 +566,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                         index: showIndex,
                         children: tabs.map((tab) {
                           return InAppWebView(
-                            initialUrlRequest: URLRequest(url: Uri.parse(tab.url)),
+                            initialUrlRequest: URLRequest(url: WebUri(tab.url)),
                             initialSettings: InAppWebViewSettings(useShouldInterceptRequest: true),
                             onWebViewCreated: (controller) {
                               ref.read(tabsProvider.notifier).updateController(tab.id, controller);
@@ -886,7 +886,6 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
             ),
             ),
         ),
-        )
     );
   }
 

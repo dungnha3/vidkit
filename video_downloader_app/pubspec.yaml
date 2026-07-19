@@ -45,6 +45,8 @@ dependencies:
   permission_handler: ^11.3.1
   local_auth: ^2.1.0
   encrypt: ^5.0.0
+  flutter_secure_storage: ^9.0.0
+  crypto: ^3.0.3
   screen_brightness: ^0.2.2
   volume_controller: ^2.0.8
   media_kit_libs_android_video: ^1.2.4
@@ -112,3 +114,4 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+

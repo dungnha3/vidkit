@@ -1,4 +1,4 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
@@ -14,15 +14,19 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
-  // New environment variable for the bundle URL
   EXTRACTOR_BUNDLE_URL: z.string().url().optional(),
+  // FIXED: CORS allowed origins (comma-separated)
+  ALLOWED_ORIGINS: z
+    .string()
+    .optional()
+    .transform((s) => s?.split(',').map(o => o.trim()).filter(Boolean)),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
   const keys = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
-  throw new Error(`Invalid environment configuration. Check: ${keys}`);
+  throw new Error(\Invalid environment configuration. Check: \\);
 }
 
 export const env = parsed.data;
