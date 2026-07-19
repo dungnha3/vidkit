@@ -98,13 +98,11 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
   @override
   void initState() {
     super.initState();
-    // Add observer
     WidgetsBinding.instance.addObserver(this);
     
-    // Check clipboard on initial startup
-    _checkClipboard();
+    // FIXED: Check clipboard only after the first frame is built
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkClipboard());
 
-    // ... (existing initState logic)
     _intentDataStreamSubscription = ReceiveSharingIntent.getMediaStream()
         .listen((List<SharedMediaFile> value) {
       if (value.isNotEmpty) {
@@ -220,3 +218,4 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
     );
   }
 }
+
