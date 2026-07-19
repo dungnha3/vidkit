@@ -8,17 +8,27 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
   List<TabInstance> build() => [];
 
   void addTab({String url = 'https://www.google.com'}) {
+    final newId = "tab_${++_tabCounter}";
     state = [
       ...state,
       TabInstance(
-        id: "tab_${++_tabCounter}",
+        id: newId,
         url: url,
       ),
     ];
+    ref.read(activeTabIdProvider.notifier).setActive(newId);
   }
 
   void closeTab(String id) {
+    final activeId = ref.read(activeTabIdProvider);
     state = state.where((t) => t.id != id).toList();
+    if (activeId == id) {
+      if (state.isNotEmpty) {
+        ref.read(activeTabIdProvider.notifier).setActive(state.last.id);
+      } else {
+        ref.read(activeTabIdProvider.notifier).setActive(null);
+      }
+    }
   }
 
   void updateController(String id, InAppWebViewController controller) {
@@ -46,3 +56,12 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
 }
 
 final tabsProvider = NotifierProvider<TabsNotifier, List<TabInstance>>(TabsNotifier.new);
+
+class ActiveTabIdNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void setActive(String? id) => state = id;
+}
+
+final activeTabIdProvider = NotifierProvider<ActiveTabIdNotifier, String?>(ActiveTabIdNotifier.new);

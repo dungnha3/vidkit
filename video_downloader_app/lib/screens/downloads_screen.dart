@@ -1,12 +1,15 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:path_provider/path_provider.dart';
 import '../providers/app_providers.dart';
 import '../providers/subscription_provider.dart';
 import '../services/ad_service.dart';
 import '../services/feature_gate.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../widgets/micro_animations.dart';
+import '../services/thumbnail_service.dart';
 
 class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
@@ -83,13 +86,13 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     final showAds = FeatureGate.showAds(subscription);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text(
           'Downloads',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-        backgroundColor: const Color(0xFF151B2C),
+        backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
         elevation: 0,
       ),
       body: Column(
@@ -128,28 +131,49 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
 
                       return Container(
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E293B),
+                          color: Theme.of(context).brightness == Brightness.dark 
+                              ? const Color(0xFF1E293B) 
+                              : Colors.white,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF293244), width: 1),
+                          border: Border.all(
+                            color: Theme.of(context).brightness == Brightness.dark 
+                                ? const Color(0xFF293244) 
+                                : const Color(0xFFE5E7EB),
+                            width: 1,
+                          ),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Thumbnail Placeholder
-                              Container(
-                                width: 80,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF151B2C),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Icon(
-                                  isCompleted ? Icons.video_library : Icons.movie_creation_outlined,
-                                  color: isCompleted ? const Color(0xFF06B6D4) : Colors.grey[500],
-                                  size: 24,
-                                ),
+                              // Dynamic Thumbnail Preview
+                              FutureBuilder<String>(
+                                future: getExternalStorageDirectory().then((appDir) =>
+                                    ThumbnailService.getThumbnailPath('${appDir!.path}/${d.title}')),
+                                builder: (ctx, snapshot) {
+                                  final hasThumb = snapshot.hasData && File(snapshot.data!).existsSync();
+                                  return Container(
+                                    width: 80,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).brightness == Brightness.dark
+                                          ? const Color(0xFF151B2C)
+                                          : const Color(0xFFE5E7EB),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: hasThumb
+                                          ? Image.file(File(snapshot.data!), fit: BoxFit.cover)
+                                          : Icon(
+                                              isCompleted ? Icons.video_library : Icons.movie_creation_outlined,
+                                              color: isCompleted ? const Color(0xFF06B6D4) : Colors.grey[500],
+                                              size: 24,
+                                            ),
+                                    ),
+                                  );
+                                },
                               ),
                               const SizedBox(width: 12),
                               // Details Column
@@ -161,8 +185,10 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                                       d.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Color(0xFFF9FAFB),
+                                      style: TextStyle(
+                                        color: Theme.of(context).brightness == Brightness.dark 
+                                            ? const Color(0xFFF9FAFB) 
+                                            : Colors.black87,
                                         fontSize: 14,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -171,7 +197,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                                     Row(
                                       children: [
                                         Text(
-                                          isRunning ? "Tốc độ: 5.63 MB/s" : sizeStr,
+                                          isRunning ? "Tốc độ: ${d.speed}" : sizeStr,
                                           style: const TextStyle(
                                             color: Color(0xFF9CA3AF),
                                             fontSize: 12,

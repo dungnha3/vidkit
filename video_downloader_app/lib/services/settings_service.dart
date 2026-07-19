@@ -1,0 +1,33 @@
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+
+class SettingsService {
+  static Future<File> _file(String filename) async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}/$filename');
+  }
+
+  static Future<bool> isOnboardingCompleted() async {
+    final file = await _file('.onboarding_completed');
+    if (!await file.exists()) return false;
+    return await file.readAsString() == 'true';
+  }
+
+  static Future<void> setOnboardingCompleted(bool value) async {
+    final file = await _file('.onboarding_completed');
+    await file.writeAsString(value.toString());
+  }
+
+
+
+  static Future<bool> isChameleonUnlocked() async {
+    final file = await _file('.chameleon_unlocked');
+    if (!await file.exists()) return false;
+    return await file.readAsString() == 'true';
+  }
+
+  static Future<void> setChameleonUnlocked(bool value) async {
+    final file = await _file('.chameleon_unlocked');
+    await file.writeAsString(value.toString());
+  }
+}

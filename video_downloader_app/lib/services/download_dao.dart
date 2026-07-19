@@ -13,16 +13,19 @@ class DownloadDao {
     _db ??= await openDatabase(
       _dbName,
       version: 1,
-      onCreate: (db, version) => db.execute('''
-        CREATE TABLE $_table (
-          id TEXT PRIMARY KEY,
-          url TEXT NOT NULL,
-          title TEXT NOT NULL,
-          progress REAL NOT NULL DEFAULT 0,
-          status TEXT NOT NULL,
-          created_at INTEGER NOT NULL
-        )
-      '''),
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE $_table (
+            id TEXT PRIMARY KEY,
+            url TEXT NOT NULL,
+            title TEXT NOT NULL,
+            progress REAL NOT NULL DEFAULT 0,
+            status TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+          )
+        ''');
+        await db.execute('CREATE INDEX idx_downloads_created_at ON $_table (created_at)');
+      },
     );
     return _db!;
   }

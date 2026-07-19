@@ -19,6 +19,9 @@ import '../widgets/micro_animations.dart';
 import 'history_screen.dart';
 import 'bookmarks_screen.dart';
 import 'subscription_screen.dart';
+import '../providers/tabs_provider.dart';
+import '../models/tab_instance.dart';
+import '../services/thumbnail_service.dart';
 
 class BrowserScreen extends ConsumerStatefulWidget {
   const BrowserScreen({super.key});
@@ -43,25 +46,42 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   bool _isLoading = false;
   bool _isDesktopMode = false;
   String _pageTitle = '';
+  bool _showTabSwitcher = false;
+
+  bool isBlockedDomain(String url) {
+    // Placeholder implementation
+    return false;
+  }
 
   @override
   void initState() {
     super.initState();
+    Future.microtask(() {
+      final tabs = ref.read(tabsProvider);
+      if (tabs.isEmpty) {
+        ref.read(tabsProvider.notifier).addTab();
+      }
+    });
     _adService = ref.read(adServiceProvider);
     _adService.loadRewardedAd();
     _progressSubscription = _progressChannel.receiveBroadcastStream().listen((data) {
       if (data is Map) {
         final progress = (data['progress'] as num?)?.toDouble() ?? 0;
         final status = data['status'] as String? ?? '';
-        ref.read(downloadProvider.notifier).update(progress, status);
+        final speed = data['speed'] as String? ?? '0 KB/s';
+        ref.read(downloadProvider.notifier).update(progress, status, speed);
         // Also update the downloads list (latest task gets progress)
         final tasks = ref.read(downloadsListProvider);
         if (tasks.isNotEmpty) {
           final last = tasks.last;
           if (progress >= 100) {
             ref.read(downloadsListProvider.notifier).markComplete(last.id);
+            if (status.startsWith('Saved: ')) {
+              final path = status.replaceFirst('Saved: ', '');
+              ThumbnailService.generateThumbnail(path);
+            }
           } else {
-            ref.read(downloadsListProvider.notifier).updateProgress(last.id, progress);
+            ref.read(downloadsListProvider.notifier).updateProgress(last.id, progress, speed);
           }
         }
       }
@@ -75,16 +95,15 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     super.dispose();
   }
 
-  void _startDownload(String url) {
+  void _startDownload(String url, String filename) {
     final taskId = DateTime.now().millisecondsSinceEpoch.toString();
-    final title = Uri.decodeComponent(url.split('/').last);
     ref.read(downloadsListProvider.notifier).add(DownloadTask(
-      id: taskId, url: url, title: title, progress: 0, status: 'starting',
+      id: taskId, url: url, title: filename, progress: 0, status: 'starting',
     ));
-    _channel.invokeMethod('startDownload', {'url': url});
+    _channel.invokeMethod('startDownload', {'url': url, 'filename': filename});
   }
 
-  Future<void> _onDownloadPressed(String url) async {
+  Future<void> _onDownloadPressed(String url, String filename) async {
     // Feature gate: Free users (no Pro, no rewarded unlock) are limited to
     // 720p. High-quality streaming media (HLS/.m3u8, which commonly carries
     // up to 4K adaptive streams) requires the unlock — otherwise the
@@ -120,7 +139,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         );
       }
     }
-    _startDownload(url);
+    _startDownload(url, filename);
   }
 
   /// Heuristic: high-quality media that Free users must unlock to download.
@@ -193,7 +212,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         items: items,
         onDownload: (selected) {
           for (final item in selected) {
-            _startDownload(item.url);
+            final filename = item.url.isNotEmpty
+                ? item.url
+                : Uri.decodeComponent(item.url.split('/').last);
+            _startDownload(item.url, filename);
           }
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('${selected.length} downloads queued')),
@@ -206,6 +228,21 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   void _loadUrl(String value) {
     String targetUrl = value.trim();
     if (targetUrl.isEmpty) return;
+
+    // Secret trigger to toggle Pro Mode / Chameleon UI
+    if (targetUrl == '1234' || targetUrl == 'chrome://pro') {
+      final current = ref.read(chameleonModeProvider);
+      ref.read(chameleonModeProvider.notifier).toggle(!current);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(current ? 'Decoy Mode activated' : 'Pro Mode activated'),
+          backgroundColor: const Color(0xFF10B981),
+        ),
+      );
+      _urlController.clear();
+      return;
+    }
+
     if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
       if (targetUrl.contains('.') && !targetUrl.contains(' ')) {
         targetUrl = 'https://$targetUrl';
@@ -214,7 +251,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       }
     }
     _webViewController?.loadUrl(
-      urlRequest: URLRequest(url: WebUri(targetUrl)),
+      urlRequest: URLRequest(url: Uri.parse(targetUrl)),
     );
   }
 
@@ -222,6 +259,32 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   Widget build(BuildContext context) {
     final detectedMedia = ref.watch(detectedMediaProvider);
     final downloadState = ref.watch(downloadProvider);
+    final isProMode = ref.watch(chameleonModeProvider);
+    final tabs = ref.watch(tabsProvider);
+    final activeTabId = ref.watch(activeTabIdProvider);
+
+    ref.listen<String?>(activeTabIdProvider, (prev, next) {
+      if (next != null) {
+        final currentTabs = ref.read(tabsProvider);
+        final activeTab = currentTabs.firstWhere((t) => t.id == next, orElse: () => currentTabs.first);
+        _webViewController = activeTab.controller;
+        if (activeTab.controller != null) {
+          ref.read(webViewControllerProvider.notifier).setController(activeTab.controller!);
+        }
+        _urlController.text = activeTab.url;
+        _pageTitle = activeTab.title;
+        if (activeTab.controller != null) {
+          activeTab.controller!.canGoBack().then((can) => setState(() => _canGoBack = can));
+          activeTab.controller!.canGoForward().then((can) => setState(() => _canGoForward = can));
+        }
+      }
+    });
+
+    final activeIndex = tabs.indexWhere((t) => t.id == activeTabId);
+    final showIndex = activeIndex >= 0 ? activeIndex : 0;
+
+    final onSurfaceColor = Theme.of(context).colorScheme.onSurface;
+    final isLight = Theme.of(context).brightness == Brightness.light;
 
     return Scaffold(
       appBar: AppBar(
@@ -232,41 +295,55 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               icon: Icon(
                 Icons.arrow_back,
                 size: 20,
-                color: _canGoBack ? Colors.white : Colors.grey[700],
+                color: _canGoBack 
+                    ? onSurfaceColor 
+                    : (isLight ? Colors.grey[300] : Colors.grey[700]),
               ),
               onPressed: _canGoBack
                   ? () => _webViewController?.goBack()
                   : null,
             ),
-            IconButton(
-              icon: const Icon(Icons.home, size: 20),
-              onPressed: () {
-                _webViewController?.loadUrl(
-                  urlRequest: URLRequest(url: WebUri('https://www.google.com')),
+            GestureDetector(
+              onLongPress: () {
+                final current = ref.read(chameleonModeProvider);
+                ref.read(chameleonModeProvider.notifier).toggle(!current);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(current ? 'Decoy Mode activated' : 'Pro Mode activated'),
+                    backgroundColor: const Color(0xFF10B981),
+                  ),
                 );
               },
+              child: IconButton(
+                icon: Icon(Icons.home, size: 20, color: onSurfaceColor),
+                onPressed: () {
+                  _webViewController?.loadUrl(
+                    urlRequest: URLRequest(url: Uri.parse('https://www.google.com')),
+                  );
+                },
+              ),
             ),
           ],
         ),
         title: Container(
           height: 40,
           decoration: BoxDecoration(
-            color: const Color(0xFF1E293B),
+            color: isLight ? const Color(0xFFE5E7EB) : const Color(0xFF1E293B),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Row(
             children: [
-              const Padding(
-                padding: EdgeInsets.only(left: 10, right: 6),
-                child: Icon(Icons.lock, size: 14, color: Color(0xFF9CA3AF)),
+              Padding(
+                padding: const EdgeInsets.only(left: 10, right: 6),
+                child: Icon(Icons.lock, size: 14, color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF)),
               ),
               Expanded(
                 child: TextField(
                   controller: _urlController,
-                  style: const TextStyle(fontSize: 14, color: Colors.white),
-                  decoration: const InputDecoration(
+                  style: TextStyle(fontSize: 14, color: isLight ? Colors.black87 : Colors.white),
+                  decoration: InputDecoration(
                     hintText: 'Search or enter URL...',
-                    hintStyle: TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
+                    hintStyle: TextStyle(color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF), fontSize: 13),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
@@ -288,7 +365,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
-                  icon: const Icon(Icons.refresh, size: 18, color: Color(0xFF9CA3AF)),
+                  icon: Icon(Icons.refresh, size: 18, color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF)),
                   onPressed: () {
                     _webViewController?.reload();
                   },
@@ -302,14 +379,16 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
             icon: Icon(
               Icons.arrow_forward,
               size: 20,
-              color: _canGoForward ? Colors.white : Colors.grey[700],
+              color: _canGoForward 
+                  ? onSurfaceColor 
+                  : (isLight ? Colors.grey[300] : Colors.grey[700]),
             ),
             onPressed: _canGoForward
                 ? () => _webViewController?.goForward()
                 : null,
           ),
           IconButton(
-            icon: const Icon(Icons.star_border, size: 20),
+            icon: Icon(Icons.star_border, size: 20, color: onSurfaceColor),
             tooltip: 'Bookmark this page',
             onPressed: () {
               final url = _urlController.text;
@@ -329,29 +408,34 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
           ),
           GestureDetector(
             onTap: () {
-              if (!FeatureGate.canUseMultiTab(ref.read(subscriptionProvider))) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Multi-tab is locked for Free users')),
-                );
+              if (isProMode) {
+                if (!FeatureGate.canUseMultiTab(ref.read(subscriptionProvider))) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Multi-tab is locked for Free users')),
+                  );
+                } else {
+                  setState(() {
+                    _showTabSwitcher = true;
+                  });
+                }
               }
-              // TODO(7.1/7.7): open tab switcher for Pro users
             },
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 4),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFFF9FAFB), width: 1.5),
+                border: Border.all(color: onSurfaceColor, width: 1.5),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Text(
-                '1',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFFF9FAFB)),
+              child: Text(
+                tabs.length.toString(),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: onSurfaceColor),
               ),
             ),
           ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, size: 20),
-            color: const Color(0xFF151B2C),
+            icon: Icon(Icons.more_vert, size: 20, color: onSurfaceColor),
+            color: isLight ? Colors.white : const Color(0xFF151B2C),
             onSelected: (value) async {
               if (value == 'grab') {
                 await _onGrabPressed();
@@ -391,27 +475,28 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               }
             },
             itemBuilder: (context) => [
-              if (!ref.watch(subscriptionProvider).isPro)
-              const PopupMenuItem(
-                value: 'pro',
-                child: Row(
-                  children: [
-                    Icon(Icons.star, size: 18, color: Color(0xFFFCD34D)),
-                    SizedBox(width: 8),
-                    Text('Go Pro', style: TextStyle(color: Color(0xFFFCD34D), fontWeight: FontWeight.bold)),
-                  ],
+              if (isProMode && !ref.watch(subscriptionProvider).isPro)
+                const PopupMenuItem(
+                  value: 'pro',
+                  child: Row(
+                    children: [
+                      Icon(Icons.star, size: 18, color: Color(0xFFFCD34D)),
+                      SizedBox(width: 8),
+                      Text('Go Pro', style: TextStyle(color: Color(0xFFFCD34D), fontWeight: FontWeight.bold)),
+                    ],
+                  ),
                 ),
-              ),
-              const PopupMenuItem(
-                value: 'grab',
-                child: Row(
-                  children: [
-                    Icon(Icons.grid_view, size: 18, color: Color(0xFF9CA3AF)),
-                    SizedBox(width: 8),
-                    Text('Grab all media', style: TextStyle(color: Color(0xFFF9FAFB))),
-                  ],
+              if (isProMode)
+                PopupMenuItem(
+                  value: 'grab',
+                  child: Row(
+                    children: [
+                      Icon(Icons.grid_view, size: 18, color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF)),
+                      const SizedBox(width: 8),
+                      Text('Grab all media', style: TextStyle(color: onSurfaceColor)),
+                    ],
+                  ),
                 ),
-              ),
               PopupMenuItem(
                 value: 'desktop',
                 child: Row(
@@ -419,20 +504,20 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                     Icon(
                       _isDesktopMode ? Icons.check_box : Icons.check_box_outline_blank,
                       size: 18,
-                      color: const Color(0xFF9CA3AF),
+                      color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF),
                     ),
                     const SizedBox(width: 8),
-                    const Text('Desktop site', style: TextStyle(color: Color(0xFFF9FAFB))),
+                    Text('Desktop site', style: TextStyle(color: onSurfaceColor)),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'history',
                 child: Row(
                   children: [
-                    Icon(Icons.history, size: 18, color: Color(0xFF9CA3AF)),
-                    SizedBox(width: 8),
-                    Text('History', style: TextStyle(color: Color(0xFFF9FAFB))),
+                    Icon(Icons.history, size: 18, color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF)),
+                    const SizedBox(width: 8),
+                    Text('History', style: TextStyle(color: onSurfaceColor)),
                   ],
                 ),
               ),
@@ -440,19 +525,19 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                 value: 'bookmarks',
                 child: Row(
                   children: [
-                    Icon(Icons.bookmark, size: 18, color: Color(0xFF9CA3AF)),
-                    SizedBox(width: 8),
-                    Text('Bookmarks', style: TextStyle(color: Color(0xFFF9FAFB))),
+                    Icon(Icons.bookmark, size: 18, color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF)),
+                    const SizedBox(width: 8),
+                    Text('Bookmarks', style: TextStyle(color: onSurfaceColor)),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'clear',
                 child: Row(
                   children: [
-                    Icon(Icons.delete_outline, size: 18, color: Color(0xFF9CA3AF)),
-                    SizedBox(width: 8),
-                    Text('Clear cache', style: TextStyle(color: Color(0xFFF9FAFB))),
+                    Icon(Icons.delete_outline, size: 18, color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF)),
+                    const SizedBox(width: 8),
+                    Text('Clear cache', style: TextStyle(color: onSurfaceColor)),
                   ],
                 ),
               ),
@@ -460,7 +545,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
           ),
         ],
       ),
-      floatingActionButton: detectedMedia.isNotEmpty
+      floatingActionButton: (isProMode && detectedMedia.isNotEmpty)
           ? PulseAnimation(
               child: FloatingActionButton.extended(
                 onPressed: () => _showQualityPicker(context),
@@ -469,69 +554,96 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               ),
             )
           : null,
-      body: Column(
+      body: Stack(
         children: [
-          Expanded(
-            flex: 3,
-            child: InAppWebView(
-              initialUrlRequest: URLRequest(url: WebUri('https://www.google.com')),
-              initialSettings: InAppWebViewSettings(useShouldInterceptRequest: true),
-              onWebViewCreated: (controller) {
-                _webViewController = controller;
-                ref.read(webViewControllerProvider.notifier).setController(controller);
-              },
-              onLoadStart: (controller, url) {
-                setState(() {
-                  _isLoading = true;
-                });
-              },
-              onLoadStop: (controller, url) async {
-                if (url != null) {
-                  _urlController.text = url.toString();
-                  _backendExtractAttempted = false;
-                  final title = await controller.getTitle() ?? url.toString();
-                  _pageTitle = title;
-                  ref.read(historyProvider.notifier).add(title, url.toString());
-                  Future.delayed(const Duration(seconds: 2), () {
-                    _tryBackendExtract(url.toString());
-                  });
-                }
-                final canBack = await controller.canGoBack();
-                final canForward = await controller.canGoForward();
-                setState(() {
-                  _isLoading = false;
-                  _canGoBack = canBack;
-                  _canGoForward = canForward;
-                });
-              },
-              shouldInterceptRequest: (controller, request) async {
-                // AdBlock: block known ad domains
-                if (AdBlockManager.isBlocked(request.url.toString())) return null;
-                final url = request.url.toString().toLowerCase();
-                final contentType = request.headers?['Content-Type']?.toLowerCase() ?? '';
+          Column(
+            children: [
+              Expanded(
+                flex: 3,
+                child: tabs.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : IndexedStack(
+                        index: showIndex,
+                        children: tabs.map((tab) {
+                          return InAppWebView(
+                            initialUrlRequest: URLRequest(url: Uri.parse(tab.url)),
+                            initialSettings: InAppWebViewSettings(useShouldInterceptRequest: true),
+                            onWebViewCreated: (controller) {
+                              ref.read(tabsProvider.notifier).updateController(tab.id, controller);
+                              if (tab.id == activeTabId) {
+                                _webViewController = controller;
+                                ref.read(webViewControllerProvider.notifier).setController(controller);
+                              }
+                            },
+                            onLoadStart: (controller, url) {
+                              if (tab.id == activeTabId) {
+                                setState(() {
+                                  _isLoading = true;
+                                });
+                              }
+                            },
+                            onLoadStop: (controller, url) async {
+                              if (url != null) {
+                                ref.read(tabsProvider.notifier).updateUrl(tab.id, url.toString());
+                                final title = await controller.getTitle() ?? url.toString();
+                                ref.read(tabsProvider.notifier).updateTitle(tab.id, title);
 
-                final isMedia = url.endsWith('.mp4') || url.endsWith('.webm') || url.endsWith('.m3u8') || contentType.startsWith('video/') || contentType.startsWith('audio/');
-
-                if (isMedia) {
-                  final mediaUrl = request.url.toString();
-                  ref.read(detectedMediaProvider.notifier).add(mediaUrl);
-                }
-                return null;
-              },
-            ),
-          ),
-          if (downloadState.status != 'Ready')
-            Container(
-              padding: const EdgeInsets.all(12),
-              color: Colors.grey[900],
-              child: Column(
-                children: [
-                  Text(downloadState.status),
-                  const SizedBox(height: 4),
-                  LinearProgressIndicator(value: (downloadState.progress / 100).clamp(0, 1)),
-                ],
+                                if (tab.id == activeTabId) {
+                                  _urlController.text = url.toString();
+                                  _backendExtractAttempted = false;
+                                  _pageTitle = title;
+                                  ref.read(historyProvider.notifier).add(title, url.toString());
+                                  Future.delayed(const Duration(seconds: 2), () {
+                                    _tryBackendExtract(url.toString());
+                                  });
+                                }
+                              }
+                              final canBack = await controller.canGoBack();
+                              final canForward = await controller.canGoForward();
+                              if (tab.id == activeTabId) {
+                                setState(() {
+                                  _isLoading = false;
+                                  _canGoBack = canBack;
+                                  _canGoForward = canForward;
+                                });
+                              }
+                            },
+                            shouldInterceptRequest: (controller, request) async {
+                              if (AdBlockManager.isBlocked(request.url.toString())) return null;
+                              final urlStr = request.url.toString();
+                              final isMedia = urlStr.contains('.mp4') ||
+                                  urlStr.contains('.webm') ||
+                                  urlStr.contains('.m3u8') ||
+                                  urlStr.contains('/m3u8') ||
+                                  urlStr.contains('video');
+                              if (isMedia) {
+                                final pageUrl = await controller.getUrl();
+                                if (pageUrl != null && !isBlockedDomain(pageUrl.toString())) {
+                                  ref.read(detectedMediaProvider.notifier).add(urlStr);
+                                }
+                              }
+                              return null;
+                            },
+                          );
+                        }).toList(),
+                      ),
               ),
-            ),
+              if (isProMode && downloadState.status != 'Ready')
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  color: Colors.grey[900],
+                  child: Column(
+                    children: [
+                      Text(downloadState.status, style: const TextStyle(color: Colors.white)),
+                      const SizedBox(height: 4),
+                      LinearProgressIndicator(value: (downloadState.progress / 100).clamp(0, 1)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          if (_showTabSwitcher)
+            _buildTabSwitcherOverlay(context, tabs, activeTabId),
         ],
       ),
     );
@@ -559,190 +671,373 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     if (mediaUrls.isEmpty) return;
     final pageUrl = _urlController.text;
     final domain = Uri.tryParse(mediaUrls.first)?.host ?? '';
-    final title = pageUrl.isNotEmpty ? pageUrl : domain;
+    
+    final String defaultTitle = _pageTitle.isNotEmpty ? _pageTitle : (pageUrl.isNotEmpty ? pageUrl : domain);
+    final sanitizedTitle = defaultTitle.replaceAll(RegExp(r'[^\w\s\.-]'), '_').trim();
+    final renameCtrl = TextEditingController(text: sanitizedTitle);
+
     final subscription = ref.read(subscriptionProvider);
     final canUpgrade = !subscription.isPro && !subscription.hasRewardedUnlock;
 
     showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF151B2C),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.7,
-      ),
-      builder: (ctx) => SafeArea(
+        context: context,
+        backgroundColor: const Color(0xFF151B2C),
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        isScrollControlled: true,
+        builder: (ctx) => Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: SafeArea(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                // Drag handle
+                Center(
+                    child: Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                        color: const Color(0xFF293244),
+                        borderRadius: BorderRadius.circular(2),
+                    ),
+                    ),
+                ),
+                const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+                    child: Text(
+                    'Quality & Format Options',
+                    style: TextStyle(
+                        color: Color(0xFFF9FAFB),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                    ),
+                    ),
+                ),
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: TextField(
+                    controller: renameCtrl,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    decoration: InputDecoration(
+                        labelText: 'File Name',
+                        labelStyle: const TextStyle(color: Color(0xFF06B6D4), fontSize: 13),
+                        hintText: 'Enter custom filename...',
+                        hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
+                        prefixIcon: const Icon(Icons.edit, color: Color(0xFF9CA3AF), size: 18),
+                        enabledBorder: OutlineInputBorder(
+                        borderSide: const BorderSide(color: Color(0xFF293244)),
+                        borderRadius: BorderRadius.circular(10),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                        borderSide: const BorderSide(color: Color(0xFFFF3B30)),
+                        borderRadius: BorderRadius.circular(10),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    ),
+                    ),
+                ),
+                Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                    domain,
+                    style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
+                    ),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                    child: ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    itemCount: mediaUrls.length + (canUpgrade ? 1 : 0),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) {
+                        if (canUpgrade && i == 0) {
+                        return Material(
+                            color: const Color(0xFFF59E0B).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(10),
+                            child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () async {
+                                Navigator.of(ctx).pop();
+                                // Try to show the rewarded ad. If no ad is ready yet,
+                                // surface it to the user instead of silently doing
+                                // nothing — otherwise the button looks broken.
+                                final shown = await _adService.showRewardedAd(
+                                onUserEarnedReward: () {
+                                    ref.read(subscriptionProvider.notifier).grantRewardedUnlock();
+                                },
+                                );
+                                if (!shown && mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                    content: Text('Ad is still loading — please try again in a moment.'),
+                                    backgroundColor: Color(0xFFF59E0B),
+                                    ),
+                                );
+                                return;
+                                }
+                                if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                    content: Text('Unlocked Pro features for this session!'),
+                                    backgroundColor: Color(0xFF22C55E),
+                                    ),
+                                );
+                                }
+                            },
+                            child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                child: Row(
+                                children: [
+                                    Icon(Icons.star, color: Color(0xFFF59E0B), size: 22),
+                                    SizedBox(width: 12),
+                                    Expanded(
+                                    child: Text(
+                                        'Watch Ad for 4K & Vault',
+                                        style: TextStyle(color: Color(0xFFFCD34D), fontWeight: FontWeight.bold),
+                                    ),
+                                    ),
+                                    Icon(Icons.ondemand_video, color: Color(0xFFFCD34D), size: 22),
+                                ],
+                                ),
+                            ),
+                            ),
+                        );
+                        }
+
+                        final url = mediaUrls[canUpgrade ? i - 1 : i];
+                        final locked = canUpgrade && _isHighQualityMedia(url);
+                        return Material(
+                        color: const Color(0xFF1E293B),
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () {
+                            Navigator.of(ctx).pop();
+                            _onDownloadPressed(url, renameCtrl.text);
+                            },
+                            child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            child: Row(
+                                children: [
+                                Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                    color: _badgeColor(_extLabel(url)).withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                    _extLabel(url),
+                                    style: TextStyle(
+                                        color: _badgeColor(_extLabel(url)),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                    ),
+                                    ),
+                                ),
+                                if (locked) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                    color: const Color(0xFFF59E0B).withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: const Text(
+                                    '4K',
+                                    style: TextStyle(
+                                        color: Color(0xFFF59E0B),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                    ),
+                                    ),
+                                ),
+                                ],
+                                const SizedBox(width: 12),
+                                Expanded(
+                                child: Text(
+                                    Uri.decodeComponent(url.split('/').last.split('?').first),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                    color: locked ? const Color(0xFF9CA3AF) : const Color(0xFFF9FAFB),
+                                    fontSize: 14,
+                                    ),
+                                ),
+                                ),
+                                const SizedBox(width: 12),
+                                Icon(
+                                locked ? Icons.lock : Icons.download,
+                                color: locked ? const Color(0xFFF59E0B) : const Color(0xFFFF3B30),
+                                size: 22,
+                                ),
+                            ],
+                            ),
+                        ),
+                        ),
+                        );
+                    },
+                    ),
+                ),
+                ],
+            ),
+            ),
+        ),
+        )
+    );
+  }
+
+  Widget _buildTabSwitcherOverlay(BuildContext context, List<TabInstance> tabs, String? activeTabId) {
+    final isDark = ref.watch(chameleonModeProvider);
+    final onSurfaceColor = isDark ? const Color(0xFFF9FAFB) : Colors.black87;
+    final bgColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final cardBgColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFF3F4F6);
+
+    return Positioned.fill(
+      child: Container(
+        color: bgColor,
+        padding: const EdgeInsets.all(16),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Drag handle
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: 12),
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF293244),
-                  borderRadius: BorderRadius.circular(2),
+            // Header
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Tabs Manager',
+                  style: TextStyle(
+                    color: onSurfaceColor,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFFF9FAFB),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                IconButton(
+                  icon: Icon(Icons.close, color: onSurfaceColor),
+                  onPressed: () {
+                    setState(() {
+                      _showTabSwitcher = false;
+                    });
+                  },
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                domain,
-                style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
-              ),
+              ],
             ),
             const SizedBox(height: 12),
-            Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                itemCount: mediaUrls.length + (canUpgrade ? 1 : 0),
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (_, i) {
-                  if (canUpgrade && i == 0) {
-                    return Material(
-                      color: const Color(0xFFF59E0B).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(10),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () async {
-                          Navigator.of(ctx).pop();
-                          // Try to show the rewarded ad. If no ad is ready yet,
-                          // surface it to the user instead of silently doing
-                          // nothing — otherwise the button looks broken.
-                          final shown = await _adService.showRewardedAd(
-                            onUserEarnedReward: () {
-                              ref.read(subscriptionProvider.notifier).grantRewardedUnlock();
-                            },
-                          );
-                          if (!shown && mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Ad is still loading — please try again in a moment.'),
-                                backgroundColor: Color(0xFFF59E0B),
-                              ),
-                            );
-                            return;
-                          }
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Unlocked Pro features for this session!'),
-                                backgroundColor: Color(0xFF22C55E),
-                              ),
-                            );
-                          }
-                        },
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          child: Row(
-                            children: [
-                              Icon(Icons.star, color: Color(0xFFF59E0B), size: 22),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'Watch Ad for 4K & Vault',
-                                  style: TextStyle(color: Color(0xFFFCD34D), fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              Icon(Icons.ondemand_video, color: Color(0xFFFCD34D), size: 22),
-                            ],
-                          ),
+            // Grid of tabs
+            Expanded(
+              child: GridView.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.85,
+                ),
+                itemCount: tabs.length,
+                itemBuilder: (ctx, index) {
+                  final tab = tabs[index];
+                  final isActive = tab.id == activeTabId;
+                  return GestureDetector(
+                    onTap: () {
+                      ref.read(activeTabIdProvider.notifier).setActive(tab.id);
+                      setState(() {
+                        _showTabSwitcher = false;
+                      });
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: cardBgColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isActive ? const Color(0xFFFF3B30) : Colors.transparent,
+                          width: 2.5,
                         ),
                       ),
-                    );
-                  }
-
-                  final url = mediaUrls[canUpgrade ? i - 1 : i];
-                  final locked = canUpgrade && _isHighQualityMedia(url);
-                  return Material(
-                    color: const Color(0xFF1E293B),
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () {
-                        Navigator.of(ctx).pop();
-                        _onDownloadPressed(url);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: _badgeColor(_extLabel(url)).withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                _extLabel(url),
-                                style: TextStyle(
-                                  color: _badgeColor(_extLabel(url)),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            if (locked) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF59E0B).withOpacity(0.15),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Text(
-                                  '4K',
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Tab Title & Close button
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  tab.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: Color(0xFFF59E0B),
-                                    fontSize: 11,
+                                    color: onSurfaceColor,
                                     fontWeight: FontWeight.bold,
+                                    fontSize: 14,
                                   ),
                                 ),
                               ),
-                            ],
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                Uri.decodeComponent(url.split('/').last.split('?').first),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: locked ? const Color(0xFF9CA3AF) : const Color(0xFFF9FAFB),
-                                  fontSize: 14,
+                              GestureDetector(
+                                onTap: () {
+                                  ref.read(tabsProvider.notifier).closeTab(tab.id);
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.withOpacity(0.3),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(Icons.close, size: 14, color: onSurfaceColor),
                                 ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          // Tab URL
+                          Expanded(
+                            child: Text(
+                              tab.url,
+                              maxLines: 4,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                fontSize: 12,
+                              ),
                             ),
-                            const SizedBox(width: 12),
-                            Icon(
-                              locked ? Icons.lock : Icons.download,
-                              color: locked ? const Color(0xFFF59E0B) : const Color(0xFFFF3B30),
-                              size: 22,
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   );
                 },
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Add tab button
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF3B30),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                onPressed: () {
+                  if (tabs.length >= 8) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Maximum 8 tabs reached. Close some tabs to open a new one.')),
+                    );
+                    return;
+                  }
+                  ref.read(tabsProvider.notifier).addTab();
+                },
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.add),
+                    SizedBox(width: 8),
+                    Text('New Tab'),
+                  ],
+                ),
               ),
             ),
           ],

@@ -49,18 +49,35 @@ class DownloadService : Service() {
         var progressEventSink: EventChannel.EventSink? = null
     }
 
+    private var lastUpdateTime = 0L
+    private var lastBytesDownloaded = 0L
+    private var currentSpeed = "0 KB/s"
+
+    private fun formatSpeed(bytesPerSec: Double): String {
+        return when {
+            bytesPerSec >= 1024 * 1024 -> String.format("%.2f MB/s", bytesPerSec / (1024 * 1024))
+            bytesPerSec >= 1024 -> String.format("%.2f KB/s", bytesPerSec / 1024)
+            else -> String.format("%.0f B/s", bytesPerSec)
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val url = intent?.getStringExtra("url") ?: return START_NOT_STICKY
+        val filename = intent?.getStringExtra("filename")
+
+        lastUpdateTime = System.currentTimeMillis()
+        lastBytesDownloaded = 0L
+        currentSpeed = "0 KB/s"
 
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, createNotification("Starting...", 0))
 
         serviceScope.launch {
             try {
-                downloadChunked(url)
+                downloadChunked(url, filename)
             } catch (e: Exception) {
                 Log.e(TAG, "Download failed", e)
-                sendProgress(0.0, "Error: ${e.message}")
+                sendProgress(0.0, "Error: ${e.message}", "0 KB/s")
             } finally {
                 stopForeground(true)
                 stopSelf()
@@ -69,7 +86,7 @@ class DownloadService : Service() {
         return START_STICKY
     }
 
-    private suspend fun downloadChunked(url: String) {
+    private suspend fun downloadChunked(url: String, customFilename: String?) {
         withContext(Dispatchers.IO) {
             val headRequest = Request.Builder().url(url).head().build()
             val headResponse = client.newCall(headRequest).execute()
@@ -78,11 +95,11 @@ class DownloadService : Service() {
 
             if (totalSize <= 0) {
                 // Server didn't return Content-Length — fallback to single-stream download
-                downloadSingleStream(url)
+                downloadSingleStream(url, customFilename)
                 return@withContext
             }
 
-            var finalFileName = url.substringAfterLast('/').substringBefore('?').takeIf { it.isNotBlank() } ?: "video_${System.currentTimeMillis()}"
+            var finalFileName = customFilename ?: url.substringAfterLast('/').substringBefore('?').takeIf { it.isNotBlank() } ?: "video_${System.currentTimeMillis()}"
             if (!finalFileName.contains(".")) finalFileName += ".mp4"
 
             val outputFile = File(getExternalFilesDir(null), finalFileName)
@@ -120,25 +137,40 @@ class DownloadService : Service() {
                                 if (serviceJob.isCancelled) return@withContext
                                 file.write(buf, 0, count)
                                 chunk.downloaded += count
+                                totalDownloaded += count
+
+                                val now = System.currentTimeMillis()
+                                val timeDiff = now - lastUpdateTime
+                                if (timeDiff >= 1000) {
+                                    val bytesDiff = totalDownloaded - lastBytesDownloaded
+                                    val speedBps = bytesDiff * 1000.0 / timeDiff
+                                    currentSpeed = formatSpeed(speedBps)
+                                    lastUpdateTime = now
+                                    lastBytesDownloaded = totalDownloaded
+
+                                    val pct = totalDownloaded * 100.0 / totalSize
+                                    sendProgress(pct, "Downloading...", currentSpeed)
+                                    updateNotification("Downloading...", pct.toInt())
+                                }
                             }
                         }
                     }
 
                     totalDownloaded += chunk.endByte - chunk.startByte + 1
                     val pct = totalDownloaded * 100.0 / totalSize
-                    sendProgress(pct, "Downloading...")
+                    sendProgress(pct, "Downloading...", currentSpeed)
                     updateNotification("Downloading...", pct.toInt())
                 } catch (e: Exception) {
                     Log.e(TAG, "Chunk ${chunk.index} failed, queueing resume", e)
                     enqueueResume(url, outputFile.absolutePath, totalSize, chunkSize)
-                    sendProgress(0.0, "Interrupted — background resume queued")
+                    sendProgress(0.0, "Interrupted — background resume queued", "0 KB/s")
                     return@withContext
                 }
             }
 
             // Copy to public Movies folder
             val savedPath = copyToDownloads(outputFile)
-            sendProgress(100.0, "Saved: $savedPath")
+            sendProgress(100.0, "Saved: $savedPath", "0 KB/s")
             Log.i(TAG, "File saved to: $savedPath")
             updateNotification("Completed", 100)
         }
@@ -180,8 +212,8 @@ class DownloadService : Service() {
         }
     }
 
-    private suspend fun downloadSingleStream(url: String) {
-        var finalFileName = url.substringAfterLast('/').substringBefore('?').takeIf { it.isNotBlank() } ?: "video_${System.currentTimeMillis()}"
+    private suspend fun downloadSingleStream(url: String, customFilename: String?) {
+        var finalFileName = customFilename ?: url.substringAfterLast('/').substringBefore('?').takeIf { it.isNotBlank() } ?: "video_${System.currentTimeMillis()}"
         if (!finalFileName.contains(".")) finalFileName += ".mp4"
 
         val outputFile = File(getExternalFilesDir(null), finalFileName)
@@ -199,12 +231,22 @@ class DownloadService : Service() {
                 while (input.read(buf).also { count = it } != -1) {
                     output.write(buf, 0, count)
                     downloaded += count
-                    sendProgress(0.0, "Downloaded ${downloaded / 1024} KB")
+
+                    val now = System.currentTimeMillis()
+                    val timeDiff = now - lastUpdateTime
+                    if (timeDiff >= 1000) {
+                        val bytesDiff = downloaded - lastBytesDownloaded
+                        val speedBps = bytesDiff * 1000.0 / timeDiff
+                        currentSpeed = formatSpeed(speedBps)
+                        lastUpdateTime = now
+                        lastBytesDownloaded = downloaded
+                        sendProgress(0.0, "Downloaded ${downloaded / 1024} KB", currentSpeed)
+                    }
                 }
             }
         }
         val savedPath = copyToDownloads(outputFile)
-        sendProgress(100.0, "Saved: $savedPath")
+        sendProgress(100.0, "Saved: $savedPath", "0 KB/s")
         updateNotification("Completed", 100)
     }
 
@@ -224,9 +266,9 @@ class DownloadService : Service() {
         WorkManager.getInstance(this).enqueue(request)
     }
 
-    private fun sendProgress(progress: Double, status: String) {
+    private fun sendProgress(progress: Double, status: String, speed: String = "0 KB/s") {
         MainScope().launch {
-            progressEventSink?.success(mapOf("progress" to progress, "status" to status))
+            progressEventSink?.success(mapOf("progress" to progress, "status" to status, "speed" to speed))
         }
     }
 

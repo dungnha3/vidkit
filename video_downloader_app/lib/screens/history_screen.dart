@@ -8,16 +8,19 @@ class HistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(historyProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurfaceColor = isDark ? const Color(0xFFF9FAFB) : Colors.black87;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('History', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        backgroundColor: const Color(0xFF151B2C),
+        backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
+        iconTheme: IconThemeData(color: onSurfaceColor),
         actions: [
           if (history.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.delete_sweep, size: 20),
+              icon: Icon(Icons.delete_sweep, size: 20, color: onSurfaceColor),
               onPressed: () => ref.read(historyProvider.notifier).clear(),
             ),
         ],
@@ -27,22 +30,22 @@ class HistoryScreen extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.history, size: 48, color: Colors.grey[700]),
+                  Icon(Icons.history, size: 48, color: Colors.grey[600]),
                   const SizedBox(height: 16),
-                  Text('No browsing history', style: TextStyle(color: Colors.grey[400], fontSize: 16)),
+                  Text('No browsing history', style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[600], fontSize: 16)),
                 ],
               ),
             )
           : ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: history.length,
-              separatorBuilder: (_, _) => const Divider(color: Color(0xFF293244), height: 1),
+              separatorBuilder: (_, _) => Divider(color: isDark ? const Color(0xFF293244) : const Color(0xFFE5E7EB), height: 1),
               itemBuilder: (_, i) {
                 final item = history[i];
                 return ListTile(
-                  title: Text(item.title, style: const TextStyle(color: Color(0xFFF9FAFB), fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(item.url, style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  leading: const Icon(Icons.language, color: Color(0xFF9CA3AF), size: 20),
+                  title: Text(item.title, style: TextStyle(color: onSurfaceColor, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(item.url, style: TextStyle(color: isDark ? const Color(0xFF9CA3AF) : Colors.grey[600], fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  leading: const Icon(Icons.language, color: const Color(0xFF9CA3AF), size: 20),
                 );
               },
             ),

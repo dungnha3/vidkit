@@ -25,6 +25,8 @@ class MainActivity: FlutterActivity() {
                 if (url != null) {
                     val serviceIntent = Intent(this, DownloadService::class.java).apply {
                         putExtra("url", url)
+                        val filename = call.argument<String>("filename")
+                        putExtra("filename", filename)
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         startForegroundService(serviceIntent)

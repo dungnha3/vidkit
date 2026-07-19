@@ -1,5 +1,8 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_downloader_app/services/ad_service.dart';
+import 'package:video_downloader_app/services/purchase_service.dart';
+import 'package:video_downloader_app/services/settings_service.dart';
 
 import '../services/download_dao.dart';
 
@@ -42,8 +45,9 @@ class DetectedMediaNotifier extends Notifier<List<String>> {
 class DownloadState {
   final double progress;
   final String status;
+  final String speed;
 
-  const DownloadState({this.progress = 0, this.status = 'Ready'});
+  const DownloadState({this.progress = 0, this.status = 'Ready', this.speed = '0 KB/s'});
 }
 
 final downloadProvider = NotifierProvider<DownloadProgressNotifier, DownloadState>(DownloadProgressNotifier.new);
@@ -52,8 +56,8 @@ class DownloadProgressNotifier extends Notifier<DownloadState> {
   @override
   DownloadState build() => const DownloadState();
 
-  void update(double progress, String status) {
-    state = DownloadState(progress: progress, status: status);
+  void update(double progress, String status, [String speed = '0 KB/s']) {
+    state = DownloadState(progress: progress, status: status, speed: speed);
   }
 
   void reset() => state = const DownloadState();
@@ -66,8 +70,16 @@ class DownloadTask {
   final String title;
   final double progress;
   final String status;
+  final String speed;
 
-  DownloadTask({required this.id, required this.url, required this.title, this.progress = 0, this.status = 'pending'});
+  DownloadTask({
+    required this.id,
+    required this.url,
+    required this.title,
+    this.progress = 0,
+    this.status = 'pending',
+    this.speed = '0 KB/s',
+  });
 }
 
 final downloadDaoProvider = Provider<DownloadDao>((ref) => DownloadDao());
@@ -93,10 +105,17 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     _dao.insert(task);
   }
 
-  void updateProgress(String id, double progress) {
+  void updateProgress(String id, double progress, [String speed = '0 KB/s']) {
     state = state.map((t) =>
       t.id == id
-          ? DownloadTask(id: t.id, url: t.url, title: t.title, progress: progress, status: 'running')
+          ? DownloadTask(
+              id: t.id,
+              url: t.url,
+              title: t.title,
+              progress: progress,
+              status: 'running',
+              speed: speed,
+            )
           : t
     ).toList();
     _dao.update(id, progress, 'running');
@@ -105,15 +124,61 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   void markComplete(String id) {
     state = state.map((t) =>
       t.id == id
-          ? DownloadTask(id: t.id, url: t.url, title: t.title, progress: 100, status: 'completed')
+          ? DownloadTask(
+              id: t.id,
+              url: t.url,
+              title: t.title,
+              progress: 100,
+              status: 'completed',
+              speed: '0 KB/s',
+            )
           : t
     ).toList();
     _dao.update(id, 100, 'completed');
   }
 }
 
-import 'package:video_downloader_app/services/purchase_service.dart';
-
 final adServiceProvider = Provider<AdService>((ref) => AdService());
 
 final purchaseServiceProvider = Provider<PurchaseService>((ref) => PurchaseService(ref));
+
+// --- Chameleon State & Preferences Providers ---
+class ChameleonModeNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    _load();
+    return false;
+  }
+
+  Future<void> _load() async {
+    state = await SettingsService.isChameleonUnlocked();
+  }
+
+  Future<void> toggle(bool value) async {
+    state = value;
+    await SettingsService.setChameleonUnlocked(value);
+  }
+}
+
+final chameleonModeProvider = NotifierProvider<ChameleonModeNotifier, bool>(ChameleonModeNotifier.new);
+
+class OnboardingCompletedNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    _load();
+    return false;
+  }
+
+  Future<void> _load() async {
+    state = await SettingsService.isOnboardingCompleted();
+  }
+
+  Future<void> setCompleted(bool value) async {
+    state = value;
+    await SettingsService.setOnboardingCompleted(value);
+  }
+}
+
+final onboardingCompletedProvider = NotifierProvider<OnboardingCompletedNotifier, bool>(OnboardingCompletedNotifier.new);
+
+

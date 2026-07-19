@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'dart:io';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,8 +13,13 @@ import 'firebase_options.dart';
 import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
 import 'screens/files_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'providers/app_providers.dart';
 import 'services/clipboard_service.dart';
+import 'providers/tabs_provider.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,31 +77,58 @@ Future<void> main() async {
   ));
 }
 
-class VideoDowloadApp extends StatelessWidget {
+class VideoDowloadApp extends ConsumerWidget {
   const VideoDowloadApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isProMode = ref.watch(chameleonModeProvider);
+
     return MaterialApp(
       title: 'VideoDowload',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0B0F19),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFFFF3B30),
-          secondary: Color(0xFF06B6D4),
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF151B2C),
-          foregroundColor: Color(0xFFF9FAFB),
-        ),
-        navigationBarTheme: const NavigationBarThemeData(
-          backgroundColor: Color(0xFF151B2C),
-          indicatorColor: Color(0xFFFF3B30),
-        ),
-      ),
+      theme: isProMode ? _darkTheme : _lightTheme,
       home: const MainShell(),
+    );
+  }
+
+  ThemeData get _lightTheme {
+    return ThemeData(
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: const Color(0xFFF9FAFB),
+      colorScheme: const ColorScheme.light(
+        primary: Color(0xFF1A73E8), // Standard Browser Blue
+        secondary: Color(0xFF34A853),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.white,
+        foregroundColor: Color(0xFF1F2937),
+        elevation: 0.5,
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: Color(0xFFE8F0FE),
+      ),
+    );
+  }
+
+  ThemeData get _darkTheme {
+    return ThemeData(
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: const Color(0xFF0B0F19),
+      colorScheme: const ColorScheme.dark(
+        primary: Color(0xFFFF3B30),
+        secondary: Color(0xFF06B6D4),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF151B2C),
+        foregroundColor: Color(0xFFF9FAFB),
+        elevation: 0,
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: Color(0xFF151B2C),
+        indicatorColor: Color(0xFFFF3B30),
+      ),
     );
   }
 }
@@ -109,10 +141,77 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
+  late StreamSubscription _intentDataStreamSubscription;
+
   @override
   void initState() {
     super.initState();
     _checkClipboard();
+    _initShareIntentListener();
+    _requestNotificationPermission();
+    _cleanupTempFiles();
+  }
+
+  Future<void> _cleanupTempFiles() async {
+    try {
+      final cacheDir = await getTemporaryDirectory();
+      if (await cacheDir.exists()) {
+        final List<FileSystemEntity> entities = cacheDir.listSync();
+        for (final FileSystemEntity entity in entities) {
+          if (entity is File && entity.uri.pathSegments.last.startsWith('temp_')) {
+            await entity.delete();
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _requestNotificationPermission() async {
+    if (await Permission.notification.isDenied) {
+      await Permission.notification.request();
+    }
+  }
+
+  void _initShareIntentListener() {
+    _intentDataStreamSubscription = ReceiveSharingIntent.instance.getMediaStream().listen((value) {
+      if (value.isNotEmpty) {
+        final url = value.first.path;
+        _handleSharedUrl(url);
+      }
+    }, onError: (err) {
+      debugPrint("getIntentDataStream error: $err");
+    });
+
+    ReceiveSharingIntent.instance.getInitialMedia().then((value) {
+      if (value.isNotEmpty) {
+        final url = value.first.path;
+        _handleSharedUrl(url);
+      }
+    });
+  }
+
+  void _handleSharedUrl(String url) {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      ref.read(tabIndexProvider.notifier).setIndex(0);
+      final tabs = ref.read(tabsProvider);
+      final activeTabId = ref.read(activeTabIdProvider);
+      if (activeTabId != null) {
+        final activeTab = tabs.firstWhere((t) => t.id == activeTabId, orElse: () => tabs.first);
+        if (activeTab.controller != null) {
+          activeTab.controller!.loadUrl(urlRequest: URLRequest(url: Uri.parse(url)));
+        } else {
+          ref.read(tabsProvider.notifier).updateUrl(activeTabId, url);
+        }
+      } else {
+        ref.read(tabsProvider.notifier).addTab(url: url);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _intentDataStreamSubscription.cancel();
+    super.dispose();
   }
 
   Future<void> _checkClipboard() async {
@@ -130,7 +229,21 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final onboardingCompleted = ref.watch(onboardingCompletedProvider);
+    if (!onboardingCompleted) {
+      // Import the OnboardingScreen dynamically or render it
+      return const OnboardingScreen();
+    }
+
+    final isProMode = ref.watch(chameleonModeProvider);
     final currentIndex = ref.watch(tabIndexProvider);
+
+    if (!isProMode) {
+      // Decoy Mode: Only show Browser Screen, completely hide tab bars
+      return const Scaffold(
+        body: BrowserScreen(),
+      );
+    }
 
     return Scaffold(
       body: _screens[currentIndex],

@@ -8,9 +8,11 @@ import '../providers/subscription_provider.dart';
 import '../services/feature_gate.dart';
 import '../services/vault_service.dart';
 import '../services/audio_extractor.dart';
+import '../services/thumbnail_service.dart';
 import '../widgets/micro_animations.dart';
 import 'fake_vault_screen.dart';
 import 'player_screen.dart';
+import 'vault_screen.dart';
 
 class FilesScreen extends ConsumerStatefulWidget {
   const FilesScreen({super.key});
@@ -21,6 +23,7 @@ class FilesScreen extends ConsumerStatefulWidget {
 
 class _FilesScreenState extends ConsumerState<FilesScreen> {
   List<FileSystemEntity> _files = [];
+  Map<String, String> _thumbnails = {};
   bool _loading = false;
   bool _hasVaultPin = false;
 
@@ -46,14 +49,32 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     try {
       final appDir = await getExternalStorageDirectory();
       if (appDir == null) {
-        setState(() => _files = []);
+        setState(() {
+          _files = [];
+          _thumbnails = {};
+        });
         return;
       }
       final all = appDir.listSync().where((e) => e is File && e.statSync().size > 0).toList();
       all.sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
-      setState(() => _files = all);
+
+      final Map<String, String> thumbs = {};
+      for (final f in all) {
+        final path = await ThumbnailService.getThumbnailPath(f.path);
+        if (await File(path).exists()) {
+          thumbs[f.path] = path;
+        }
+      }
+
+      setState(() {
+        _files = all;
+        _thumbnails = thumbs;
+      });
     } catch (_) {
-      setState(() => _files = []);
+      setState(() {
+        _files = [];
+        _thumbnails = {};
+      });
     } finally {
       setState(() => _loading = false);
     }
@@ -173,11 +194,8 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 final isReal = await VaultService.verifyPin(pin);
                 if (isReal) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Vault Access Granted!'),
-                        backgroundColor: Color(0xFF22C55E),
-                      ),
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const VaultScreen()),
                     );
                   }
                 } else {
@@ -196,6 +214,48 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         ],
       ),
     );
+  }
+  Future<void> _moveToVault(File file) async {
+    if (!FeatureGate.canUseVault(ref.read(subscriptionProvider))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Secure Vault is a Pro feature — upgrade or watch an ad to unlock')),
+      );
+      return;
+    }
+    final has = await VaultService.hasPin();
+    if (!has) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please setup your Vault PIN first by clicking the Lock icon in the header')),
+        );
+      }
+      return;
+    }
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator(color: Color(0xFFFF3B30))),
+    );
+    try {
+      await VaultService.moveToVault(file);
+      await _loadFiles();
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('File moved to secure vault successfully!'),
+            backgroundColor: Color(0xFF22C55E),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error moving to vault: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _extractAudio(File file) async {
@@ -398,8 +458,28 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                       color: Color(0xFF151B2C),
                                       borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
                                     ),
-                                    child: const Center(
-                                      child: Icon(Icons.play_circle_fill, size: 40, color: Color(0xFF06B6D4)),
+                                    child: ClipRRect(
+                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          if (_thumbnails.containsKey(file.path))
+                                            Image.file(
+                                              File(_thumbnails[file.path]!),
+                                              fit: BoxFit.cover,
+                                            ),
+                                          Center(
+                                            child: Container(
+                                              padding: const EdgeInsets.all(4),
+                                              decoration: BoxDecoration(
+                                                color: Colors.black.withOpacity(0.5),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(Icons.play_arrow, size: 28, color: Colors.white),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -460,6 +540,8 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                           ),
                                         ),
                                       );
+                                    } else if (val == 'vault') {
+                                      _moveToVault(file);
                                     } else if (val == 'extract') {
                                       _extractAudio(file);
                                     } else if (val == 'rename') {
@@ -476,6 +558,16 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                           Icon(Icons.play_arrow, size: 18, color: Color(0xFF9CA3AF)),
                                           SizedBox(width: 8),
                                           Text('Play', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                        ],
+                                      ),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'vault',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.lock_outline, size: 18, color: Color(0xFFFF3B30)),
+                                          SizedBox(width: 8),
+                                          Text('Move to Vault', style: TextStyle(color: Color(0xFFF9FAFB))),
                                         ],
                                       ),
                                     ),

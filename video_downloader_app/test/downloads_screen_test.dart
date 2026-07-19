@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_downloader_app/providers/app_providers.dart';
@@ -13,6 +14,14 @@ class _FixedDownloadsNotifier extends DownloadsListNotifier {
 }
 
 void main() {
+  setUpAll(() {
+    dotenv.testLoad(fileInput: '''
+ADMOB_BANNER_UNIT_ID=ca-app-pub-3940256099942544/6300978111
+ADMOB_INTERSTITIAL_UNIT_ID=ca-app-pub-3940256099942544/1033173712
+ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
+''');
+  });
+
   group('DownloadsScreen', () {
     testWidgets('should show empty state when no downloads', (tester) async {
       await tester.pumpWidget(

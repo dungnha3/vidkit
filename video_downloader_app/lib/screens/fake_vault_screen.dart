@@ -13,16 +13,24 @@ class FakeVaultScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final onSurfaceColor = Theme.of(context).colorScheme.onSurface;
+    final isLight = Theme.of(context).brightness == Brightness.light;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('My Videos', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        backgroundColor: const Color(0xFF151B2C),
+        title: Text(
+          'My Videos', 
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: onSurfaceColor)
+        ),
+        backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
+        iconTheme: IconThemeData(color: onSurfaceColor),
+        elevation: 0.5,
       ),
       body: ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: _fakeFiles.length,
-        separatorBuilder: (_, _) => const Divider(color: Color(0xFF293244), height: 1),
+        separatorBuilder: (_, _) => Divider(color: isLight ? Colors.grey[200] : const Color(0xFF293244), height: 1),
         itemBuilder: (_, i) {
           final file = _fakeFiles[i];
           return ListTile(
@@ -30,16 +38,16 @@ class FakeVaultScreen extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
+                color: isLight ? const Color(0xFFE5E7EB) : const Color(0xFF1E293B),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.play_circle_fill, color: Color(0xFF06B6D4), size: 24),
             ),
             title: Text(file.title,
-                style: const TextStyle(color: Color(0xFFF9FAFB), fontSize: 14)),
+                style: TextStyle(color: onSurfaceColor, fontSize: 14)),
             subtitle: Text(
               '${file.filename} • ${file.size}',
-              style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
+              style: TextStyle(color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF), fontSize: 12),
             ),
           );
         },
