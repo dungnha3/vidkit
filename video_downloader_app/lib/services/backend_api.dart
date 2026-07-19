@@ -56,14 +56,15 @@ class ExtractResult {
 class BackendApiService {
   final Dio _dio;
   final String _baseUrl;
+  final Duration _pollInterval;
   
   // FIXED: Add retry configuration
   static const int _maxRetries = 3;
   static const int _maxPollAttempts = 30; // 30 attempts * 2 sec = 60 sec max
-  static const Duration _pollInterval = Duration(seconds: 2);
 
-  BackendApiService({String? baseUrl, Dio? dio})
+  BackendApiService({String? baseUrl, Dio? dio, Duration? pollInterval})
       : _baseUrl = baseUrl ?? AppConfig.backendBaseUrl,
+        _pollInterval = pollInterval ?? const Duration(seconds: 2),
         _dio = dio ??
             Dio(BaseOptions(
               connectTimeout: const Duration(seconds: 10),
@@ -167,12 +168,12 @@ class BackendApiService {
           continue;
         }
         
-        return ExtractResult(error: _getErrorMessage(e));
+        return ExtractResult(jobId: jobId, error: _getErrorMessage(e));
       }
     }
     
     // FIXED: Timeout after max poll attempts
-    return const ExtractResult(error: 'Polling timeout - job took too long');
+    return ExtractResult(jobId: jobId, error: 'Polling timeout - job took too long');
   }
 
   /// FIXED: Helper to determine if error is retryable

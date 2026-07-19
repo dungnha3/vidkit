@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'dart:async';
+import '../providers/app_providers.dart';
 
 /// Batch Grabber Service
 /// 
@@ -784,34 +785,47 @@ class _DownloadProgressSheetState extends ConsumerState<_DownloadProgressSheet> 
   }
 
   Future<void> _startDownloads() async {
+    final downloadsNotifier = ref.read(downloadsListProvider.notifier);
+
     for (final item in widget.items) {
       if (!mounted) break;
-      
+
+      final taskId = '${DateTime.now().millisecondsSinceEpoch}_${item.url.hashCode}';
+      final task = DownloadTask(
+        id: taskId,
+        url: item.url,
+        title: item.title.isNotEmpty ? item.title : 'Batch Download',
+      );
+
       setState(() {
         _progress[item.url] = 0.0;
         _completed[item.url] = false;
         _errors[item.url] = null;
       });
 
-      try {
-        // Simulate download with progress
-        for (int i = 0; i <= 100; i += 10) {
-          await Future.delayed(const Duration(milliseconds: 100));
-          if (!mounted) return;
-          setState(() {
-            _progress[item.url] = i / 100;
-          });
-        }
-        
+      task.progress.addListener(() {
+        if (!mounted) return;
         setState(() {
-          _completed[item.url] = true;
-          _progress[item.url] = 1.0;
+          _progress[item.url] = task.progress.value / 100.0;
         });
-      } catch (e) {
+      });
+
+      task.status.addListener(() {
+        if (!mounted) return;
+        final status = task.status.value;
         setState(() {
-          _errors[item.url] = e.toString();
+          if (status == DownloadStatus.completed) {
+            _completed[item.url] = true;
+          } else if (status == DownloadStatus.failed) {
+            _errors[item.url] = task.speed.value.isNotEmpty ? task.speed.value : 'Failed';
+          }
         });
-      }
+      });
+
+      downloadsNotifier.add(task);
+
+      // Add a tiny delay between queueing to ensure distinct task IDs
+      await Future.delayed(const Duration(milliseconds: 50));
     }
   }
 

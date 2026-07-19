@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -25,6 +26,7 @@ class BatteryOptimizationService {
 
   /// Show dialog if needed (first time user downloads)
   Future<void> showDialogIfNeeded(BuildContext context) async {
+    if (kIsWeb) return;
     final prefs = await SharedPreferences.getInstance();
     final dialogShown = prefs.getBool(_dialogShownKey) ?? false;
     final permissionGranted = prefs.getBool(_permissionGrantedKey) ?? false;
@@ -45,6 +47,7 @@ class BatteryOptimizationService {
 
   /// Check if app is ignoring battery optimizations
   Future<bool> _isIgnoringBatteryOptimizations() async {
+    if (kIsWeb) return false;
     if (Platform.isAndroid) {
       try {
         final status = await Permission.ignoreBatteryOptimizations.status;
@@ -176,6 +179,7 @@ class BatteryOptimizationService {
   }
 
   Future<void> _openBatterySettings() async {
+    if (kIsWeb) return;
     if (Platform.isAndroid) {
       await Permission.ignoreBatteryOptimizations.request();
     }

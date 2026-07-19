@@ -437,7 +437,7 @@ class LoadingStateWidget extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              '\%',
+              '${(progress! * 100).toInt()}%',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18,

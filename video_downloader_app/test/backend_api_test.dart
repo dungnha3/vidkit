@@ -117,7 +117,11 @@ void main() {
             }),
       });
       final dio = Dio()..httpClientAdapter = adapter;
-      final service = BackendApiService(baseUrl: 'https://mock.api', dio: dio);
+      final service = BackendApiService(
+        baseUrl: 'https://mock.api',
+        dio: dio,
+        pollInterval: const Duration(milliseconds: 1),
+      );
 
       final result = await service.pollResult('job_abc');
 

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import '../services/vault_service.dart';
+import '../services/vault_security_service.dart';
 import 'player_screen.dart';
 
 class VaultScreen extends StatefulWidget {
@@ -11,7 +12,7 @@ class VaultScreen extends StatefulWidget {
   State<VaultScreen> createState() => _VaultScreenState();
 }
 
-class _VaultScreenState extends State<VaultScreen> {
+class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver, VaultAutoLockObserver<VaultScreen> {
   List<File> _vaultFiles = [];
   bool _loading = false;
 
@@ -19,6 +20,14 @@ class _VaultScreenState extends State<VaultScreen> {
   void initState() {
     super.initState();
     _loadVaultFiles();
+  }
+
+  @override
+  void _promptReAuthentication() {
+    if (mounted) {
+      // Pop back to the Files screen, locking the vault
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _loadVaultFiles() async {

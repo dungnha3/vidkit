@@ -75,6 +75,117 @@ class MainActivity: FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // --- Default Browser Settings Channel ---
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.video_downloader_app/default_browser").setMethodCallHandler { call, result ->
+            if (call.method == "openDefaultBrowserSettings") {
+                try {
+                    val intent = Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("UNAVAILABLE", "Could not open default apps settings", e.message)
+                }
+            } else {
+                result.notImplemented()
+            }
+        }
+
+        // --- Audio Extractor Channel ---
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.video_downloader_app/audio_extractor").setMethodCallHandler { call, result ->
+            if (call.method == "extractAudio") {
+                val inputPath = call.argument<String>("inputPath")
+                val outputPath = call.argument<String>("outputPath")
+                if (inputPath != null && outputPath != null) {
+                    val success = extractAudio(inputPath, outputPath)
+                    if (success) {
+                        result.success(outputPath)
+                    } else {
+                        result.error("EXTRACTION_FAILED", "Failed to extract audio natively", null)
+                    }
+                } else {
+                    result.error("INVALID_ARGS", "Missing inputPath or outputPath", null)
+                }
+        }
+
+        // --- Security (Screenshot Blocking) Channel ---
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.videodowload.app/security").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "enableSecureMode" -> {
+                    activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    result.success(null)
+                }
+                "disableSecureMode" -> {
+                    activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun extractAudio(inputPath: String, outputPath: String): Boolean {
+        var extractor: android.media.MediaExtractor? = null
+        var muxer: android.media.MediaMuxer? = null
+        try {
+            extractor = android.media.MediaExtractor()
+            extractor.setDataSource(inputPath)
+            
+            var audioTrackIndex = -1
+            var format: android.media.MediaFormat? = null
+            val numTracks = extractor.trackCount
+            
+            for (i in 0 until numTracks) {
+                val trackFormat = extractor.getTrackFormat(i)
+                val mime = trackFormat.getString(android.media.MediaFormat.KEY_MIME) ?: ""
+                if (mime.startsWith("audio/")) {
+                    audioTrackIndex = i
+                    format = trackFormat
+                    break
+                }
+            }
+            
+            if (audioTrackIndex == -1 || format == null) {
+                return false
+            }
+            
+            extractor.selectTrack(audioTrackIndex)
+            
+            muxer = android.media.MediaMuxer(outputPath, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val writeTrackIndex = muxer.addTrack(format)
+            muxer.start()
+            
+            val maxBufferSize = format.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE, 1024 * 1024)
+            val buffer = java.nio.ByteBuffer.allocate(maxBufferSize)
+            val bufferInfo = android.media.MediaCodec.BufferInfo()
+            
+            while (true) {
+                bufferInfo.offset = 0
+                bufferInfo.size = extractor.readSampleData(buffer, 0)
+                if (bufferInfo.size < 0) {
+                    break
+                }
+                
+                bufferInfo.presentationTimeUs = extractor.sampleTime
+                bufferInfo.flags = extractor.sampleFlags
+                muxer.writeSampleData(writeTrackIndex, buffer, bufferInfo)
+                extractor.advance()
+            }
+            
+            return true
+        } catch (e: Exception) {
+            android.util.Log.e("AudioExtractor", "Extraction failed: ${e.message}", e)
+            return false
+        } finally {
+            try {
+                extractor?.release()
+            } catch (_: Exception) {}
+            try {
+                muxer?.stop()
+                muxer?.release()
+            } catch (_: Exception) {}
+        }
     }
 
     // Handle Picture-in-Picture lifecycle

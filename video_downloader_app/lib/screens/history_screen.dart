@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../providers/history_provider.dart';
+import '../providers/app_providers.dart';
+import '../providers/tabs_provider.dart';
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
@@ -46,6 +49,18 @@ class HistoryScreen extends ConsumerWidget {
                   title: Text(item.title, style: TextStyle(color: onSurfaceColor, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(item.url, style: TextStyle(color: isDark ? const Color(0xFF9CA3AF) : Colors.grey[600], fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
                   leading: const Icon(Icons.language, color: const Color(0xFF9CA3AF), size: 20),
+                  onTap: () {
+                    ref.read(tabIndexProvider.notifier).setIndex(0);
+                    final activeTabId = ref.read(activeTabIdProvider);
+                    final webViewController = ref.read(webViewControllerProvider);
+
+                    if (webViewController != null) {
+                      webViewController.loadUrl(urlRequest: URLRequest(url: WebUri(item.url)));
+                    } else if (activeTabId != null) {
+                      ref.read(tabsProvider.notifier).updateUrl(activeTabId, item.url);
+                    }
+                    Navigator.of(context).pop();
+                  },
                 );
               },
             ),

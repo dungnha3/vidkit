@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/subscription_provider.dart';
 import '../services/feature_gate.dart';
 import '../services/vault_service.dart';
+import '../services/vault_security_service.dart';
 import '../services/audio_extractor.dart';
 import '../services/thumbnail_service.dart';
 import '../widgets/micro_animations.dart';
@@ -131,6 +132,15 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
             ),
             if (setupMode) ...[
               const SizedBox(height: 12),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  'A Decoy PIN is a secondary passcode that unlocks a completely empty vault to hide your real videos when forced.',
+                  style: TextStyle(color: Color(0xFF6B7280), fontSize: 11, fontStyle: FontStyle.italic),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 8),
               TextField(
                 controller: decoyCtrl,
                 obscureText: true,
@@ -180,7 +190,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 }
               } else {
                 // Check decoy PIN first
-                final isDecoy = await VaultService.verifyDecoyPin(pin);
+                final isDecoy = await VaultSecurityService.instance.authenticateWithPin(pin, true);
                 if (isDecoy) {
                   if (context.mounted) {
                     Navigator.of(context).push(
@@ -191,7 +201,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 }
 
                 // Check real PIN
-                final isReal = await VaultService.verifyPin(pin);
+                final isReal = await VaultSecurityService.instance.authenticateWithPin(pin, false);
                 if (isReal) {
                   if (context.mounted) {
                     Navigator.of(context).push(
@@ -225,9 +235,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     final has = await VaultService.hasPin();
     if (!has) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please setup your Vault PIN first by clicking the Lock icon in the header')),
-        );
+        _openSecureVault();
       }
       return;
     }
@@ -378,11 +386,6 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
             icon: const Icon(Icons.lock_outline, size: 20, color: Color(0xFFFF3B30)),
             onPressed: _openSecureVault,
             tooltip: 'Secure Vault',
-          ),
-          IconButton(
-            icon: const Icon(Icons.bug_report, size: 20, color: Colors.grey),
-            onPressed: () => FirebaseCrashlytics.instance.crash(),
-            tooltip: 'Test Crashlytics',
           ),
         ],
       ),

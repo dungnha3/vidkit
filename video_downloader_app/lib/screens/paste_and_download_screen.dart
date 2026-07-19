@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_downloader_app/config/app_config.dart';
 import 'package:video_downloader_app/providers/app_providers.dart';
 import 'package:video_downloader_app/services/backend_api.dart';
+import 'package:video_downloader_app/services/battery_optimization_service.dart';
 // ADDED: Import QualityPicker logic, though it's not a separate widget file yet.
 // We will reuse the logic from browser_screen, assuming it will be extracted.
 
@@ -59,6 +60,7 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
     try {
       final initialResult = await BackendApiService().extract(_urlController.text);
       List<ExtractFormat> formats = [];
+      String? videoTitle = initialResult.title;
 
       if (initialResult.formats != null && initialResult.formats!.isNotEmpty) {
         formats = initialResult.formats!;
@@ -67,12 +69,13 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
         final finalResult = await _pollForResult(initialResult.jobId!);
         if (finalResult != null && finalResult.formats != null) {
           formats = finalResult.formats!;
+          videoTitle = finalResult.title ?? videoTitle;
         }
       }
 
       if (formats.isNotEmpty && mounted) {
         // Instead of downloading directly, show the quality picker
-        _showQualityPicker(formats);
+        _showQualityPicker(formats, videoTitle);
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not find a downloadable video from this link.')));
       }
@@ -104,7 +107,7 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
     return null; // Timeout
   }
 
-  void _showQualityPicker(List<ExtractFormat> formats) {
+  void _showQualityPicker(List<ExtractFormat> formats, String? videoTitle) {
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF151B2C),
@@ -121,14 +124,38 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
                 title: Text('${fmt.quality} (${fmt.ext})', style: const TextStyle(color: Colors.white)),
                 subtitle: Text(fmt.size != null ? '${fmt.size} MB' : 'Size unknown', style: const TextStyle(color: Colors.grey)),
                 onTap: () {
+                  // Request battery optimization exemption before starting download
+                  BatteryOptimizationService.instance.showDialogIfNeeded(context);
+
                   final taskId = DateTime.now().millisecondsSinceEpoch.toString();
                   ref.read(downloadsListProvider.notifier).add(DownloadTask(
                     id: taskId,
                     url: fmt.url,
-                    title: 'Downloaded from ${widget.siteName}',
+                    title: videoTitle != null && videoTitle.isNotEmpty
+                        ? videoTitle
+                        : 'Downloaded from ${widget.siteName}',
                   ));
                   Navigator.of(ctx).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Download started!')));
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: const Color(0xFF1E293B),
+                      content: const Text('Download started in background!', style: TextStyle(color: Colors.white)),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      margin: const EdgeInsets.all(12),
+                      action: SnackBarAction(
+                        label: 'VIEW',
+                        textColor: const Color(0xFF06B6D4),
+                        onPressed: () {
+                          // Close PasteAndDownloadScreen first
+                          Navigator.of(context).pop();
+                          // Switch to Downloads tab
+                          ref.read(tabIndexProvider.notifier).setIndex(1);
+                        },
+                      ),
+                    ),
+                  );
                 },
               )),
             ],

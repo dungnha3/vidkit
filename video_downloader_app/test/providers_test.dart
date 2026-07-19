@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_downloader_app/providers/app_providers.dart';
@@ -16,6 +17,23 @@ class FakeDownloadDao extends DownloadDao {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    // Mock the download MethodChannel
+    const downloadChannel = MethodChannel('com.example.video_downloader_app/download');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(downloadChannel, (MethodCall methodCall) async {
+      return null;
+    });
+
+    // Mock the progress EventChannel
+    const progressChannel = MethodChannel('com.example.video_downloader_app/progress');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(progressChannel, (MethodCall methodCall) async {
+      return null;
+    });
+  });
   group('DetectedMediaNotifier', () {
     test('should start with an empty list', () {
       final container = ProviderContainer();
@@ -62,7 +80,7 @@ void main() {
       final state = container.read(downloadProvider);
 
       expect(state.progress, 0);
-      expect(state.status, 'Ready');
+      expect(state.status, DownloadStatus.ready);
       container.dispose();
     });
 
@@ -70,24 +88,24 @@ void main() {
       final container = ProviderContainer();
       final notifier = container.read(downloadProvider.notifier);
 
-      notifier.update(50, 'Downloading...');
+      notifier.update(50, DownloadStatus.running);
 
       final state = container.read(downloadProvider);
       expect(state.progress, 50);
-      expect(state.status, 'Downloading...');
+      expect(state.status, DownloadStatus.running);
       container.dispose();
     });
 
     test('reset() should restore default state', () {
       final container = ProviderContainer();
       final notifier = container.read(downloadProvider.notifier);
-      notifier.update(100, 'Completed');
+      notifier.update(100, DownloadStatus.completed);
 
       notifier.reset();
 
       final state = container.read(downloadProvider);
       expect(state.progress, 0);
-      expect(state.status, 'Ready');
+      expect(state.status, DownloadStatus.ready);
       container.dispose();
     });
   });
@@ -114,7 +132,7 @@ void main() {
       final list = container.read(downloadsListProvider);
       expect(list, hasLength(1));
       expect(list.first.title, 'Test Video');
-      expect(list.first.status, 'pending');
+      expect(list.first.status.value, DownloadStatus.starting);
       container.dispose();
     });
 
@@ -130,9 +148,9 @@ void main() {
       notifier.updateProgress('1', 45);
 
       final list = container.read(downloadsListProvider);
-      expect(list[0].progress, 45);
-      expect(list[0].status, 'running');
-      expect(list[1].progress, 0);
+      expect(list[0].progress.value, 45.0);
+      expect(list[0].status.value, DownloadStatus.running);
+      expect(list[1].progress.value, 0.0);
       container.dispose();
     });
 
@@ -146,8 +164,8 @@ void main() {
       notifier.markComplete('1');
 
       final task = container.read(downloadsListProvider).first;
-      expect(task.status, 'completed');
-      expect(task.progress, 100);
+      expect(task.status.value, DownloadStatus.completed);
+      expect(task.progress.value, 100.0);
       container.dispose();
     });
   });

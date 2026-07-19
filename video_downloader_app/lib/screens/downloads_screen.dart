@@ -3,6 +3,7 @@ import '../services/settings_service.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../widgets/feedback_dialog.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:path_provider/path_provider.dart';
 import '../providers/app_providers.dart';
@@ -101,6 +102,13 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         ),
         backgroundColor: const Color(0xFF151B2C),
         elevation: 1,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.chat_bubble_outline, color: Colors.white, size: 20),
+            onPressed: () => FeedbackDialog.show(context),
+            tooltip: 'Phản hồi',
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -220,10 +228,14 @@ class _DownloadItem extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFF1E293B),
+            color: const Color(0xFF1E293B).withOpacity(0.8),
             borderRadius: BorderRadius.circular(12),
-            // IMPROVED: Visual indicator for queued items
-            border: isQueued ? Border.all(color: const Color(0xFFF59E0B), width: 1.5) : null,
+            border: Border.all(
+              color: isQueued 
+                  ? const Color(0xFFF59E0B).withOpacity(0.5) 
+                  : Colors.white.withOpacity(0.06),
+              width: isQueued ? 1.5 : 1,
+            ),
           ),
           child: Row(
             children: [
@@ -231,10 +243,14 @@ class _DownloadItem extends StatelessWidget {
                 width: 60,
                 height: 60,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF293244),
+                  color: const Color(0xFF0B0F19),
                   borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.white.withOpacity(0.05),
+                    width: 1,
+                  ),
                 ),
-                child: const Icon(Icons.movie, color: Colors.grey),
+                child: const Icon(Icons.movie, color: Color(0xFF06B6D4), size: 28),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -252,7 +268,7 @@ class _DownloadItem extends StatelessWidget {
                       valueListenable: task.progress,
                       builder: (context, progress, _) {
                         return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // IMPROVED: Hide progress bar for queued items
                             if (!isQueued)
@@ -260,7 +276,7 @@ class _DownloadItem extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(4),
                                 child: LinearProgressIndicator(
                                   value: progress / 100,
-                                  backgroundColor: const Color(0xFF293244),
+                                  backgroundColor: const Color(0xFF0B0F19),
                                   valueColor: AlwaysStoppedAnimation<Color>(
                                     isCompleted ? const Color(0xFF22C55E) : const Color(0xFF06B6D4),
                                   ),
@@ -295,6 +311,7 @@ class _DownloadItem extends StatelessWidget {
             ],
           ),
         );
+
       },
     );
   }

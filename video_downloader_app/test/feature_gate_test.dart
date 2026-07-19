@@ -39,14 +39,18 @@ void main() {
   group('FeatureGate', () {
     const free = SubscriptionState(isPro: false, hasRewardedUnlock: false);
     const pro = SubscriptionState(isPro: true, hasRewardedUnlock: false);
-    const rewarded = SubscriptionState(isPro: false, hasRewardedUnlock: true);
+    final rewarded = SubscriptionState(
+      isPro: false,
+      hasRewardedUnlock: true,
+      rewardedUnlockExpiry: DateTime.now().add(const Duration(hours: 24)),
+    );
 
     test('Free user limits', () {
       expect(FeatureGate.canUseVault(free), isFalse);
-      expect(FeatureGate.canUseMultiTab(free), isFalse);
+      expect(FeatureGate.canUseMultiTab(free), isTrue);
       expect(FeatureGate.canUseBatchGrab(free), isFalse);
-      expect(FeatureGate.maxDownloadChunks(free), 1);
-      expect(FeatureGate.maxQuality(free), '720p');
+      expect(FeatureGate.maxDownloadChunks(free), 2);
+      expect(FeatureGate.maxQuality(free), '1080p');
       expect(FeatureGate.showAds(free), isTrue);
     });
 
@@ -59,11 +63,11 @@ void main() {
       expect(FeatureGate.showAds(pro), isFalse);
     });
 
-    test('Rewarded unlock grants vault and quality but not multi-tab/batch', () {
+    test('Rewarded unlock grants vault, quality, and batch', () {
       expect(FeatureGate.canUseVault(rewarded), isTrue);
       expect(FeatureGate.maxQuality(rewarded), '4K');
-      expect(FeatureGate.canUseMultiTab(rewarded), isFalse);
-      expect(FeatureGate.canUseBatchGrab(rewarded), isFalse);
+      expect(FeatureGate.canUseMultiTab(rewarded), isTrue);
+      expect(FeatureGate.canUseBatchGrab(rewarded), isTrue);
       expect(FeatureGate.showAds(rewarded), isTrue);
     });
   });

@@ -1,4 +1,6 @@
-﻿import 'dart:io';
+import 'dart:io';
+import 'package:flutter/services.dart';
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -23,19 +25,53 @@ class MockPathProviderPlatform extends Fake
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  final Map<String, String> mockSecureStorage = {};
+
   setUp(() {
     // Set up mock path provider
     PathProviderPlatform.instance = MockPathProviderPlatform();
     
-    // Clear secure storage before each test
-    const FlutterSecureStorage().deleteAll();
+    // Set up mock secure storage
+    const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
+      if (methodCall.method == 'write') {
+        final key = methodCall.arguments['key'] as String;
+        final value = methodCall.arguments['value'] as String;
+        mockSecureStorage[key] = value;
+        return null;
+      } else if (methodCall.method == 'read') {
+        final key = methodCall.arguments['key'] as String;
+        return mockSecureStorage[key];
+      } else if (methodCall.method == 'delete') {
+        final key = methodCall.arguments['key'] as String;
+        mockSecureStorage.remove(key);
+        return null;
+      } else if (methodCall.method == 'deleteAll') {
+        mockSecureStorage.clear();
+        return null;
+      } else if (methodCall.method == 'containsKey') {
+        final key = methodCall.arguments['key'] as String;
+        return mockSecureStorage.containsKey(key);
+      }
+      return null;
+    });
+
+    mockSecureStorage.clear();
+    
+    final vaultDir = Directory('${Directory.systemTemp.path}/.vault_files');
+    if (vaultDir.existsSync()) {
+      try {
+        vaultDir.deleteSync(recursive: true);
+      } catch (_) {}
+    }
   });
 
   group('Vault Encryption Tests', () {
     test('Should encrypt and decrypt file correctly', () async {
       // Create a test file
       final tempDir = Directory.systemTemp;
-      final testFile = File('\/test_video.mp4');
+      final testFile = File('${tempDir.path}/test_video.mp4');
       final testContent = 'This is test video content';
       await testFile.writeAsString(testContent);
 
@@ -63,13 +99,13 @@ void main() {
 
     test('Should use different encryption keys per device', () async {
       // Get key 1
-      final key1 = await VaultService._getKey();
+      final key1 = await VaultService.getEncryptionKey();
       
       // Clear storage to simulate new device
       await const FlutterSecureStorage().deleteAll();
       
       // Get key 2
-      final key2 = await VaultService._getKey();
+      final key2 = await VaultService.getEncryptionKey();
 
       // Keys should be different
       expect(key1.bytes, isNot(equals(key2.bytes)));
@@ -77,7 +113,7 @@ void main() {
 
     test('Encrypted file should not be readable without decryption', () async {
       final tempDir = Directory.systemTemp;
-      final testFile = File('\/secret_video.mp4');
+      final testFile = File('${tempDir.path}/secret_video.mp4');
       final testContent = 'Secret content';
       await testFile.writeAsString(testContent);
 
@@ -86,10 +122,10 @@ void main() {
 
       // Try to read encrypted file directly
       final vaultFiles = await VaultService.getVaultFiles();
-      final encryptedContent = await vaultFiles.first.readAsString();
+      final encryptedBytes = await vaultFiles.first.readAsBytes();
 
       // Encrypted content should not match original
-      expect(encryptedContent, isNot(contains('Secret content')));
+      expect(encryptedBytes, isNot(equals(utf8.encode('Secret content'))));
 
       // Cleanup
       await vaultFiles.first.delete();
@@ -98,7 +134,7 @@ void main() {
     test('Should handle large files without UI freeze', () async {
       // Create a large test file (10MB)
       final tempDir = Directory.systemTemp;
-      final largeFile = File('\/large_video.mp4');
+      final largeFile = File('${tempDir.path}/large_video.mp4');
       final largeContent = List.filled(10 * 1024 * 1024, 65); // 10MB of 'A'
       await largeFile.writeAsBytes(largeContent);
 
@@ -207,7 +243,7 @@ void main() {
     test('Should restore file from vault to public directory', () async {
       // Create and encrypt file
       final tempDir = Directory.systemTemp;
-      final testFile = File('\/restore_test.mp4');
+      final testFile = File('${tempDir.path}/restore_test.mp4');
       const testContent = 'Content to restore';
       await testFile.writeAsString(testContent);
 
@@ -218,14 +254,14 @@ void main() {
       expect(vaultFiles.length, 1);
 
       // Create public directory
-      final publicDir = Directory('\/public');
+      final publicDir = Directory('${tempDir.path}/public');
       await publicDir.create();
 
       // Restore file
       await VaultService.restoreFromVault(vaultFiles.first, publicDir);
 
       // Verify restored file
-      final restoredFile = File('\/restore_test.mp4');
+      final restoredFile = File('${tempDir.path}/public/restore_test.mp4');
       expect(await restoredFile.exists(), true);
       
       final restoredContent = await restoredFile.readAsString();

@@ -40,11 +40,11 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
     testWidgets('should show running and completed items', (tester) async {
       final running = DownloadTask(
         id: '1', url: 'https://example.com/v.mp4', title: 'Big Buck Bunny',
-        progress: 50, status: 'running',
+        progress: 50, status: DownloadStatus.running,
       );
       final completed = DownloadTask(
         id: '2', url: 'https://example.com/v2.mp4', title: 'Sample Video',
-        progress: 100, status: 'completed',
+        progress: 100, status: DownloadStatus.completed,
       );
 
       await tester.pumpWidget(
@@ -59,15 +59,15 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
 
       expect(find.text('Big Buck Bunny'), findsOneWidget);
       expect(find.text('Sample Video'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
       expect(find.byIcon(Icons.check_circle), findsOneWidget); // BouncyCheckmark
-      expect(find.byIcon(Icons.downloading), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
 
     testWidgets('should show pending state without progress bar', (tester) async {
       final pending = DownloadTask(
         id: '1', url: 'https://example.com/v.mp4', title: 'Pending Video',
-        progress: 0, status: 'pending',
+        progress: 0, status: DownloadStatus.queued,
       );
 
       await tester.pumpWidget(
@@ -81,7 +81,7 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
       await tester.pump();
 
       expect(find.text('Pending Video'), findsOneWidget);
-      expect(find.byIcon(Icons.hourglass_empty), findsOneWidget);
+      expect(find.byIcon(Icons.schedule), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
     });
   });

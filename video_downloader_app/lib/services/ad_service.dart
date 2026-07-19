@@ -33,10 +33,10 @@ class AdService {
   int _interstitialsShownThisSession = 0;
   bool _isInitialized = false;
 
-  // Ad Unit IDs from environment config
-  late final String _bannerAdUnitId;
-  late final String _interstitialAdUnitId;
-  late final String _rewardedAdUnitId;
+  // Ad Unit IDs from environment config (default to AdMob test IDs)
+  String _bannerAdUnitId = 'ca-app-pub-3940256099942544/6300978111';
+  String _interstitialAdUnitId = 'ca-app-pub-3940256099942544/1033173712';
+  String _rewardedAdUnitId = 'ca-app-pub-3940256099942544/5224354917';
 
   // ==========================================
   // INITIALIZATION

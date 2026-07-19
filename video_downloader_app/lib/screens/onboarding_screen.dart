@@ -7,7 +7,8 @@ import '../config/monetization_config.dart';
 
 /// IMPROVED Onboarding Screen with Interactive Tutorial
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({super.key});
+  final bool isTutorialOnly;
+  const OnboardingScreen({super.key, this.isTutorialOnly = false});
 
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -18,6 +19,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _agreedToTerms = false;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.isTutorialOnly) {
+      _agreedToTerms = true;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return IntroductionScreen(
       key: _introKey,
@@ -26,10 +35,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         _buildSmartDetectionPage(),
         _buildSecurityPage(),
         _buildMultiTabPage(),
-        _buildFreeTrialPage(),
+        if (!widget.isTutorialOnly) _buildFreeTrialPage(),
       ],
       onDone: () => _onOnboardingComplete(context),
-      onSkip: () => _onOnboardingComplete(context),
+      onSkip: () {
+        if (widget.isTutorialOnly) {
+          Navigator.of(context).pop();
+        } else {
+          _introKey.currentState?.animateScroll(4);
+        }
+      },
       showSkipButton: true,
       skip: const Text('Skip', style: TextStyle(color: Color(0xFF06B6D4))),
       next: const Icon(Icons.arrow_forward, color: Color(0xFF06B6D4)),
@@ -339,6 +354,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _onOnboardingComplete(BuildContext context) async {
+    if (widget.isTutorialOnly) {
+      Navigator.of(context).pop();
+      return;
+    }
+
     if (!_agreedToTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

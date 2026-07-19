@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../providers/bookmarks_provider.dart';
+import '../providers/app_providers.dart';
+import '../providers/tabs_provider.dart';
 
 class BookmarksScreen extends ConsumerWidget {
   const BookmarksScreen({super.key});
@@ -58,6 +61,18 @@ class BookmarksScreen extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                     leading: const Icon(Icons.bookmark, color: Color(0xFFFF3B30), size: 20),
+                    onTap: () {
+                      ref.read(tabIndexProvider.notifier).setIndex(0);
+                      final activeTabId = ref.read(activeTabIdProvider);
+                      final webViewController = ref.read(webViewControllerProvider);
+
+                      if (webViewController != null) {
+                        webViewController.loadUrl(urlRequest: URLRequest(url: WebUri(item.url)));
+                      } else if (activeTabId != null) {
+                        ref.read(tabsProvider.notifier).updateUrl(activeTabId, item.url);
+                      }
+                      Navigator.of(context).pop();
+                    },
                   ),
                 );
               },

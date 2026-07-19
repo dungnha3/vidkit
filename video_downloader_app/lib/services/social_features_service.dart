@@ -1,7 +1,9 @@
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'dart:io';
+import 'dart:convert';
 import 'package:path/path.dart' as path;
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// NEW: Social Features Service
 /// 
@@ -301,7 +303,9 @@ class PlaylistService {
     return _instance!;
   }
 
-  PlaylistService._();
+  PlaylistService._() {
+    _loadPlaylists();
+  }
 
   final List<Playlist> _playlists = [];
 
@@ -379,12 +383,46 @@ class PlaylistService {
   // ==========================================
 
   Future<void> _savePlaylists() async {
-    // TODO: Save to SQLite or SharedPreferences
-    debugPrint('Saved \ playlists');
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final listJson = _playlists.map((p) => {
+        'id': p.id,
+        'name': p.name,
+        'description': p.description,
+        'videoPaths': p.videoPaths,
+        'createdAt': p.createdAt.toIso8601String(),
+        'updatedAt': p.updatedAt.toIso8601String(),
+      }).toList();
+      await prefs.setString('vault_playlists', jsonEncode(listJson));
+      debugPrint('Saved ${_playlists.length} playlists');
+    } catch (e) {
+      debugPrint('Error saving playlists: $e');
+    }
   }
 
   Future<void> _loadPlaylists() async {
-    // TODO: Load from SQLite or SharedPreferences
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final str = prefs.getString('vault_playlists');
+      if (str != null) {
+        final decoded = jsonDecode(str) as List;
+        _playlists.clear();
+        for (final item in decoded) {
+          final map = item as Map<String, dynamic>;
+          _playlists.add(Playlist(
+            id: map['id'],
+            name: map['name'],
+            description: map['description'],
+            videoPaths: List<String>.from(map['videoPaths'] ?? []),
+            createdAt: DateTime.parse(map['createdAt']),
+            updatedAt: DateTime.parse(map['updatedAt']),
+          ));
+        }
+        debugPrint('Loaded ${_playlists.length} playlists');
+      }
+    } catch (e) {
+      debugPrint('Error loading playlists: $e');
+    }
   }
 }
 
@@ -455,7 +493,9 @@ class FavoritesService {
     return _instance!;
   }
 
-  FavoritesService._();
+  FavoritesService._() {
+    _loadFavorites();
+  }
 
   final Set<String> _favorites = {};
 
@@ -474,6 +514,26 @@ class FavoritesService {
   List<String> getFavorites() => List.unmodifiable(_favorites);
 
   Future<void> _saveFavorites() async {
-    // TODO: Save to SharedPreferences
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('vault_favorites', _favorites.toList());
+      debugPrint('Saved ${_favorites.length} favorites');
+    } catch (e) {
+      debugPrint('Error saving favorites: $e');
+    }
+  }
+
+  Future<void> _loadFavorites() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList('vault_favorites');
+      if (list != null) {
+        _favorites.clear();
+        _favorites.addAll(list);
+        debugPrint('Loaded ${_favorites.length} favorites');
+      }
+    } catch (e) {
+      debugPrint('Error loading favorites: $e');
+    }
   }
 }

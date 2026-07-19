@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:path_provider/path_provider.dart';
 import 'firebase_options.dart';
 import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
@@ -16,6 +19,7 @@ import 'screens/onboarding_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/subscription_screen.dart';
 import 'screens/history_screen.dart';
+import 'screens/bookmarks_screen.dart';
 import 'screens/paste_and_download_screen.dart';
 import 'screens/vault_screen.dart';
 import 'providers/app_providers.dart';
@@ -25,10 +29,29 @@ import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'config/env_config.dart';
 import 'services/ad_service.dart';
+import 'services/vault_security_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  // Clean up any remaining temp files in cache directory from previous sessions
+  try {
+    final tempDir = await getTemporaryDirectory();
+    if (await tempDir.exists()) {
+      final files = tempDir.listSync();
+      for (final file in files) {
+        if (file is File) {
+          final name = file.uri.pathSegments.last;
+          if (name.startsWith('temp_') || name.startsWith('dec_')) {
+            await file.delete();
+          }
+        }
+      }
+    }
+  } catch (e) {
+    debugPrint('Error cleaning up temp cache: $e');
+  }
+
   // Load environment variables
   await dotenv.load(fileName: '.env');
   
@@ -57,10 +80,21 @@ Future<void> main() async {
   }
 
   final container = ProviderContainer();
-  await container.read(adBlockManagerProvider).initialize();
   
-  // Initialize Ad Service
-  await AdService.instance.initialize();
+  // Start AdBlocker initialization in background to speed up startup
+  unawaited(container.read(adBlockManagerProvider).initialize().catchError((e) {
+    debugPrint('AdBlocker initialization error: $e');
+  }));
+  
+  // Initialize Ad Service in background
+  unawaited(AdService.instance.initialize().catchError((e) {
+    debugPrint('Ad Service initialization error: $e');
+  }));
+
+  // Initialize Vault Security Service in background
+  unawaited(VaultSecurityService.instance.initialize().catchError((e) {
+    debugPrint('Vault Security initialization error: $e');
+  }));
   
   runApp(UncontrolledProviderScope(container: container, child: const MyApp()));
 }
@@ -88,6 +122,7 @@ class MyApp extends ConsumerWidget {
         '/settings': (context) => const SettingsScreen(),
         '/subscription': (context) => const SubscriptionScreen(),
         '/history': (context) => const HistoryScreen(),
+        '/bookmarks': (context) => const BookmarksScreen(),
         '/vault': (context) => const VaultScreen(),
       },
       onGenerateRoute: (settings) {
@@ -179,6 +214,9 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
 
   // FIXED: New helper method to check and show clipboard prompt
   Future<void> _checkClipboard() async {
+    final enabled = ref.read(clipboardSniffingProvider);
+    if (!enabled) return;
+
     final clipboardText = await ClipboardService.getClipboardText();
     if (clipboardText != null && ClipboardService.hasVideoUrl(clipboardText) && mounted) {
       final domain = Uri.tryParse(clipboardText)?.host ?? 'link';
@@ -212,11 +250,105 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
     }
   }
   
+  Widget _buildNavItem({
+    required int index,
+    required IconData icon,
+    required String label,
+    required bool isSelected,
+    required int badgeCount,
+  }) {
+    const activeColor = Color(0xFF06B6D4);
+    return GestureDetector(
+      onTap: () => ref.read(tabIndexProvider.notifier).setIndex(index),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 80,
+        child: Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: isSelected 
+                        ? activeColor.withOpacity(0.12) 
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: isSelected ? activeColor : const Color(0xFF94A3B8),
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: isSelected ? activeColor : const Color(0xFF64748B),
+                    fontSize: 10,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+            if (badgeCount > 0)
+              Positioned(
+                top: 4,
+                right: 12,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: activeColor,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: activeColor.withOpacity(0.4),
+                        blurRadius: 6,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                  constraints: const BoxConstraints(
+                    minWidth: 16,
+                    minHeight: 16,
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$badgeCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tabIndex = ref.watch(tabIndexProvider);
+    final detectedCount = ref.watch(detectedMediaProvider).length;
+    
+    final downloads = ref.watch(downloadsListProvider);
+    final activeDownloads = downloads.where((d) => 
+      d.status.value == DownloadStatus.running || 
+      d.status.value == DownloadStatus.starting ||
+      d.status.value == DownloadStatus.queued
+    ).length;
     
     return Scaffold(
+      extendBody: true,
       body: IndexedStack(
         index: tabIndex,
         children: [
@@ -243,20 +375,67 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
           ),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: tabIndex,
-        onTap: (index) {
-          ref.read(tabIndexProvider.notifier).setIndex(index);
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.public), label: 'Browser'),
-          BottomNavigationBarItem(icon: Icon(Icons.file_download), label: 'Downloads'),
-          BottomNavigationBarItem(icon: Icon(Icons.folder), label: 'Files'),
-        ],
-        backgroundColor: const Color(0xFF151B2C),
-        selectedItemColor: const Color(0xFFFF3B30),
-        unselectedItemColor: const Color(0xFF6B7280),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.only(bottom: 12, left: 16, right: 16),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.4),
+                blurRadius: 16,
+                spreadRadius: 2,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: Container(
+                height: 68,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF151B2C).withOpacity(0.8),
+                  border: Border.all(
+                    color: Colors.white.withOpacity(0.08),
+                    width: 1.5,
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildNavItem(
+                      index: 0,
+                      icon: Icons.public,
+                      label: 'Browser',
+                      isSelected: tabIndex == 0,
+                      badgeCount: detectedCount,
+                    ),
+                    _buildNavItem(
+                      index: 1,
+                      icon: Icons.file_download,
+                      label: 'Downloads',
+                      isSelected: tabIndex == 1,
+                      badgeCount: activeDownloads,
+                    ),
+                    _buildNavItem(
+                      index: 2,
+                      icon: Icons.folder,
+                      label: 'Files',
+                      isSelected: tabIndex == 2,
+                      badgeCount: 0,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
 }
+

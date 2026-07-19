@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'dart:async';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
@@ -111,13 +113,50 @@ final downloadsListProvider = NotifierProvider<DownloadsListNotifier, List<Downl
 class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   DownloadDao get _downloadsStorage => ref.read(downloadDaoProvider);
   
+  static const _downloadChannel = MethodChannel('com.example.video_downloader_app/download');
+  static const _progressChannel = EventChannel('com.example.video_downloader_app/progress');
+  StreamSubscription? _progressSubscription;
+  
   // IMPROVED: Maximum concurrent downloads (like competitors)
   static const int _maxConcurrentDownloads = 3;
 
   @override
   List<DownloadTask> build() {
     _loadFromDb();
+    _initProgressReceiver();
+    ref.onDispose(() {
+      _progressSubscription?.cancel();
+    });
     return [];
+  }
+
+  void _initProgressReceiver() {
+    _progressSubscription = _progressChannel.receiveBroadcastStream().listen((event) {
+      if (event is Map) {
+        final double progress = (event['progress'] as num?)?.toDouble() ?? 0.0;
+        final String status = event['status'] as String? ?? '';
+        final String speed = event['speed'] as String? ?? '0 KB/s';
+
+        // Find the active running or starting download task
+        final activeTaskIndex = state.indexWhere(
+          (t) => t.status.value == DownloadStatus.running || 
+                 t.status.value == DownloadStatus.starting,
+        );
+
+        if (activeTaskIndex != -1) {
+          final activeTaskId = state[activeTaskIndex].id;
+          if (status.startsWith('Saved:') || progress >= 100.0) {
+            markComplete(activeTaskId);
+          } else if (status.startsWith('Error') || status.startsWith('Failed')) {
+            markFailed(activeTaskId, status);
+          } else {
+            updateProgress(activeTaskId, progress, speed);
+          }
+        }
+      }
+    }, onError: (err) {
+      debugPrint("Error listening to download progress EventChannel: $err");
+    });
   }
 
   Future<void> _loadFromDb() async {
@@ -155,9 +194,18 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   }
 
   // Native bridge to start download
-  void _startDownload(String id) {
-    // TODO: Call MethodChannel to start native download
-    debugPrint('Starting download: $id');
+  void _startDownload(String id) async {
+    final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
+    try {
+      await _downloadChannel.invokeMethod('startDownload', {
+        'url': task.url,
+        'filename': task.title,
+      });
+      debugPrint('Successfully sent startDownload method call for URL: ${task.url}');
+    } on PlatformException catch (e) {
+      debugPrint('Failed to start download via MethodChannel: $e');
+      markFailed(id, 'Platform error: ${e.message}');
+    }
   }
 
   // Update progress (no list rebuild)
@@ -260,6 +308,100 @@ class OnboardingCompletedNotifier extends Notifier<bool> {
 }
 
 final onboardingCompletedProvider = NotifierProvider<OnboardingCompletedNotifier, bool>(OnboardingCompletedNotifier.new);
+
+class ClipboardSniffingNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    _load();
+    return true;
+  }
+
+  Future<void> _load() async {
+    state = await SettingsService.isClipboardSniffingEnabled();
+  }
+
+  Future<void> toggle(bool value) async {
+    state = value;
+    await SettingsService.setClipboardSniffingEnabled(value);
+  }
+}
+
+final clipboardSniffingProvider = NotifierProvider<ClipboardSniffingNotifier, bool>(ClipboardSniffingNotifier.new);
+
+class AdBlockerEnabledNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    _load();
+    return true;
+  }
+
+  Future<void> _load() async {
+    state = await SettingsService.isAdBlockerEnabled();
+  }
+
+  Future<void> toggle(bool value) async {
+    state = value;
+    await SettingsService.setAdBlockerEnabled(value);
+  }
+}
+
+final adBlockerEnabledProvider = NotifierProvider<AdBlockerEnabledNotifier, bool>(AdBlockerEnabledNotifier.new);
+
+class AdBlockDisabledDomainsNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() {
+    _load();
+    return [];
+  }
+
+  Future<void> _load() async {
+    state = await SettingsService.getAdBlockDisabledDomains();
+  }
+
+  Future<void> addDomain(String domain) async {
+    if (!state.contains(domain)) {
+      state = [...state, domain];
+      await SettingsService.saveAdBlockDisabledDomains(state);
+    }
+  }
+
+  Future<void> removeDomain(String domain) async {
+    if (state.contains(domain)) {
+      state = state.where((d) => d != domain).toList();
+      await SettingsService.saveAdBlockDisabledDomains(state);
+    }
+  }
+}
+
+final adBlockDisabledDomainsProvider = NotifierProvider<AdBlockDisabledDomainsNotifier, List<String>>(AdBlockDisabledDomainsNotifier.new);
+
+class PopupBlockDisabledDomainsNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() {
+    _load();
+    return [];
+  }
+
+  Future<void> _load() async {
+    state = await SettingsService.getPopupDisabledDomains();
+  }
+
+  Future<void> addDomain(String domain) async {
+    if (!state.contains(domain)) {
+      state = [...state, domain];
+      await SettingsService.savePopupDisabledDomains(state);
+    }
+  }
+
+  Future<void> removeDomain(String domain) async {
+    if (state.contains(domain)) {
+      state = state.where((d) => d != domain).toList();
+      await SettingsService.savePopupDisabledDomains(state);
+    }
+  }
+}
+
+final popupBlockDisabledDomainsProvider = NotifierProvider<PopupBlockDisabledDomainsNotifier, List<String>>(PopupBlockDisabledDomainsNotifier.new);
 
 // AdGuard-style AdBlocker Provider
 final adBlockManagerProvider = Provider<AdBlockManager>((ref) => AdBlockManager());

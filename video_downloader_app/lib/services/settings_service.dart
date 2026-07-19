@@ -55,5 +55,53 @@ class SettingsService {
     final file = await _file('.default_browser_prompt_shown');
     await file.writeAsString('true');
   }
+
+  static Future<bool> isClipboardSniffingEnabled() async {
+    final file = await _file('.clipboard_sniffing_enabled');
+    if (!await file.exists()) return true;
+    return await file.readAsString() == 'true';
+  }
+
+  static Future<void> setClipboardSniffingEnabled(bool value) async {
+    final file = await _file('.clipboard_sniffing_enabled');
+    await file.writeAsString(value.toString());
+  }
+
+  static Future<bool> isAdBlockerEnabled() async {
+    final file = await _file('.adblocker_enabled');
+    if (!await file.exists()) return true;
+    return await file.readAsString() == 'true';
+  }
+
+  static Future<void> setAdBlockerEnabled(bool value) async {
+    final file = await _file('.adblocker_enabled');
+    await file.writeAsString(value.toString());
+  }
+
+  static Future<List<String>> getAdBlockDisabledDomains() async {
+    final file = await _file('.adblock_disabled_domains');
+    if (!await file.exists()) return [];
+    final text = await file.readAsString();
+    if (text.trim().isEmpty) return [];
+    return text.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  }
+
+  static Future<void> saveAdBlockDisabledDomains(List<String> domains) async {
+    final file = await _file('.adblock_disabled_domains');
+    await file.writeAsString(domains.join('\n'));
+  }
+
+  static Future<List<String>> getPopupDisabledDomains() async {
+    final file = await _file('.popup_disabled_domains');
+    if (!await file.exists()) return [];
+    final text = await file.readAsString();
+    if (text.trim().isEmpty) return [];
+    return text.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  }
+
+  static Future<void> savePopupDisabledDomains(List<String> domains) async {
+    final file = await _file('.popup_disabled_domains');
+    await file.writeAsString(domains.join('\n'));
+  }
 }
 

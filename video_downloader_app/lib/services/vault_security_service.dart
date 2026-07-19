@@ -2,6 +2,8 @@ import 'package:local_auth/local_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'vault_service.dart';
 
 /// IMPROVED Vault Security Service
 /// 
@@ -137,9 +139,11 @@ class VaultSecurityService {
   }
 
   Future<bool> _validatePin(String pin, bool isDecoyPin) async {
-    // TODO: Implement actual PIN validation logic
-    // For now, return true for demo
-    return true;
+    if (isDecoyPin) {
+      return await VaultService.verifyDecoyPin(pin);
+    } else {
+      return await VaultService.verifyPin(pin);
+    }
   }
 
   // ==========================================
@@ -255,16 +259,33 @@ class VaultSecurityService {
   // EMERGENCY WIPE
   // ==========================================
 
-  void _triggerEmergencyWipe() {
-    // TODO: Implement emergency wipe logic
-    // This should:
-    // 1. Delete all vault content
-    // 2. Reset vault encryption keys
-    // 3. Lock the vault
-    // 4. Show warning to user
-    
+  Future<void> _triggerEmergencyWipe() async {
     debugPrint('⚠️ EMERGENCY WIPE TRIGGERED after $failedAttempts failed attempts');
-    lockVault();
+    try {
+      // 1. Delete all vault files
+      final files = await VaultService.getVaultFiles();
+      for (final file in files) {
+        if (await file.exists()) {
+          await file.delete();
+        }
+      }
+      
+      // 2. Reset vault encryption keys & hashes in secure storage
+      const storage = FlutterSecureStorage();
+      await storage.delete(key: 'vault_encryption_key_v2');
+      await storage.delete(key: 'vault_pin_hash');
+      await storage.delete(key: 'vault_decoy_pin_hash');
+      
+      // 3. Reset failed attempts count
+      resetFailedAttempts();
+      
+      // 4. Lock the vault
+      lockVault();
+      
+      debugPrint('⚠️ Emergency wipe completed successfully');
+    } catch (e) {
+      debugPrint('Error during emergency wipe: $e');
+    }
   }
 
   // ==========================================

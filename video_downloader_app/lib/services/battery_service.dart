@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -8,7 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 class BatteryService {
   /// Check if battery optimization is currently enabled (Android only).
   static Future<bool> isOptimizationEnabled() async {
-    if (!Platform.isAndroid) return false;
+    if (kIsWeb || !Platform.isAndroid) return false;
     final status = await Permission.ignoreBatteryOptimizations.status;
     return status.isDenied || status.isPermanentlyDenied;
   }
@@ -16,7 +17,7 @@ class BatteryService {
   /// Request to ignore battery optimization.
   /// Returns true if granted or already disabled.
   static Future<bool> requestIgnore() async {
-    if (!Platform.isAndroid) return true;
+    if (kIsWeb || !Platform.isAndroid) return true;
     final status = await Permission.ignoreBatteryOptimizations.request();
     return status.isGranted;
   }

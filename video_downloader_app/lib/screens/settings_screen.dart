@@ -4,6 +4,8 @@ import '../providers/app_providers.dart';
 import '../providers/subscription_provider.dart';
 import '../services/feature_gate.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../widgets/feedback_dialog.dart';
+import 'onboarding_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -24,7 +26,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _loadAppVersion() async {
     final packageInfo = await PackageInfo.fromPlatform();
     setState(() {
-      _appVersion = '\ (\)';
+      _appVersion = '${packageInfo.version} (${packageInfo.buildNumber})';
     });
   }
 
@@ -32,6 +34,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final subscription = ref.watch(subscriptionProvider);
     final chameleonMode = ref.watch(chameleonModeProvider);
+    final clipboardSniffing = ref.watch(clipboardSniffingProvider);
+    final adBlockerEnabled = ref.watch(adBlockerEnabledProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0B0F19),
@@ -51,19 +55,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: [
           // Subscription Section
           _buildSectionHeader('Subscription'),
-          _buildSettingTile(
-            icon: subscription.isPro ? Icons.star : Icons.star_border,
-            iconColor: subscription.isPro ? const Color(0xFFF59E0B) : const Color(0xFF6B7280),
-            title: subscription.isPro ? 'Pro Member' : 'Free Plan',
-            subtitle: subscription.isPro 
-                ? 'Enjoying all premium features'
-                : 'Upgrade to unlock all features',
-            trailing: subscription.isPro ? null : const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF6B7280)),
-            onTap: subscription.isPro ? null : () {
-              // Navigate to subscription screen
-              Navigator.of(context).pushNamed('/subscription');
-            },
-          ),
+          _buildSubscriptionCard(subscription, context),
 
           const SizedBox(height: 24),
 
@@ -94,6 +86,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ref.read(chameleonModeProvider.notifier).toggle(value);
               },
               activeColor: const Color(0xFF06B6D4),
+            ),
+            onTap: null,
+          ),
+          _buildSettingTile(
+            icon: Icons.content_paste_search,
+            iconColor: const Color(0xFF10B981),
+            title: 'Clipboard Detection',
+            subtitle: 'Detect video links on app start/resume',
+            trailing: Switch(
+              value: clipboardSniffing,
+              onChanged: (value) {
+                ref.read(clipboardSniffingProvider.notifier).toggle(value);
+              },
+              activeColor: const Color(0xFF10B981),
             ),
             onTap: null,
           ),
@@ -131,11 +137,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             icon: Icons.block,
             iconColor: const Color(0xFFEF4444),
             title: 'AdBlocker',
-            subtitle: subscription.isPro ? 'Full AdBlock enabled' : 'Basic AdBlock (Pro: Full)',
-            trailing: subscription.isPro 
-                ? const Icon(Icons.check_circle, size: 20, color: Color(0xFF22C55E))
-                : const Icon(Icons.lock, size: 20, color: Color(0xFF6B7280)),
-            onTap: subscription.isPro ? null : () => _showProFeatureDialog('AdBlocker'),
+            subtitle: subscription.isPro ? 'Full AdBlock' : 'Basic AdBlock (Pro: Full)',
+            trailing: Switch(
+              value: adBlockerEnabled,
+              onChanged: (value) {
+                ref.read(adBlockerEnabledProvider.notifier).toggle(value);
+              },
+              activeColor: const Color(0xFFEF4444),
+            ),
+            onTap: null,
           ),
           _buildSettingTile(
             icon: Icons.tab,
@@ -189,6 +199,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             },
           ),
           _buildSettingTile(
+            icon: Icons.chat_bubble_outline,
+            iconColor: const Color(0xFF10B981),
+            title: 'Feedback (Phản hồi)',
+            subtitle: 'Báo lỗi hoặc đề xuất cải tiến tính năng',
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF6B7280)),
+            onTap: () {
+              FeedbackDialog.show(context);
+            },
+          ),
+          _buildSettingTile(
+            icon: Icons.help_outline,
+            iconColor: const Color(0xFFF59E0B),
+            title: 'Cách tải về (Hướng dẫn)',
+            subtitle: 'Xem hướng dẫn các bước tải video',
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF6B7280)),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const OnboardingScreen(isTutorialOnly: true),
+                ),
+              );
+            },
+          ),
+          _buildSettingTile(
             icon: Icons.code,
             iconColor: const Color(0xFF6B7280),
             title: 'Open Source Licenses',
@@ -205,6 +239,86 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           const SizedBox(height: 32),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSubscriptionCard(dynamic subscription, BuildContext context) {
+    final isPro = subscription.isPro;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isPro 
+              ? [const Color(0xFFF59E0B), const Color(0xFFD97706)]
+              : [const Color(0xFF8B5CF6), const Color(0xFF06B6D4)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: (isPro ? const Color(0xFFF59E0B) : const Color(0xFF06B6D4)).withOpacity(0.2),
+            blurRadius: 10,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: isPro ? null : () => Navigator.of(context).pushNamed('/subscription'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      isPro ? Icons.workspace_premium : Icons.star,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isPro ? 'Thành viên PRO' : 'Nâng cấp bản PRO',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isPro 
+                              ? 'Bạn đang sở hữu mọi tính năng cao cấp'
+                              : 'Mở khóa tải 4K, tốc độ x8 và chặn quảng cáo',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!isPro)
+                    const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 16),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -235,8 +349,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
+        color: const Color(0xFF1E293B).withOpacity(0.8),
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.05),
+          width: 1,
+        ),
       ),
       child: ListTile(
         leading: Container(
@@ -273,7 +391,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: Colors.white.withOpacity(0.08),
+            width: 1.5,
+          ),
+        ),
+
         title: Row(
           children: [
             const Icon(Icons.star, color: Color(0xFFF59E0B), size: 28),

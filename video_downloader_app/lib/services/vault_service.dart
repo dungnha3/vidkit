@@ -119,6 +119,9 @@ class VaultService {
     }
   }
 
+  /// Exposed for testing purposes
+  static Future<encrypt.Key> getEncryptionKey() => _getKey();
+
   /// Hash PIN with salt using SHA-256
   static String _hashPin(String pin) {
     final bytes = utf8.encode(pin + _pinSalt);
@@ -181,7 +184,7 @@ class VaultService {
   /// Get vault directory
   static Future<Directory> _vaultDir() async {
     final dir = await getApplicationDocumentsDirectory();
-    final vault = Directory('\/.vault_files');
+    final vault = Directory('${dir.path}/.vault_files');
     if (!await vault.exists()) {
       await vault.create(recursive: true);
     }

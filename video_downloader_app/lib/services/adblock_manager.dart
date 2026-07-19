@@ -38,13 +38,37 @@ class AdBlockManager {
 
   AdBlockManager._internal();
 
-  final Dio _dio = Dio();
+  final Dio _dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 10),
+    receiveTimeout: const Duration(seconds: 10),
+  ));
   List<AdBlockRule> _rules = [];
   String _cssRules = '';
   bool _isInitialized = false;
 
   bool get isInitialized => _isInitialized;
   String getAdBlockingCSS() => _cssRules;
+
+  static bool isBlocked(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return false;
+    final host = uri.host.toLowerCase();
+    
+    final adHosts = [
+      'doubleclick.net',
+      'googleadservices.com',
+      'googlesyndication.com',
+      'amazon-adsystem.com',
+    ];
+    
+    for (final adHost in adHosts) {
+      if (host == adHost || host.endsWith('.$adHost')) {
+        return true;
+      }
+    }
+    
+    return AdBlockManager().shouldBlockRequest(url);
+  }
 
   // List of professional filter lists (like AdGuard uses)
   static const _filterListUrls = [
@@ -65,7 +89,7 @@ class AdBlockManager {
     for (final url in _filterListUrls) {
       try {
         final rulesText = await _downloadFilterList(url);
-        final lines = rulesText.split('\\n');
+        final lines = rulesText.split('\n');
 
         for (final line in lines) {
           final trimmed = line.trim();
@@ -138,7 +162,7 @@ class AdBlockManager {
     final buffer = StringBuffer();
     selectors.forEach((selector, domains) {
       buffer.write(selector);
-      buffer.write(' { display: none !important; }\\n');
+      buffer.write(' { display: none !important; }\n');
     });
     
     return buffer.toString();
@@ -176,7 +200,7 @@ class AdBlockManager {
       ),
       action: ContentBlockerAction(
         type: ContentBlockerActionType.CSS_DISPLAY_NONE,
-        selector: _cssRules.split('\\n').where((s) => s.isNotEmpty).join(', '),
+        selector: _cssRules.split('\n').where((s) => s.isNotEmpty).join(', '),
       ),
     );
   }
@@ -211,7 +235,7 @@ class AdBlockManager {
     
     // Add CSS hiding rules
     if (_cssRules.isNotEmpty) {
-      final selectors = _cssRules.split('\\n')
+      final selectors = _cssRules.split('\n')
           .map((s) => s.replaceAll('{ display: none !important; }', '').trim())
           .where((s) => s.isNotEmpty)
           .join(', ');

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'player_screen.dart';
 
 /// A decoy vault screen shown when the user enters the fake PIN.
 /// Displays plausible-but-innocuous files to maintain the illusion.
@@ -6,9 +7,24 @@ class FakeVaultScreen extends StatelessWidget {
   const FakeVaultScreen({super.key});
 
   static final _fakeFiles = [
-    _FakeFile('How to Learn Flutter', 'flutter_intro.mp4', '2.3 MB'),
-    _FakeFile('Cooking Basics', 'pasta_recipe.mp4', '4.1 MB'),
-    _FakeFile('Workout Routine', 'morning_exercise.mp4', '3.7 MB'),
+    _FakeFile(
+      'How to Learn Flutter', 
+      'flutter_intro.mp4', 
+      '2.3 MB',
+      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+    ),
+    _FakeFile(
+      'Cooking Basics', 
+      'pasta_recipe.mp4', 
+      '4.1 MB',
+      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4'
+    ),
+    _FakeFile(
+      'Workout Routine', 
+      'morning_exercise.mp4', 
+      '3.7 MB',
+      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4'
+    ),
   ];
 
   @override
@@ -49,6 +65,16 @@ class FakeVaultScreen extends StatelessWidget {
               '${file.filename} • ${file.size}',
               style: TextStyle(color: isLight ? Colors.grey[600] : const Color(0xFF9CA3AF), fontSize: 12),
             ),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PlayerScreen(
+                    filePath: file.videoUrl,
+                    title: file.title,
+                  ),
+                ),
+              );
+            },
           );
         },
       ),
@@ -60,5 +86,6 @@ class _FakeFile {
   final String title;
   final String filename;
   final String size;
-  const _FakeFile(this.title, this.filename, this.size);
+  final String videoUrl;
+  const _FakeFile(this.title, this.filename, this.size, this.videoUrl);
 }
