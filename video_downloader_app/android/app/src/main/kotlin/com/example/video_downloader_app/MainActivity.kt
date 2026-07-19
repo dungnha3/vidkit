@@ -3,6 +3,7 @@ package com.example.video_downloader_app
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.content.res.Configuration
 import android.app.PictureInPictureParams
 import android.util.Rational
 import io.flutter.embedding.android.FlutterActivity
@@ -77,7 +78,7 @@ class MainActivity: FlutterActivity() {
     }
 
     // Handle Picture-in-Picture lifecycle
-    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Bundle?) {
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         // Notify Flutter side about PiP state changes via a simple broadcast
         // or we can handle it through MethodChannel reverse call

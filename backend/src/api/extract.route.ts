@@ -10,7 +10,7 @@ import type { ExtractPayload } from '../types/extract.types.js';
 /**
  * SSRF Protection: Check if hostname is private IP range
  */
-function isPrivateIP(hostname: string): boolean {
+function isInternalOrPrivateIP(hostname: string): boolean {
   // Localhost variants
   if (['localhost', '127.0.0.1', '0.0.0.0', '::1', '::'].includes(hostname)) {
     return true;
@@ -53,32 +53,32 @@ export const extractRoute: FastifyPluginAsyncTypebox = async (fastify) => {
       try {
         parsedUrl = new URL(url);
       } catch {
-        return reply.code(400).send(errorResponse('BAD_REQUEST', 'URL không hợp lệ.'));
+        return reply.code(400).send(errorResponse('BAD_REQUEST', 'Invalid URL.'));
       }
 
       // FIXED: Only allow HTTP(S)
       if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
         return reply.code(400).send(
-          errorResponse('BAD_REQUEST', 'Chỉ hỗ trợ HTTP và HTTPS.')
+          errorResponse('BAD_REQUEST', 'Only HTTP and HTTPS protocols are supported.')
         );
       }
 
       // FIXED: SSRF Protection - Block private IPs
-      if (isPrivateIP(parsedUrl.hostname)) {
+      if (isInternalOrPrivateIP(parsedUrl.hostname)) {
         return reply.code(403).send(
-          errorResponse('DOMAIN_BLOCKED', 'Không thể truy cập địa chỉ nội bộ.')
+          errorResponse('DOMAIN_BLOCKED', 'Cannot access internal address.')
         );
       }
 
       const host = getHostname(url);
       if (!host) {
-        return reply.code(400).send(errorResponse('BAD_REQUEST', 'URL không hợp lệ.'));
+        return reply.code(400).send(errorResponse('BAD_REQUEST', 'Invalid URL.'));
       }
 
       if (isBlockedDomain(host)) {
         return reply
           .code(403)
-          .send(errorResponse('DOMAIN_BLOCKED', 'Trang này không được hỗ trợ.'));
+          .send(errorResponse('DOMAIN_BLOCKED', 'This site is not supported.'));
       }
 
       const cached = await getCached<ExtractPayload>(url);
@@ -98,3 +98,5 @@ export const extractRoute: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   );
 };
+
+

@@ -1,3 +1,10 @@
+﻿buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
 allprojects {
     repositories {
         google()
@@ -15,28 +22,27 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+
 subprojects {
     project.evaluationDependsOn(":app")
+}
 
-    afterEvaluate {
-        if (project.hasProperty("android")) {
-            val android = project.extensions.getByName("android") as? com.android.build.gradle.BaseExtension
-            android?.compileOptions?.apply {
-                sourceCompatibility = JavaVersion.VERSION_11
-                targetCompatibility = JavaVersion.VERSION_11
+// Smart JVM Synchronization
+// This logic detects the Java version of each subproject and forces Kotlin to match it,
+// resolving the "Inconsistent JVM Target" error without triggering "finalized" property locks.
+subprojects {
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+        val javaCompileRes = tasks.withType<JavaCompile>().firstOrNull()
+        if (javaCompileRes != null) {
+            compilerOptions {
+                val targetVersion = javaCompileRes.targetCompatibility
+                jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(targetVersion))
             }
-        }
-
-        tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-            @Suppress("DEPRECATION")
-            kotlinOptions {
-                jvmTarget = "11"
+        } else {
+            // Fallback for pure Kotlin modules to a stable default
+            compilerOptions {
+                jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
             }
-        }
-        
-        tasks.withType<JavaCompile>().configureEach {
-            sourceCompatibility = "11"
-            targetCompatibility = "11"
         }
     }
 }

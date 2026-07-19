@@ -93,12 +93,12 @@ class DownloadTask {
     required this.id,
     required this.url,
     required this.title,
-    double initialProgress = 0,
-    DownloadStatus initialStatus = DownloadStatus.starting,
-    String initialSpeed = '0 KB/s',
-  }) : progress = ValueNotifier(initialProgress),
-       status = ValueNotifier(initialStatus),
-       speed = ValueNotifier(initialSpeed);
+    double progress = 0,
+    DownloadStatus status = DownloadStatus.starting,
+    String speed = '0 KB/s',
+  }) : progress = ValueNotifier(progress),
+       status = ValueNotifier(status),
+       speed = ValueNotifier(speed);
 }
 
 

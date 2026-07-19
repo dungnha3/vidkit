@@ -1,6 +1,21 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/app_providers.dart';
+
+// FIXED: Renamed to match the new design focus
+class OnboardingData {
+  final String title;
+  final String description;
+  final IconData icon;
+  final Color color;
+
+  OnboardingData({
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.color,
+  });
+}
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -13,24 +28,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
+  // FIXED: Updated content to focus on core values (Find, Download, Secure)
   final List<OnboardingData> _slides = [
     OnboardingData(
-      title: 'Welcome to MediaBrowser',
-      description: 'A clean, lightweight, and fast web browser built for seamless web surfing.',
-      icon: Icons.explore_outlined,
-      color: const Color(0xFF10B981),
+      title: 'Find Any Video Online',
+      description: 'Browse any site. Our engine will detect downloadable media for you automatically.',
+      icon: Icons.travel_explore_rounded,
+      color: const Color(0xFF06B6D4), // secondary color
     ),
     OnboardingData(
-      title: 'Browse & Play Videos',
-      description: 'Simply visit any site, play your favorite media, and let our engine handle the rest.',
-      icon: Icons.play_circle_outline_rounded,
-      color: const Color(0xFF06B6D4),
+      title: 'Download in One Tap',
+      description: 'Choose your preferred quality, rename the file, and download. It all runs in the background.',
+      icon: Icons.download_for_offline_rounded,
+      color: const Color(0xFF22C55E), // success color
     ),
     OnboardingData(
-      title: 'Privacy & Secure Vault',
-      description: 'Keep your private files locked safely behind biometric authentication or secure PIN locks.',
-      icon: Icons.security_rounded,
-      color: const Color(0xFF6366F1),
+      title: 'Keep It Private & Secure',
+      description: 'Lock your personal videos in a secure vault, protected by your PIN or biometrics.',
+      icon: Icons.verified_user_rounded,
+      color: const Color(0xFFF59E0B), // warning color
     ),
   ];
 
@@ -43,32 +59,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _onNext() {
     if (_currentPage < _slides.length - 1) {
       _pageController.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOutCubic,
       );
     } else {
-      // Done, proceed to Language Picker
+      // Done, proceed to app
       ref.read(onboardingCompletedProvider.notifier).setCompleted(true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // FIXED: Use dark theme consistent with the rest of the app
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB), // Decoy light background
+      backgroundColor: const Color(0xFF0B0F19), // background color
       body: SafeArea(
         child: Column(
           children: [
-            Align(
-              alignment: Alignment.topRight,
-              child: TextButton(
-                onPressed: () => ref.read(onboardingCompletedProvider.notifier).setCompleted(true),
-                child: const Text(
-                  'Skip',
-                  style: TextStyle(color: Color(0xFF6B7280), fontSize: 16),
-                ),
-              ),
-            ),
+            // FIXED: Removed the skip button to encourage users to see value props
+            const SizedBox(height: 56), // Placeholder for button space
+
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
@@ -101,9 +111,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         Text(
                           slide.title,
                           style: const TextStyle(
-                            fontSize: 28,
+                            fontSize: 26,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF1F2937),
+                            color: Color(0xFFF9FAFB), // textPrimary
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -112,7 +122,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           slide.description,
                           style: const TextStyle(
                             fontSize: 16,
-                            color: Color(0xFF4B5563),
+                            color: Color(0xFFA8B0BA), // textSecondary
                             height: 1.5,
                           ),
                           textAlign: TextAlign.center,
@@ -124,26 +134,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(24.0),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  // Page Indicators
                   Row(
                     children: List.generate(
                       _slides.length,
-                      (index) => Container(
+                      (index) => AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         width: _currentPage == index ? 24 : 8,
                         height: 8,
                         decoration: BoxDecoration(
                           color: _currentPage == index
                               ? _slides[_currentPage].color
-                              : const Color(0xFFD1D5DB),
+                              : const Color(0xFF293244), // border color
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                     ),
                   ),
+                  // Next/Get Started Button
                   ElevatedButton(
                     onPressed: _onNext,
                     style: ElevatedButton.styleFrom(
@@ -153,13 +166,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(30),
                       ),
-                      elevation: 2,
+                      elevation: 4,
+                      shadowColor: _slides[_currentPage].color.withOpacity(0.4),
                     ),
                     child: Text(
-                      _currentPage == _slides.length - 1 ? 'GOT IT' : 'NEXT',
+                      _currentPage == _slides.length - 1 ? 'GET STARTED' : 'NEXT',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
+                        letterSpacing: 1.1,
                       ),
                     ),
                   ),
@@ -171,18 +186,4 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
     );
   }
-}
-
-class OnboardingData {
-  final String title;
-  final String description;
-  final IconData icon;
-  final Color color;
-
-  OnboardingData({
-    required this.title,
-    required this.description,
-    required this.icon,
-    required this.color,
-  });
 }

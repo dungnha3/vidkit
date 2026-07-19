@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -15,7 +15,7 @@ class PurchaseService {
 
   /// Resolves the RevenueCat public SDK API key for the current platform from .env.
   /// Falls back to a placeholder in debug mode so dev keeps working; in release,
-  /// a missing key is a hard error — the app cannot monetize without it.
+  /// a missing key is a hard error â€” the app cannot monetize without it.
   String get _revenueCatApiKey {
     final envKey = Platform.isAndroid ? 'REVENUECAT_API_KEY_ANDROID' : 'REVENUECAT_API_KEY_IOS';
     final value = dotenv.maybeGet(envKey);
@@ -24,7 +24,7 @@ class PurchaseService {
     }
     if (kReleaseMode) {
       throw StateError(
-        'Missing $envKey in .env — real RevenueCat API key required for release builds.',
+        'Missing $envKey in .env â€” real RevenueCat API key required for release builds.',
       );
     }
     debugPrint('PurchaseService: $envKey not set in .env, IAP will not function until configured.');
@@ -41,7 +41,7 @@ class PurchaseService {
     });
   }
 
-  void _updateSubscriptionStatus(CustomerInfo customerInfo) {
+  Future<void> _updateSubscriptionStatus(CustomerInfo customerInfo) async {
     final bool isPro = customerInfo.entitlements.active.containsKey('pro_access');
     _ref.read(subscriptionProvider.notifier).setPro(isPro);
   }
@@ -70,3 +70,4 @@ class PurchaseService {
     }
   }
 }
+

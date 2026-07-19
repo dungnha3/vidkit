@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -27,7 +27,7 @@ class AdService {
     // in debug so a missing .env never silently disables monetization in prod.
     if (kReleaseMode) {
       throw StateError(
-        'Missing $envKey in .env — real AdMob ad unit ID required for release builds.',
+        'Missing $envKey in .env â€” real AdMob ad unit ID required for release builds.',
       );
     }
     debugPrint('AdService: $envKey not set in .env, falling back to test ID.');
@@ -126,7 +126,7 @@ class AdService {
   /// caller should surface this to the user so the "watch ad" button isn't a
   /// silent dead-end). A fresh ad is pre-loaded in either case. [onUserEarnedReward]
   /// is invoked only when the user actually earns the reward.
-  Future<bool> showRewardedAd({required Function onUserEarnedReward}) async {
+  Future<bool> showRewardedAd({required void Function() onUserEarnedReward}) async {
     if (_rewardedAd == null) {
       debugPrint('Warning: Rewarded ad is not loaded yet.');
       loadRewardedAd(); // Pre-load for next time
@@ -143,10 +143,11 @@ class AdService {
         loadRewardedAd();
       },
     );
-    _rewardedAd!.show(onUserEarnedReward: (ad, reward) {
+    _rewardedAd!.show(onUserEarnedReward: (AdWithoutView ad, RewardItem reward) {
       onUserEarnedReward();
     });
     _rewardedAd = null;
     return true;
   }
 }
+

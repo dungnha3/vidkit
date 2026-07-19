@@ -2,6 +2,7 @@
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:path_provider/path_provider.dart';
@@ -73,8 +74,8 @@ class VaultService {
         return key;
       }
       return encrypt.Key(base64.decode(keyString));
-    } on PlatformException catch (e) {
-      throw Exception('Failed to access secure storage: ');
+    } on PlatformException catch (_) {
+      throw Exception('Failed to access secure storage');
     }
   }
 
@@ -134,19 +135,18 @@ class VaultService {
 
   static Future<Directory> _vaultDir() async {
     final dir = await getApplicationDocumentsDirectory();
-    final vault = Directory('/.vault_files');
+    final vault = Directory('${dir.path}/.vault_files');
     if (!await vault.exists()) {
       await vault.create(recursive: true);
     }
     return vault;
   }
 
-  // FIXED: Moved encryption to a background isolate
   static Future<void> moveToVault(File file) async {
     final key = await _getKey();
     final vaultDir = await _vaultDir();
     final filename = file.uri.pathSegments.last;
-    final vaultFile = File('/');
+    final vaultFile = File('${vaultDir.path}/$filename');
 
     // Run heavy encryption in the background
     await compute(_encryptFileIsolate, _EncryptPayload(
@@ -170,20 +170,18 @@ class VaultService {
 
   static Future<void> restoreFromVault(File vaultFile, Directory publicDir) async {
     final filename = vaultFile.uri.pathSegments.last;
-    final restoredFile = File('/');
+    final restoredFile = File('${publicDir.path}/$filename');
     final tempDecrypted = await decryptFile(vaultFile);
     await tempDecrypted.copy(restoredFile.path);
     await tempDecrypted.delete();
     await vaultFile.delete();
   }
 
-  // Decryption for playback should be fast enough on main thread for now,
-  // but can also be moved to an isolate if jank is observed.
-  static Future<File> decryptForPlayback(File vaultFile) async {
+  static Future<File> getTempDecryptedFile(File vaultFile) async {
     final key = await _getKey();
     final cacheDir = await getTemporaryDirectory();
     final filename = vaultFile.uri.pathSegments.last;
-    final tempFile = File('/temp_');
+    final tempFile = File('${cacheDir.path}/temp_$filename');
 
     final inputStream = await vaultFile.open(mode: FileMode.read);
     final outputStream = await tempFile.open(mode: FileMode.write);
@@ -210,7 +208,8 @@ class VaultService {
   
   static Future<File> decryptFile(File file) async {
     final key = await _getKey();
-    final out = File('.dec');
+    final cacheDir = await getTemporaryDirectory();
+    final out = File('${cacheDir.path}/dec_${file.uri.pathSegments.last}');
     final inputStream = await file.open(mode: FileMode.read);
     final outputStream = await out.open(mode: FileMode.write);
 

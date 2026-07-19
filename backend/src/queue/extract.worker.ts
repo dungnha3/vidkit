@@ -1,4 +1,4 @@
-import { Worker } from 'bullmq';
+﻿import { Worker } from 'bullmq';
 import { redis } from '../cache/redis.client.js';
 import { EXTRACT_QUEUE_NAME } from './extract.queue.js';
 import { getExtractorModule } from '../extractors/provider.js';
@@ -21,7 +21,7 @@ export const extractWorker = new Worker<ExtractJobData>(
       const payload = await runInSandbox(moduleScript, job.data);
 
       // The sandbox doesn't have access to the cache, so we set it here.
-      // await setCached(job.data.url, payload); // This should be re-enabled after testing
+      await setCached(job.data.url, payload); // This should be re-enabled after testing
 
       logger.info({
         event: 'extract_result',
@@ -55,3 +55,4 @@ extractWorker.on('error', (err) => {
 });
 
 logger.info({ event: 'worker_started', queue: EXTRACT_QUEUE_NAME });
+

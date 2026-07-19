@@ -56,7 +56,7 @@ async function buildServer() {
   await app.register(rateLimit, {
     max: 30,
     timeWindow: '1 minute',
-    errorResponseBuilder: () => errorResponse('RATE_LIMITED', 'Quá giới hạn request.'),
+    errorResponseBuilder: () => errorResponse('RATE_LIMITED', 'Too many requests.'),
   });
 
   // HTTPS redirect in production
@@ -79,12 +79,12 @@ async function buildServer() {
   // Error handler
   app.setErrorHandler((error, _req, reply) => {
     if (error.validation) {
-      return reply.code(400).send(errorResponse('BAD_REQUEST', 'Yêu cầu không hợp lệ.'));
+      return reply.code(400).send(errorResponse('BAD_REQUEST', 'Invalid request.'));
     }
     logger.error({ event: 'unhandled_error', message: error.message, stack: error.stack });
     return reply
       .code(500)
-      .send(errorResponse('INTERNAL_SERVER_ERROR', 'Đã xảy ra lỗi máy chủ.'));
+      .send(errorResponse('INTERNAL_SERVER_ERROR', 'An internal server error occurred.'));
   });
 
   return app;
@@ -101,3 +101,4 @@ main().catch((err) => {
   logger.error({ event: 'startup_failed', error: err });
   process.exit(1);
 });
+

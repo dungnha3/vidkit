@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -83,7 +83,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   void _openSecureVault() {
     if (!FeatureGate.canUseVault(ref.read(subscriptionProvider))) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Secure Vault is a Pro feature — upgrade or watch an ad to unlock')),
+        const SnackBar(content: Text('Secure Vault is a Pro feature â€” upgrade or watch an ad to unlock')),
       );
       return;
     }
@@ -98,6 +98,9 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+          backgroundColor: const Color(0xFF151B2C), // surface
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), // radius.l
+        
         backgroundColor: const Color(0xFF151B2C),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
@@ -218,7 +221,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   Future<void> _moveToVault(File file) async {
     if (!FeatureGate.canUseVault(ref.read(subscriptionProvider))) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Secure Vault is a Pro feature — upgrade or watch an ad to unlock')),
+        const SnackBar(content: Text('Secure Vault is a Pro feature â€” upgrade or watch an ad to unlock')),
       );
       return;
     }
@@ -288,6 +291,9 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+          backgroundColor: const Color(0xFF151B2C), // surface
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), // radius.l
+        
         backgroundColor: const Color(0xFF151B2C),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Rename File', style: TextStyle(color: Colors.white)),
@@ -332,6 +338,9 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+          backgroundColor: const Color(0xFF151B2C), // surface
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), // radius.l
+        
         backgroundColor: const Color(0xFF151B2C),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Delete File', style: TextStyle(color: Colors.white)),
@@ -614,3 +623,4 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     );
   }
 }
+

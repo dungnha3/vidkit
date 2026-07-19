@@ -2,7 +2,6 @@
 
 import '../providers/app_providers.dart';
 
-// FIXED: Comment translated to English
 /// DAO for storing download history in SQLite.
 class DownloadDao {
   static const _dbName = 'downloads.db';
@@ -16,7 +15,7 @@ class DownloadDao {
       version: 1,
       onCreate: (db, version) async {
         await db.execute('''
-          CREATE TABLE  (
+          CREATE TABLE $_table (
             id TEXT PRIMARY KEY,
             url TEXT NOT NULL,
             title TEXT NOT NULL,
@@ -25,7 +24,7 @@ class DownloadDao {
             created_at INTEGER NOT NULL
           )
         ''');
-        await db.execute('CREATE INDEX idx_downloads_created_at ON  (created_at)');
+        await db.execute('CREATE INDEX idx_downloads_created_at ON $_table (created_at)');
       },
     );
     return _db!;
@@ -39,8 +38,8 @@ class DownloadDao {
         'id': task.id,
         'url': task.url,
         'title': task.title,
-        'progress': task.progress,
-        'status': task.status.name, // FIXED: Store enum name (string)
+        'progress': task.progress.value,
+        'status': task.status.value.name,
         'created_at': DateTime.now().millisecondsSinceEpoch,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -60,23 +59,23 @@ class DownloadDao {
   Future<List<DownloadTask>> getAll() async {
     final db = await _database;
     final rows = await db.query(_table, orderBy: 'created_at ASC');
-    return rows
-        .map((r) {
-          // FIXED: Map string back to enum
-          final statusString = r['status'] as String? ?? 'starting';
-          final status = DownloadStatus.values.firstWhere(
-            (e) => e.name == statusString,
-            orElse: () => DownloadStatus.failed, // Fallback for unknown status
-          );
+    final List<DownloadTask> tasks = [];
+    
+    for (final r in rows) {
+      final statusString = r['status'] as String? ?? 'starting';
+      final status = DownloadStatus.values.firstWhere(
+        (e) => e.name == statusString,
+        orElse: () => DownloadStatus.failed,
+      );
 
-          return DownloadTask(
-            id: r['id'] as String,
-            url: r['url'] as String,
-            title: r['title'] as String,
-            progress: (r['progress'] as num).toDouble(),
-            status: status,
-          );
-        })
-        .toList();
+      tasks.add(DownloadTask(
+        id: r['id'] as String,
+        url: r['url'] as String,
+        title: r['title'] as String,
+        progress: (r['progress'] as num).toDouble(),
+        status: status,
+      ));
+    }
+    return tasks;
   }
 }
