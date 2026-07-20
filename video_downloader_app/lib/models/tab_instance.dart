@@ -7,6 +7,8 @@ class TabInstance {
   final bool isDesktop;
   InAppWebViewController? controller;
   bool isPageLoading;
+  bool isSuspended;
+  DateTime lastUsed;
 
   TabInstance({
     required this.id,
@@ -15,7 +17,9 @@ class TabInstance {
     this.isDesktop = false,
     this.controller,
     this.isPageLoading = false,
-  });
+    this.isSuspended = false,
+    DateTime? lastUsed,
+  }) : lastUsed = lastUsed ?? DateTime.now();
 
   /// Human-readable title: use page title if set, else domain from URL
   String get displayTitle {

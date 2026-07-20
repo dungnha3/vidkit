@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/subscription_provider.dart';
 import '../services/feature_gate.dart';
@@ -14,6 +13,7 @@ import '../widgets/micro_animations.dart';
 import 'fake_vault_screen.dart';
 import 'player_screen.dart';
 import 'vault_screen.dart';
+import 'file_detail_screen.dart';
 
 class FilesScreen extends ConsumerStatefulWidget {
   const FilesScreen({super.key});
@@ -84,17 +84,17 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   void _openSecureVault() {
     if (!FeatureGate.canUseVault(ref.read(subscriptionProvider))) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Secure Vault is a Pro feature — upgrade or watch an ad to unlock')),
+        const SnackBar(content: Text('Thư mục bảo mật là tính năng Pro — vui lòng nâng cấp hoặc xem quảng cáo để mở khóa')),
       );
       return;
     }
     final pinCtrl = TextEditingController();
     final decoyCtrl = TextEditingController();
     final setupMode = !_hasVaultPin;
-    final title = setupMode ? 'Set Vault PIN' : 'Secure Vault PIN';
+    final title = setupMode ? 'Thiết lập mã PIN Vault' : 'Nhập mã PIN Bảo mật';
     final subtitle = setupMode
-        ? 'Create a 4-digit PIN to protect your private videos'
-        : 'Enter your PIN to access the private folder';
+        ? 'Tạo mã PIN 4 chữ số để bảo vệ video riêng tư của bạn'
+        : 'Nhập mã PIN để truy cập thư mục bảo mật';
 
     showDialog(
       context: context,
@@ -126,7 +126,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),
                 counterText: '',
-                hintText: setupMode ? 'Real PIN' : 'PIN',
+                hintText: setupMode ? 'Mã PIN gốc' : 'Mã PIN',
                 hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
               ),
             ),
@@ -135,7 +135,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 4),
                 child: Text(
-                  'A Decoy PIN is a secondary passcode that unlocks a completely empty vault to hide your real videos when forced.',
+                  'PIN Giả lập (Decoy PIN) là mật khẩu phụ mở ra một thư mục rỗng để bảo vệ khi bị người khác cưỡng ép xem nội dung.',
                   style: TextStyle(color: Color(0xFF6B7280), fontSize: 11, fontStyle: FontStyle.italic),
                   textAlign: TextAlign.center,
                 ),
@@ -151,7 +151,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
                   counterText: '',
-                  hintText: 'Decoy PIN (fake unlock)',
+                  hintText: 'PIN Giả lập (mở khóa rỗng)',
                   hintStyle: TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
                 ),
               ),
@@ -160,14 +160,14 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         ),
         actions: [
           TextButton(
-            child: const Text('Cancel'),
+            child: const Text('Hủy'),
             onPressed: () => Navigator.of(ctx).pop(),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: setupMode ? const Color(0xFF06B6D4) : const Color(0xFFFF3B30),
             ),
-            child: Text(setupMode ? 'Create' : 'Access'),
+            child: Text(setupMode ? 'Tạo' : 'Truy cập'),
             onPressed: () async {
               Navigator.of(ctx).pop();
               final pin = pinCtrl.text.trim();
@@ -183,14 +183,27 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Vault PIN created!'),
+                      content: Text('Mã PIN Vault đã được tạo!'),
                       backgroundColor: Color(0xFF22C55E),
                     ),
                   );
                 }
               } else {
+                final securityService = VaultSecurityService.instance;
+                if (securityService.isInLockout) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Vault đang bị khóa. Vui lòng chờ: ${securityService.lockoutSecondsRemaining} giây'),
+                        backgroundColor: const Color(0xFFF59E0B),
+                      ),
+                    );
+                  }
+                  return;
+                }
+
                 // Check decoy PIN first
-                final isDecoy = await VaultSecurityService.instance.authenticateWithPin(pin, true);
+                final isDecoy = await securityService.authenticateWithPin(pin, true);
                 if (isDecoy) {
                   if (context.mounted) {
                     Navigator.of(context).push(
@@ -201,7 +214,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 }
 
                 // Check real PIN
-                final isReal = await VaultSecurityService.instance.authenticateWithPin(pin, false);
+                final isReal = await securityService.authenticateWithPin(pin, false);
                 if (isReal) {
                   if (context.mounted) {
                     Navigator.of(context).push(
@@ -210,12 +223,16 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                   }
                 } else {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Incorrect PIN!'),
-                        backgroundColor: Color(0xFFEF4444),
-                      ),
-                    );
+                    if (securityService.shouldOfferEmergencyWipe) {
+                      _showWipeConfirmationDialog();
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Sai mã PIN! Số lần thử còn lại: ${securityService.remainingAttempts}'),
+                          backgroundColor: const Color(0xFFEF4444),
+                        ),
+                      );
+                    }
                   }
                 }
               }
@@ -225,10 +242,70 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
       ),
     );
   }
+
+  void _showWipeConfirmationDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF151B2C),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444)),
+            SizedBox(width: 8),
+            Text('Vault đã bị khóa', style: TextStyle(color: Colors.white)),
+          ],
+        ),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Bạn đã vượt quá số lần thử PIN tối đa.',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            SizedBox(height: 12),
+            Text(
+              'Để bảo mật, bạn cần đợi thời gian khóa kết thúc, hoặc chọn XÓA SẠCH DỮ LIỆU trong Vault để thiết lập lại mã PIN.',
+              style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 13, height: 1.4),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            child: const Text('Hủy'),
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              // Perform emergency wipe
+              await VaultSecurityService.instance.confirmEmergencyWipe();
+              await _checkVaultPin();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Dữ liệu Vault đã được xóa sạch và thiết lập lại thành công.'),
+                    backgroundColor: Color(0xFF22C55E),
+                  ),
+                );
+              }
+            },
+            child: const Text('Xóa sạch dữ liệu Vault'),
+          ),
+        ],
+      ),
+    );
+  }
   Future<void> _moveToVault(File file) async {
     if (!FeatureGate.canUseVault(ref.read(subscriptionProvider))) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Secure Vault is a Pro feature — upgrade or watch an ad to unlock')),
+        const SnackBar(content: Text('Thư mục bảo mật là tính năng Pro — nâng cấp hoặc xem quảng cáo để mở khóa')),
       );
       return;
     }
@@ -251,7 +328,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('File moved to secure vault successfully!'),
+            content: Text('Đã di chuyển tệp tin vào thư mục bảo mật thành công!'),
             backgroundColor: Color(0xFF22C55E),
           ),
         );
@@ -260,7 +337,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error moving to vault: $e')),
+          SnackBar(content: Text('Lỗi di chuyển vào Vault: $e')),
         );
       }
     }
@@ -269,14 +346,14 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   Future<void> _extractAudio(File file) async {
     final filename = file.uri.pathSegments.last;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Extracting audio from $filename...')),
+      SnackBar(content: Text('Đang trích xuất âm thanh từ $filename...')),
     );
     final outputPath = await AudioExtractor.extract(file.path);
     if (!mounted) return;
     if (outputPath != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Audio saved: ${outputPath.split('/').last}'),
+          content: Text('Đã lưu âm thanh: ${outputPath.split('/').last}'),
           backgroundColor: const Color(0xFF22C55E),
         ),
       );
@@ -284,7 +361,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Audio extraction failed'),
+          content: Text('Trích xuất âm thanh thất bại'),
           backgroundColor: Color(0xFFEF4444),
         ),
       );
@@ -298,23 +375,23 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF151B2C),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Rename File', style: TextStyle(color: Colors.white)),
+        title: const Text('Đổi tên tệp tin', style: TextStyle(color: Colors.white)),
         content: TextField(
           controller: controller,
           style: const TextStyle(color: Colors.white),
           decoration: const InputDecoration(
-            hintText: 'New file name...',
+            hintText: 'Tên tệp tin mới...',
             hintStyle: TextStyle(color: Colors.grey),
           ),
         ),
         actions: [
           TextButton(
-            child: const Text('Cancel'),
+            child: const Text('Hủy'),
             onPressed: () => Navigator.of(context).pop(),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF3B30)),
-            child: const Text('Rename'),
+            child: const Text('Đổi tên'),
             onPressed: () {
               try {
                 final newName = controller.text.trim();
@@ -325,7 +402,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 }
               } catch (e) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Rename error: $e')),
+                  SnackBar(content: Text('Lỗi đổi tên: $e')),
                 );
               }
               Navigator.of(context).pop();
@@ -342,23 +419,23 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF151B2C),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete File', style: TextStyle(color: Colors.white)),
-        content: const Text('Are you sure you want to delete this file permanently?', style: TextStyle(color: Colors.grey)),
+        title: const Text('Xóa tệp tin', style: TextStyle(color: Colors.white)),
+        content: const Text('Bạn có chắc chắn muốn xóa vĩnh viễn tệp tin này không?', style: TextStyle(color: Colors.grey)),
         actions: [
           TextButton(
-            child: const Text('Cancel'),
+            child: const Text('Hủy'),
             onPressed: () => Navigator.of(context).pop(),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-            child: const Text('Delete'),
+            child: const Text('Xóa'),
             onPressed: () {
               try {
                 file.deleteSync();
                 _loadFiles();
               } catch (e) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Delete error: $e')),
+                  SnackBar(content: Text('Lỗi xóa tệp: $e')),
                 );
               }
               Navigator.of(context).pop();
@@ -375,7 +452,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
       backgroundColor: const Color(0xFF0B0F19),
       appBar: AppBar(
         title: const Text(
-          'Files',
+          'Tệp tin',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         backgroundColor: const Color(0xFF151B2C),
@@ -385,7 +462,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
           IconButton(
             icon: const Icon(Icons.lock_outline, size: 20, color: Color(0xFFFF3B30)),
             onPressed: _openSecureVault,
-            tooltip: 'Secure Vault',
+            tooltip: 'Thư mục bảo mật',
           ),
         ],
       ),
@@ -396,12 +473,12 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[700]),
+                       Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[700]),
                       const SizedBox(height: 16),
-                      Text('No video files yet',
+                      Text('Chưa có tệp tin video nào',
                         style: TextStyle(color: Colors.grey[400], fontSize: 16, fontWeight: FontWeight.w500)),
                       const SizedBox(height: 6),
-                      Text('Download a video to see it here',
+                      Text('Tải video để xem tại đây',
                         style: TextStyle(color: Colors.grey[600], fontSize: 13)),
                       const SizedBox(height: 24),
                       ElevatedButton.icon(
@@ -412,7 +489,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                         ),
                         onPressed: _loadFiles,
                         icon: const Icon(Icons.refresh, size: 18),
-                        label: const Text('Refresh'),
+                        label: const Text('Làm mới'),
                       ),
                     ],
                   ),
@@ -449,9 +526,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                   onTap: () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => PlayerScreen(
-                                        filePath: file.path,
-                                        title: filename,
+                                      builder: (_) => FileDetailScreen(
+                                        file: file,
+                                        thumbnailPath: _thumbnails[file.path],
+                                        onFileChanged: _loadFiles,
                                       ),
                                     ),
                                   ),
@@ -533,7 +611,18 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                   constraints: const BoxConstraints(),
                                   color: const Color(0xFF151B2C),
                                   onSelected: (val) {
-                                    if (val == 'play') {
+                                    if (val == 'details') {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => FileDetailScreen(
+                                            file: file,
+                                            thumbnailPath: _thumbnails[file.path],
+                                            onFileChanged: _loadFiles,
+                                          ),
+                                        ),
+                                      );
+                                    } else if (val == 'play') {
                                       Navigator.push(
                                         context,
                                         MaterialPageRoute(
@@ -555,12 +644,22 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                   },
                                   itemBuilder: (context) => [
                                     const PopupMenuItem(
+                                      value: 'details',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.info_outline, size: 18, color: Color(0xFF9CA3AF)),
+                                          SizedBox(width: 8),
+                                          Text('Chi tiết tệp', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                        ],
+                                      ),
+                                    ),
+                                    const PopupMenuItem(
                                       value: 'play',
                                       child: Row(
                                         children: [
                                           Icon(Icons.play_arrow, size: 18, color: Color(0xFF9CA3AF)),
                                           SizedBox(width: 8),
-                                          Text('Play', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                          Text('Phát video', style: TextStyle(color: Color(0xFFF9FAFB))),
                                         ],
                                       ),
                                     ),
@@ -570,7 +669,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                         children: [
                                           Icon(Icons.lock_outline, size: 18, color: Color(0xFFFF3B30)),
                                           SizedBox(width: 8),
-                                          Text('Move to Vault', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                          Text('Đưa vào Vault', style: TextStyle(color: Color(0xFFF9FAFB))),
                                         ],
                                       ),
                                     ),
@@ -580,7 +679,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                         children: [
                                           Icon(Icons.audiotrack, size: 18, color: Color(0xFF9CA3AF)),
                                           SizedBox(width: 8),
-                                          Text('Extract Audio', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                          Text('Trích xuất âm thanh', style: TextStyle(color: Color(0xFFF9FAFB))),
                                         ],
                                       ),
                                     ),
@@ -590,7 +689,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                         children: [
                                           Icon(Icons.edit_outlined, size: 18, color: Color(0xFF9CA3AF)),
                                           SizedBox(width: 8),
-                                          Text('Rename', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                          Text('Đổi tên', style: TextStyle(color: Color(0xFFF9FAFB))),
                                         ],
                                       ),
                                     ),
@@ -600,7 +699,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                         children: [
                                           Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
                                           SizedBox(width: 8),
-                                          Text('Delete', style: TextStyle(color: Color(0xFFEF4444))),
+                                          Text('Xóa', style: TextStyle(color: Color(0xFFEF4444))),
                                         ],
                                       ),
                                     ),

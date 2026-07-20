@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'dart:io';
@@ -24,9 +23,17 @@ class BatteryOptimizationService {
   // PUBLIC METHODS
   // ==========================================
 
-  /// Show dialog if needed (first time user downloads)
-  Future<void> showDialogIfNeeded(BuildContext context) async {
+  /// Show dialog if needed (only on Android and for large downloads > 100MB)
+  Future<void> showDialogIfNeeded(BuildContext context, {int? fileSizeMb}) async {
     if (kIsWeb) return;
+    if (!Platform.isAndroid) return; // Android-only check
+
+    // Only prompt for large downloads (>100MB) to avoid annoying users on small files
+    if (fileSizeMb == null || fileSizeMb <= 100) {
+      debugPrint('BatteryOptimizationService: skip prompt, fileSizeMb=$fileSizeMb');
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final dialogShown = prefs.getBool(_dialogShownKey) ?? false;
     final permissionGranted = prefs.getBool(_permissionGrantedKey) ?? false;

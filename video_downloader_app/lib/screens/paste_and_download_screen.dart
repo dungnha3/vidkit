@@ -5,6 +5,7 @@ import 'package:video_downloader_app/config/app_config.dart';
 import 'package:video_downloader_app/providers/app_providers.dart';
 import 'package:video_downloader_app/services/backend_api.dart';
 import 'package:video_downloader_app/services/battery_optimization_service.dart';
+import '../services/legal_compliance_service.dart';
 // ADDED: Import QualityPicker logic, though it's not a separate widget file yet.
 // We will reuse the logic from browser_screen, assuming it will be extracted.
 
@@ -118,14 +119,20 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Select Quality', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text('Chọn chất lượng video', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               ...formats.map((fmt) => ListTile(
                 title: Text('${fmt.quality} (${fmt.ext})', style: const TextStyle(color: Colors.white)),
-                subtitle: Text(fmt.size != null ? '${fmt.size} MB' : 'Size unknown', style: const TextStyle(color: Colors.grey)),
-                onTap: () {
+                subtitle: Text(fmt.size != null ? '${fmt.size} MB' : 'Không rõ dung lượng', style: const TextStyle(color: Colors.grey)),
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+
+                  // Check copyright consent first
+                  final consentOk = await LegalComplianceService.instance.checkAndShowCopyrightConsent(context);
+                  if (!consentOk) return;
+
                   // Request battery optimization exemption before starting download
-                  BatteryOptimizationService.instance.showDialogIfNeeded(context);
+                  BatteryOptimizationService.instance.showDialogIfNeeded(context, fileSizeMb: fmt.size);
 
                   final taskId = DateTime.now().millisecondsSinceEpoch.toString();
                   ref.read(downloadsListProvider.notifier).add(DownloadTask(
@@ -133,29 +140,28 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
                     url: fmt.url,
                     title: videoTitle != null && videoTitle.isNotEmpty
                         ? videoTitle
-                        : 'Downloaded from ${widget.siteName}',
+                        : 'Video từ ${widget.siteName}',
                   ));
-                  Navigator.of(ctx).pop();
 
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: const Color(0xFF1E293B),
-                      content: const Text('Download started in background!', style: TextStyle(color: Colors.white)),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      margin: const EdgeInsets.all(12),
-                      action: SnackBarAction(
-                        label: 'VIEW',
-                        textColor: const Color(0xFF06B6D4),
-                        onPressed: () {
-                          // Close PasteAndDownloadScreen first
-                          Navigator.of(context).pop();
-                          // Switch to Downloads tab
-                          ref.read(tabIndexProvider.notifier).setIndex(1);
-                        },
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: const Color(0xFF1E293B),
+                        content: const Text('Đã bắt đầu tải xuống dưới nền!', style: TextStyle(color: Colors.white)),
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        margin: const EdgeInsets.all(12),
+                        action: SnackBarAction(
+                          label: 'XEM',
+                          textColor: const Color(0xFF06B6D4),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            ref.read(tabIndexProvider.notifier).setIndex(1);
+                          },
+                        ),
                       ),
-                    ),
-                  );
+                    );
+                  }
                 },
               )),
             ],

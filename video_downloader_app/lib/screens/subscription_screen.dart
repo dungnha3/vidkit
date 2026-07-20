@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import '../providers/app_providers.dart';
+import '../providers/subscription_provider.dart';
 
 class SubscriptionScreen extends ConsumerStatefulWidget {
   const SubscriptionScreen({super.key});
@@ -29,17 +30,16 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     final success = await purchaseService.purchasePackage(package);
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Success! You are now a Pro user.')),
+        const SnackBar(content: Text('Thành công! Bạn đã nâng cấp lên tài khoản Pro.')),
       );
       Navigator.of(context).pop();
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Purchase failed or was cancelled.')),
+        const SnackBar(content: Text('Giao dịch thất bại hoặc đã bị hủy.')),
       );
     }
   }
 
-  @override
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -49,7 +49,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Go Pro Premium', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: const Text('Nâng cấp lên bản PRO', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
         iconTheme: IconThemeData(color: onSurfaceColor),
       ),
@@ -80,19 +80,19 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      'SPECIAL OFFER',
+                      'ƯU ĐÃI ĐẶC BIỆT',
                       style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 11, letterSpacing: 1.5),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Unlock Pro Superpowers',
+                    'Mở khóa tính năng VIP',
                     style: TextStyle(color: onSurfaceColor, fontSize: 22, fontWeight: FontWeight.bold),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Level up your downloading and browsing experience',
+                    'Nâng tầm trải nghiệm tải xuống và lướt web của bạn',
                     style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[700], fontSize: 13),
                     textAlign: TextAlign.center,
                   ),
@@ -107,14 +107,14 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'What you get:',
+                    'Quyền lợi của bạn:',
                     style: TextStyle(color: onSurfaceColor, fontSize: 15, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
-                  _buildBenefitRow(context, 'No Ads', 'Enjoy 100% ad-free downloading and browsing experience', isDark),
-                  _buildBenefitRow(context, 'Unlimited 4K Quality', 'Download streaming videos in full original quality, up to 4K resolution', isDark),
-                  _buildBenefitRow(context, 'Secure Lock Folder', 'Protect your personal media gallery with PIN & biometric authentication', isDark),
-                  _buildBenefitRow(context, 'Multi-Tab browsing', 'Open unlimited web tabs, switch tabs instantly, and keep sessions alive', isDark),
+                  _buildBenefitRow(context, 'Không quảng cáo', 'Trải nghiệm lướt web và tải video hoàn toàn sạch sẽ, không quảng cáo', isDark),
+                  _buildBenefitRow(context, 'Tải video chất lượng 4K', 'Tải video với độ phân giải gốc đầy đủ và sắc nét nhất, lên đến 4K', isDark),
+                  _buildBenefitRow(context, 'Thư mục bảo mật Vault', 'Bảo vệ các video riêng tư của bạn bằng mã hóa và mã PIN cực kỳ bảo mật', isDark),
+                  _buildBenefitRow(context, 'Không giới hạn số Tab', 'Mở không giới hạn số thẻ trình duyệt web chạy song song', isDark),
                 ],
               ),
             ),
@@ -134,7 +134,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
                     child: Center(
                       child: Text(
-                        'Could not load offerings. Make sure your Play Store configuration is set up.',
+                        'Không thể tải danh sách gói. Vui lòng kiểm tra lại kết nối mạng.',
                         style: TextStyle(color: isDark ? Colors.grey[500] : Colors.grey[700], fontSize: 13),
                         textAlign: TextAlign.center,
                       ),
@@ -194,7 +194,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                                                 borderRadius: BorderRadius.circular(10),
                                               ),
                                               child: const Text(
-                                                'POPULAR',
+                                                'KHUYÊN DÙNG',
                                                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 8),
                                               ),
                                             ),
@@ -224,8 +224,126 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                 );
               },
             ),
+            const SizedBox(height: 8),
+            _buildRewardedCard(context),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildRewardedCard(BuildContext context) {
+    final subscription = ref.watch(subscriptionProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasActiveUnlock = subscription.hasRewardedUnlock && !subscription.isRewardedUnlockExpired;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: hasActiveUnlock 
+              ? const Color(0xFF22C55E) 
+              : (isDark ? const Color(0xFF293244) : const Color(0xFFE5E7EB)),
+          width: hasActiveUnlock ? 2 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                hasActiveUnlock ? Icons.check_circle : Icons.card_giftcard,
+                color: hasActiveUnlock ? const Color(0xFF22C55E) : const Color(0xFFF59E0B),
+                size: 24,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  hasActiveUnlock 
+                      ? 'Đã kích hoạt quà tặng VIP 24h' 
+                      : 'Mở khóa VIP tạm thời (24 giờ)',
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFFF9FAFB) : Colors.black87,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            hasActiveUnlock 
+                ? 'Bạn đang được sử dụng toàn bộ tính năng PRO miễn phí. Thời gian còn lại: ${subscription.rewardedUnlockHoursRemaining} giờ.'
+                : 'Xem một quảng cáo ngắn để nhận ngay 24 giờ sử dụng toàn bộ tính năng PRO: Tải video 4K, Thư mục bảo mật Vault, Tải hàng loạt và tắt quảng cáo.',
+            style: TextStyle(
+              color: isDark ? Colors.grey[400] : Colors.grey[700],
+              fontSize: 12,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (hasActiveUnlock)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF22C55E).withOpacity(0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'Ưu đãi đang hoạt động',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF22C55E), fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.play_circle_filled, color: Colors.white, size: 18),
+                label: const Text('Xem quảng cáo để mở khóa', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                onPressed: () async {
+                  if (subscription.hasProAccess) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Bạn đang sử dụng gói Pro đầy đủ rồi!')),
+                    );
+                    return;
+                  }
+
+                  final adService = ref.read(adServiceProvider);
+                  final rewarded = await adService.showRewardedAd(
+                    onRewarded: (reward) async {
+                      await ref.read(subscriptionProvider.notifier).grantRewardedUnlock();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Kích hoạt thành công! Bạn được sử dụng tính năng PRO trong 24 giờ.'),
+                            backgroundColor: Color(0xFF22C55E),
+                          ),
+                        );
+                      }
+                    },
+                  );
+
+                  if (!rewarded && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Quảng cáo chưa sẵn sàng hoặc bị hủy giữa chừng.')),
+                    );
+                  }
+                },
+              ),
+            ),
+        ],
       ),
     );
   }

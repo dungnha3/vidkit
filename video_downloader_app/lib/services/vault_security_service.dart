@@ -29,10 +29,13 @@ class VaultSecurityService {
   DateTime? _lastActivity;
   int _failedAttempts = 0;
   bool _biometricEnabled = false;
-  
+  DateTime? _lockoutUntil; // Progressive lockout timestamp
+
   // Configuration
   static const int autoLockMinutes = 5;
   static const int maxFailedAttempts = 5;
+  static const int lockoutAfterAttempts = 3;  // Start cooldown after 3 wrong PINs
+  static const int lockoutSeconds = 30;        // 30s cooldown per excess attempt
   static const String _biometricEnabledKey = 'vault_biometric_enabled';
   static const String _failedAttemptsKey = 'vault_failed_attempts';
 
@@ -163,8 +166,17 @@ class VaultSecurityService {
     _saveFailedAttempts();
     debugPrint('❌ Authentication failed (attempts: $_failedAttempts/$maxFailedAttempts)');
 
+    // Progressive lockout: start cooldown after lockoutAfterAttempts
+    if (_failedAttempts >= lockoutAfterAttempts) {
+      final cooldownSeconds = (_failedAttempts - lockoutAfterAttempts + 1) * lockoutSeconds;
+      _lockoutUntil = DateTime.now().add(Duration(seconds: cooldownSeconds));
+      debugPrint('⏳ Vault locked out for ${cooldownSeconds}s');
+    }
+
+    // At maxFailedAttempts: signal UI to show emergency wipe confirmation
+    // Wipe does NOT fire automatically — requires confirmEmergencyWipe() from UI
     if (_failedAttempts >= maxFailedAttempts) {
-      _triggerEmergencyWipe();
+      debugPrint('⚠️ Max failed attempts reached — UI should offer emergency wipe confirmation');
     }
   }
 
@@ -176,6 +188,26 @@ class VaultSecurityService {
       debugPrint('Failed to save failed attempts: $e');
     }
   }
+
+  // ==========================================
+  // LOCKOUT STATE
+  // ==========================================
+
+  /// Whether the vault is currently in a timed lockout.
+  bool get isInLockout {
+    if (_lockoutUntil == null) return false;
+    return DateTime.now().isBefore(_lockoutUntil!);
+  }
+
+  /// Seconds remaining in current lockout, 0 if not locked out.
+  int get lockoutSecondsRemaining {
+    if (!isInLockout || _lockoutUntil == null) return 0;
+    final remaining = _lockoutUntil!.difference(DateTime.now()).inSeconds;
+    return remaining > 0 ? remaining : 0;
+  }
+
+  /// Whether the vault has hit max failed attempts and UI should offer wipe confirmation.
+  bool get shouldOfferEmergencyWipe => _failedAttempts >= maxFailedAttempts;
 
   // ==========================================
   // AUTO-LOCK MECHANISM
@@ -256,11 +288,13 @@ class VaultSecurityService {
   }
 
   // ==========================================
-  // EMERGENCY WIPE
+  // EMERGENCY WIPE  (must be confirmed by UI)
   // ==========================================
 
-  Future<void> _triggerEmergencyWipe() async {
-    debugPrint('⚠️ EMERGENCY WIPE TRIGGERED after $failedAttempts failed attempts');
+  /// Call this ONLY after showing a confirmation dialog to the user.
+  /// Deletes all vault files and resets keys. This is irreversible.
+  Future<void> confirmEmergencyWipe() async {
+    debugPrint('⚠️ Emergency wipe confirmed by user — wiping vault');
     try {
       // 1. Delete all vault files
       final files = await VaultService.getVaultFiles();
@@ -269,20 +303,24 @@ class VaultSecurityService {
           await file.delete();
         }
       }
-      
-      // 2. Reset vault encryption keys & hashes in secure storage
-      const storage = FlutterSecureStorage();
-      await storage.delete(key: 'vault_encryption_key_v2');
+
+      // 2. Delete encryption keys and PIN hashes from secure storage
+      const storage = FlutterSecureStorage(
+        aOptions: AndroidOptions(encryptedSharedPreferences: true),
+      );
+      await storage.delete(key: 'vault_encryption_key_v3');
+      await storage.delete(key: 'vault_pin_salt_v1');
       await storage.delete(key: 'vault_pin_hash');
       await storage.delete(key: 'vault_decoy_pin_hash');
-      
-      // 3. Reset failed attempts count
+
+      // 3. Reset counters
       resetFailedAttempts();
-      
-      // 4. Lock the vault
+      _lockoutUntil = null;
+
+      // 4. Lock vault
       lockVault();
-      
-      debugPrint('⚠️ Emergency wipe completed successfully');
+
+      debugPrint('⚠️ Emergency wipe completed — vault reset to factory state');
     } catch (e) {
       debugPrint('Error during emergency wipe: $e');
     }

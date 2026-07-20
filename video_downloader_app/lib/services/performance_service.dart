@@ -11,7 +11,7 @@ import 'package:battery_plus/battery_plus.dart';
 /// - Battery consumption monitoring
 /// - Image caching and lazy loading
 /// - Background task optimization
-class PerformanceService {
+class PerformanceService with WidgetsBindingObserver {
   static PerformanceService? _instance;
   static PerformanceService get instance {
     _instance ??= PerformanceService._();
@@ -25,6 +25,7 @@ class PerformanceService {
   // Memory tracking
   final Map<String, InAppWebViewController> _activeControllers = {};
   final List<String> _suspendedTabIds = [];
+  String? _activeTabId;
   
   // Configuration
   static const int maxActiveWebViews = 3;
@@ -36,6 +37,7 @@ class PerformanceService {
   // ==========================================
 
   Future<void> initialize() async {
+    WidgetsBinding.instance.addObserver(this);
     _startBatteryMonitoring();
     _startMemoryMonitoring();
     debugPrint('\u2705 Performance service initialized');
@@ -96,6 +98,27 @@ class PerformanceService {
       } catch (e) {
         debugPrint('Error resuming tab: $e');
       }
+    }
+  }
+
+  void setActiveTab(String tabId) {
+    _activeTabId = tabId;
+    resumeTab(tabId);
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    debugPrint('🚨 OS Low Memory Signal (didHaveMemoryPressure) detected! Freeing background tabs.');
+    _suspendAllInactiveTabs();
+  }
+
+  Future<void> _suspendAllInactiveTabs() async {
+    final tabsToSuspend = _activeControllers.keys
+        .where((id) => id != _activeTabId && !_suspendedTabIds.contains(id))
+        .toList();
+
+    for (final tabId in tabsToSuspend) {
+      await suspendTab(tabId);
     }
   }
 

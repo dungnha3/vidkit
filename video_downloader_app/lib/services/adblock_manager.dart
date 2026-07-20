@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -192,65 +193,105 @@ class AdBlockManager {
     return shouldBlockRequest(url);
   }
 
+  static String _makeSafeUrlFilter(String pattern) {
+    if (pattern.isEmpty) return '';
+    try {
+      // Escape regex special chars, but convert '*' to '.*'
+      final escaped = pattern.split('').map((char) {
+        if (char == '*') return '.*';
+        if (const ['.', '+', '?', '^', r'$', '(', ')', '[', ']', '{', '}', '|', '\\'].contains(char)) {
+          return '\\$char';
+        }
+        return char;
+      }).join('');
+      
+      // Verify regex compiles
+      RegExp(escaped);
+      return escaped;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  String _getCleanSelectors() {
+    if (_cssRules.isEmpty) return '';
+    return _cssRules
+        .split('\n')
+        .map((s) {
+          final idx = s.indexOf('{');
+          if (idx != -1) {
+            return s.substring(0, idx).trim();
+          }
+          return s.trim();
+        })
+        .where((s) => s.isNotEmpty)
+        .join(', ');
+  }
+
   /// Get the CSS rules to inject for hiding elements.
-  ContentBlocker getCssContentBlocker() {
+  ContentBlocker? getCssContentBlocker() {
+    final selectors = _getCleanSelectors();
+    if (selectors.isEmpty) return null;
+
     return ContentBlocker(
       trigger: ContentBlockerTrigger(
-        urlFilter: '.*', // Apply to all pages
+        urlFilter: '.*',
       ),
       action: ContentBlockerAction(
         type: ContentBlockerActionType.CSS_DISPLAY_NONE,
-        selector: _cssRules.split('\n').where((s) => s.isNotEmpty).join(', '),
+        selector: selectors,
       ),
     );
   }
   
-  /// Get all rules as InAppWebView ContentBlockers
+  /// Get all rules as InAppWebView ContentBlockers.
+  /// Caps total network rules at 49,999 to prevent WebView crashes on large lists.
   List<ContentBlocker> getContentBlockers() {
     if (!_isInitialized) return [];
-    
+
     final blockers = <ContentBlocker>[];
-    
-    final networkRules = _rules.where((r) => !r.isException);
-    final exceptionRules = _rules.where((r) => r.isException);
-    
-    // Create blocking rules
+
+    // WebView content blocker limit: ~50k rules. Keep some headroom.
+    const int maxNetworkRules = 49_000;
+
+    final networkRules = _rules.where((r) => !r.isException && r.pattern.isNotEmpty).take(maxNetworkRules);
+    final exceptionRules = _rules.where((r) => r.isException && r.pattern.isNotEmpty);
+
+    // Blocking rules
     for (final rule in networkRules) {
-      blockers.add(ContentBlocker(
-        trigger: ContentBlockerTrigger(urlFilter: rule.pattern),
-        action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
-      ));
-    }
-    
-    // Create exception (allow) rules
-    for (final rule in exceptionRules) {
-      blockers.add(ContentBlocker(
-        trigger: ContentBlockerTrigger(
-          urlFilter: rule.pattern,
-          ifDomain: ['*'], // Apply everywhere
-        ),
-        action: ContentBlockerAction(type: ContentBlockerActionType.IGNORE_PREVIOUS_RULES),
-      ));
-    }
-    
-    // Add CSS hiding rules
-    if (_cssRules.isNotEmpty) {
-      final selectors = _cssRules.split('\n')
-          .map((s) => s.replaceAll('{ display: none !important; }', '').trim())
-          .where((s) => s.isNotEmpty)
-          .join(', ');
-          
-      if(selectors.isNotEmpty) {
+      final filter = _makeSafeUrlFilter(rule.pattern);
+      if (filter.isNotEmpty) {
         blockers.add(ContentBlocker(
-          trigger: ContentBlockerTrigger(urlFilter: '.*'),
-          action: ContentBlockerAction(
-            type: ContentBlockerActionType.CSS_DISPLAY_NONE,
-            selector: selectors,
-          ),
+          trigger: ContentBlockerTrigger(urlFilter: filter),
+          action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
         ));
       }
     }
-    
+
+    // Exception (allow) rules
+    for (final rule in exceptionRules) {
+      final filter = _makeSafeUrlFilter(rule.pattern);
+      if (filter.isNotEmpty) {
+        blockers.add(ContentBlocker(
+          trigger: ContentBlockerTrigger(urlFilter: filter),
+          action: ContentBlockerAction(type: ContentBlockerActionType.IGNORE_PREVIOUS_RULES),
+        ));
+      }
+    }
+
+    // CSS element-hiding rules
+    final selectors = _getCleanSelectors();
+    if (selectors.isNotEmpty) {
+      blockers.add(ContentBlocker(
+        trigger: ContentBlockerTrigger(urlFilter: '.*'),
+        action: ContentBlockerAction(
+          type: ContentBlockerActionType.CSS_DISPLAY_NONE,
+          selector: selectors,
+        ),
+      ));
+    }
+
+    debugPrint('AdBlock: ${blockers.length} content blockers active');
     return blockers;
   }
 }

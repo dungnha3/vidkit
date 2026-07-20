@@ -1,4 +1,4 @@
-﻿import Fastify from 'fastify';
+import Fastify, { FastifyError } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -14,7 +14,7 @@ import { bundleRoute } from './api/bundle.route.js';
 
 async function buildServer() {
   const app = Fastify({
-    logger,
+    loggerInstance: logger,
     disableRequestLogging: true,
     bodyLimit: 64 * 1024,
   }).withTypeProvider<TypeBoxTypeProvider>();
@@ -62,9 +62,12 @@ async function buildServer() {
   // HTTPS redirect in production
   if (env.NODE_ENV === 'production') {
     app.addHook('onRequest', async (request, reply) => {
-      const proto = request.headers['x-forwarded-proto'];
+      const proto = Array.isArray(request.headers['x-forwarded-proto'])
+        ? request.headers['x-forwarded-proto'][0]
+        : request.headers['x-forwarded-proto'];
       if (proto && proto !== 'https') {
-        reply.redirect(301, \https://\\\);
+        const host = request.headers.host ?? '';
+        reply.redirect(`https://${host}${request.url}`, 301);
       }
     });
   }
@@ -77,7 +80,7 @@ async function buildServer() {
   await app.register(bundleRoute);
 
   // Error handler
-  app.setErrorHandler((error, _req, reply) => {
+  app.setErrorHandler((error: FastifyError, _req, reply) => {
     if (error.validation) {
       return reply.code(400).send(errorResponse('BAD_REQUEST', 'Invalid request.'));
     }
@@ -94,7 +97,7 @@ async function main() {
   const app = await buildServer();
   const port = env.PORT;
   await app.listen({ port, host: '0.0.0.0' });
-  logger.info(\Server listening on port \\);
+  logger.info(`Server listening on port ${port}`);
 }
 
 main().catch((err) => {

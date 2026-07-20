@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/monetization_config.dart';
 import '../config/env_config.dart';
 import '../providers/subscription_provider.dart';
+import '../services/feature_gate.dart';
 
 /// IMPROVED Ad Service with Better Frequency Control
 /// 
@@ -119,7 +120,7 @@ class AdService {
     if (_lastInterstitialShown != null) {
       final timeSinceLastAd = DateTime.now().difference(_lastInterstitialShown!);
       if (timeSinceLastAd.inMilliseconds < MonetizationConfig.minInterstitialGapMs) {
-        debugPrint('Too soon to show interstitial (\ minutes since last)');
+        debugPrint('Too soon to show interstitial (${timeSinceLastAd.inMinutes} minutes since last)');
         return false;
       }
     }
@@ -168,8 +169,15 @@ class AdService {
     );
   }
 
-  /// Show interstitial ad if conditions are met
-  Future<bool> showInterstitialAd() async {
+  /// Show interstitial ad if conditions are met.
+  /// [subscription] is required — ads are never shown to Pro or trial users.
+  Future<bool> showInterstitialAd({required SubscriptionState subscription}) async {
+    // EntitlementService gate: never show ads to Pro/trial users
+    if (!FeatureGate.showAds(subscription)) {
+      debugPrint('AdService: skipping ad — user has Pro/trial access');
+      return false;
+    }
+
     if (!canShowInterstitial()) {
       return false;
     }
@@ -184,11 +192,12 @@ class AdService {
     return true;
   }
 
-  /// Show interstitial after download completion (NEW - less intrusive)
-  Future<void> showInterstitialAfterDownload() async {
+  /// Show interstitial after download completion.
+  /// [subscription] is required — ads are never shown to Pro or trial users.
+  Future<void> showInterstitialAfterDownload({required SubscriptionState subscription}) async {
     if (MonetizationConfig.showInterstitialAfterDownload) {
-      await Future.delayed(const Duration(seconds: 2)); // Small delay
-      await showInterstitialAd();
+      await Future.delayed(const Duration(seconds: 2));
+      await showInterstitialAd(subscription: subscription);
     }
   }
 
@@ -314,9 +323,9 @@ class AdService {
     if (timeSince.inMinutes < 1) {
       return 'Just now';
     } else if (timeSince.inMinutes < 60) {
-      return '\ minutes ago';
+      return '${timeSince.inMinutes} minutes ago';
     } else {
-      return '\ hours ago';
+      return '${timeSince.inHours} hours ago';
     }
   }
 

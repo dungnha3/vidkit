@@ -107,6 +107,9 @@ class MainActivity: FlutterActivity() {
                 } else {
                     result.error("INVALID_ARGS", "Missing inputPath or outputPath", null)
                 }
+            } else {
+                result.notImplemented()
+            }
         }
 
         // --- Security (Screenshot Blocking) Channel ---

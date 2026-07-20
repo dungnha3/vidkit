@@ -1,13 +1,19 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:ui';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_downloader/flutter_downloader.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/services/purchase_service.dart';
 import 'package:video_downloader_app/services/settings_service.dart';
 
 import 'package:video_downloader_app/services/adblock_manager.dart';
+
+import 'package:video_downloader_app/services/analytics_service.dart';
 
 import '../services/download_dao.dart';
 
@@ -94,175 +100,406 @@ class DownloadTask {
   final ValueNotifier<DownloadStatus> status;
   final ValueNotifier<String> speed;
 
+  // Resume support fields (persisted to DownloadDao)
+  String? nativeTaskId;  // flutter_downloader task ID
+  String? filePath;      // local saved path (set on completion)
+  String? errorMessage;  // last error (set on failure)
+
   DownloadTask({
     required this.id,
     required this.url,
     required this.title,
     double progress = 0,
-    DownloadStatus status = DownloadStatus.queued, // Start as queued
+    DownloadStatus status = DownloadStatus.queued,
     String speed = '0 KB/s',
-  }) : progress = ValueNotifier(progress),
-       status = ValueNotifier(status),
-       speed = ValueNotifier(speed);
+    this.nativeTaskId,
+    this.filePath,
+    this.errorMessage,
+  })  : progress = ValueNotifier(progress),
+        status = ValueNotifier(status),
+        speed = ValueNotifier(speed);
 }
 
 final downloadDaoProvider = Provider<DownloadDao>((ref) => DownloadDao());
 
-final downloadsListProvider = NotifierProvider<DownloadsListNotifier, List<DownloadTask>>(DownloadsListNotifier.new);
+final downloadsListProvider =
+    NotifierProvider<DownloadsListNotifier, List<DownloadTask>>(
+        DownloadsListNotifier.new);
+
+/// Port name used by flutter_downloader's isolate to send progress back to UI isolate.
+const _kDownloadPortName = 'downloader_send_port';
 
 class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
-  DownloadDao get _downloadsStorage => ref.read(downloadDaoProvider);
-  
-  static const _downloadChannel = MethodChannel('com.example.video_downloader_app/download');
-  static const _progressChannel = EventChannel('com.example.video_downloader_app/progress');
-  StreamSubscription? _progressSubscription;
-  
-  // IMPROVED: Maximum concurrent downloads (like competitors)
+  DownloadDao get _dao => ref.read(downloadDaoProvider);
+
   static const int _maxConcurrentDownloads = 3;
+
+  // Receive port that listens for progress from flutter_downloader isolate
+  final ReceivePort _port = ReceivePort();
 
   @override
   List<DownloadTask> build() {
-    _loadFromDb();
-    _initProgressReceiver();
-    ref.onDispose(() {
-      _progressSubscription?.cancel();
-    });
+    if (!kIsWeb) {
+      _registerDownloaderPort();
+      _loadFromDb();
+      ref.onDispose(_cleanup);
+    }
     return [];
   }
 
-  void _initProgressReceiver() {
-    _progressSubscription = _progressChannel.receiveBroadcastStream().listen((event) {
-      if (event is Map) {
-        final double progress = (event['progress'] as num?)?.toDouble() ?? 0.0;
-        final String status = event['status'] as String? ?? '';
-        final String speed = event['speed'] as String? ?? '0 KB/s';
+  // ==========================================
+  // FLUTTER_DOWNLOADER SETUP
+  // ==========================================
 
-        // Find the active running or starting download task
-        final activeTaskIndex = state.indexWhere(
-          (t) => t.status.value == DownloadStatus.running || 
-                 t.status.value == DownloadStatus.starting,
-        );
+  void _registerDownloaderPort() {
+    if (kIsWeb) return; // native isolate API not available on web
+    // Remove any stale registration from a previous run
+    IsolateNameServer.removePortNameMapping(_kDownloadPortName);
+    IsolateNameServer.registerPortWithName(_port.sendPort, _kDownloadPortName);
 
-        if (activeTaskIndex != -1) {
-          final activeTaskId = state[activeTaskIndex].id;
-          if (status.startsWith('Saved:') || progress >= 100.0) {
-            markComplete(activeTaskId);
-          } else if (status.startsWith('Error') || status.startsWith('Failed')) {
-            markFailed(activeTaskId, status);
-          } else {
-            updateProgress(activeTaskId, progress, speed);
+    _port.listen((dynamic data) {
+      if (data is List && data.length == 3) {
+        final nativeTaskId = data[0] as String;
+        final statusRaw = data[1] as int;
+        final progress = data[2] as int;
+        _onDownloaderCallback(nativeTaskId, statusRaw, progress);
+      }
+    });
+
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      try {
+        FlutterDownloader.registerCallback(downloadCallback);
+      } catch (e) {
+        debugPrint('Failed to register download callback (expected in tests): $e');
+      }
+    }
+  }
+
+  /// Top-level / static callback required by flutter_downloader (runs in isolate).
+  /// Sends data back to main isolate via IsolateNameServer.
+  @pragma('vm:entry-point')
+  static void downloadCallback(String id, int status, int progress) {
+    final send = IsolateNameServer.lookupPortByName(_kDownloadPortName);
+    send?.send([id, status, progress]);
+  }
+
+  void _onDownloaderCallback(String nativeTaskId, int statusRaw, int progress) {
+    // Find our DownloadTask by native task ID
+    final task = state.firstWhereOrNull((t) => t.nativeTaskId == nativeTaskId);
+    if (task == null) return;
+
+    final dlStatus = DownloadTaskStatus.fromInt(statusRaw);
+
+    if (dlStatus == DownloadTaskStatus.running) {
+      final pct = progress.toDouble();
+      task.progress.value = pct;
+      task.status.value = DownloadStatus.running;
+      _dao.update(task.id, pct, 'running', nativeTaskId: nativeTaskId);
+    } else if (dlStatus == DownloadTaskStatus.complete) {
+      task.progress.value = 100;
+      task.status.value = DownloadStatus.completed;
+      task.speed.value = '0 KB/s';
+      _dao.update(task.id, 100, 'completed', nativeTaskId: nativeTaskId);
+      _processQueue();
+    } else if (dlStatus == DownloadTaskStatus.failed) {
+      task.progress.value = 0;
+      task.status.value = DownloadStatus.failed;
+      task.speed.value = 'Download failed';
+      task.errorMessage = 'flutter_downloader reported failure';
+      _dao.update(task.id, 0, 'failed',
+          nativeTaskId: nativeTaskId,
+          errorMessage: task.errorMessage);
+      _processQueue();
+    } else if (dlStatus == DownloadTaskStatus.paused) {
+      task.status.value = DownloadStatus.paused;
+      _dao.update(task.id, task.progress.value, 'paused',
+          nativeTaskId: nativeTaskId);
+    } else if (dlStatus == DownloadTaskStatus.canceled) {
+      task.status.value = DownloadStatus.failed;
+      _dao.update(task.id, 0, 'failed', nativeTaskId: nativeTaskId);
+      _processQueue();
+    }
+  }
+
+  void _cleanup() {
+    IsolateNameServer.removePortNameMapping(_kDownloadPortName);
+    _port.close();
+  }
+
+  // ==========================================
+  // DB RESTORE ON STARTUP
+  // ==========================================
+
+  Future<void> _loadFromDb() async {
+    final dbTasks = await _dao.getAll();
+    if (!ref.mounted) return;
+    if (dbTasks.isEmpty) return;
+
+    if (Platform.environment.containsKey('FLUTTER_TEST')) {
+      state = dbTasks;
+      _processQueue();
+      return;
+    }
+
+    try {
+      final nativeTasks = await FlutterDownloader.loadTasks();
+      if (!ref.mounted) return;
+      if (nativeTasks != null && nativeTasks.isNotEmpty) {
+        final nativeMap = {for (var t in nativeTasks) t.taskId: t};
+        for (final task in dbTasks) {
+          if (task.nativeTaskId != null) {
+            final nt = nativeMap[task.nativeTaskId!];
+            if (nt != null) {
+              // Sync status from native downloader
+              if (nt.status == DownloadTaskStatus.complete) {
+                task.status.value = DownloadStatus.completed;
+                task.progress.value = 100;
+              } else if (nt.status == DownloadTaskStatus.running) {
+                task.status.value = DownloadStatus.running;
+                task.progress.value = nt.progress.toDouble();
+              } else if (nt.status == DownloadTaskStatus.paused) {
+                task.status.value = DownloadStatus.paused;
+                task.progress.value = nt.progress.toDouble();
+              } else if (nt.status == DownloadTaskStatus.failed) {
+                task.status.value = DownloadStatus.failed;
+              } else if (nt.status == DownloadTaskStatus.enqueued) {
+                task.status.value = DownloadStatus.queued;
+              }
+            } else {
+              // Task no longer exists in native background, mark as failed/paused
+              if (task.status.value == DownloadStatus.running || 
+                  task.status.value == DownloadStatus.starting) {
+                task.status.value = DownloadStatus.failed;
+                task.errorMessage = 'Bị gián đoạn do khởi động lại';
+              }
+            }
           }
         }
       }
-    }, onError: (err) {
-      debugPrint("Error listening to download progress EventChannel: $err");
-    });
-  }
+    } catch (e) {
+      debugPrint('Sync native tasks error: $e');
+    }
 
-  Future<void> _loadFromDb() async {
-    final tasks = await _downloadsStorage.getAll();
-    if (tasks.isNotEmpty) state = tasks;
-  }
-
-  // IMPROVED: Add with queue management
-  void add(DownloadTask task) {
-    state = [...state, task];
-    _downloadsStorage.insert(task);
-    
-    // Automatically start if under concurrent limit
+    if (!ref.mounted) return;
+    state = dbTasks;
     _processQueue();
   }
 
-  // IMPROVED: Smart queue processing
+  // ==========================================
+  // PUBLIC API
+  // ==========================================
+
+  void add(DownloadTask task) {
+    state = [...state, task];
+    _dao.insert(task);
+    _processQueue();
+  }
+
   void _processQueue() {
-    final running = state.where((t) => 
-      t.status.value == DownloadStatus.running || 
-      t.status.value == DownloadStatus.starting
-    ).length;
-    
+    final running = state
+        .where((t) =>
+            t.status.value == DownloadStatus.running ||
+            t.status.value == DownloadStatus.starting)
+        .length;
+
     if (running >= _maxConcurrentDownloads) return;
-    
-    // Find queued tasks and start them
-    final queued = state.where((t) => t.status.value == DownloadStatus.queued).toList();
+
+    final queued =
+        state.where((t) => t.status.value == DownloadStatus.queued).toList();
     final toStart = _maxConcurrentDownloads - running;
-    
+
     for (var i = 0; i < toStart && i < queued.length; i++) {
       queued[i].status.value = DownloadStatus.starting;
-      // Trigger native download start
-      _startDownload(queued[i].id);
+      _startNativeDownload(queued[i]);
     }
   }
 
-  // Native bridge to start download
-  void _startDownload(String id) async {
-    final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
+  Future<void> _startNativeDownload(DownloadTask task) async {
+    if (Platform.environment.containsKey('FLUTTER_TEST')) {
+      task.status.value = DownloadStatus.starting;
+      return;
+    }
     try {
-      await _downloadChannel.invokeMethod('startDownload', {
-        'url': task.url,
-        'filename': task.title,
-      });
-      debugPrint('Successfully sent startDownload method call for URL: ${task.url}');
-    } on PlatformException catch (e) {
-      debugPrint('Failed to start download via MethodChannel: $e');
-      markFailed(id, 'Platform error: ${e.message}');
+      final dir = await _downloadDirectory();
+      if (!ref.mounted) return;
+      final nativeTaskId = await FlutterDownloader.enqueue(
+        url: task.url,
+        savedDir: dir.path,
+        fileName: _sanitizeFilename(task.title),
+        showNotification: true,
+        openFileFromNotification: true,
+        requiresStorageNotLow: false,
+      );
+      if (!ref.mounted) return;
+
+      if (nativeTaskId != null) {
+        task.nativeTaskId = nativeTaskId;
+        task.status.value = DownloadStatus.starting;
+        await _dao.update(task.id, 0, 'starting', nativeTaskId: nativeTaskId);
+        if (!ref.mounted) return;
+        debugPrint('DownloadEngine: enqueued ${task.url} → nativeId=$nativeTaskId');
+      } else {
+        throw Exception('FlutterDownloader.enqueue returned null');
+      }
+    } catch (e) {
+      debugPrint('DownloadEngine: failed to start ${task.url}: $e');
+      task.status.value = DownloadStatus.failed;
+      task.errorMessage = e.toString();
+      if (!ref.mounted) return;
+      await _dao.update(task.id, 0, 'failed', errorMessage: task.errorMessage);
+      if (!ref.mounted) return;
+      _processQueue();
     }
   }
 
-  // Update progress (no list rebuild)
+  Future<Directory> _downloadDirectory() async {
+    if (Platform.isAndroid) {
+      // Use external storage downloads dir on Android
+      final extDir = await getExternalStorageDirectory();
+      if (extDir != null) {
+        final downloadsDir = Directory('${extDir.path}/Downloads');
+        if (!await downloadsDir.exists()) await downloadsDir.create(recursive: true);
+        return downloadsDir;
+      }
+    }
+    return getApplicationDocumentsDirectory();
+  }
+
+  String _sanitizeFilename(String name) {
+    return name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+  }
+
+  // Update progress (called from progress listener or internally)
   void updateProgress(String id, double progress, [String speed = '0 KB/s']) {
-    final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
+    final task = state.firstWhereOrNull((t) => t.id == id);
+    if (task == null) return;
     task.progress.value = progress;
     task.status.value = DownloadStatus.running;
     task.speed.value = speed;
-    _downloadsStorage.update(id, progress, 'running');
+    _dao.update(id, progress, 'running');
   }
 
-  // Mark complete and process queue
   void markComplete(String id) {
-    final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
+    final task = state.firstWhereOrNull((t) => t.id == id);
+    if (task == null) return;
     task.progress.value = 100;
     task.status.value = DownloadStatus.completed;
     task.speed.value = '0 KB/s';
-    _downloadsStorage.update(id, 100, 'completed');
-    
-    // IMPROVED: Start next queued download
+    _dao.update(id, 100, 'completed');
     _processQueue();
   }
 
-  // Mark failed and process queue
   void markFailed(String id, String error) {
-    final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
+    final task = state.firstWhereOrNull((t) => t.id == id);
+    if (task == null) return;
     task.progress.value = 0;
     task.status.value = DownloadStatus.failed;
     task.speed.value = error;
-    _downloadsStorage.update(id, 0, 'failed');
-    
-    // IMPROVED: Start next queued download
+    task.errorMessage = error;
+    _dao.update(id, 0, 'failed', errorMessage: error);
     _processQueue();
   }
 
-  // Pause download
-  void pause(String id) {
-    final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
+  Future<void> pause(String id) async {
+    final task = state.firstWhereOrNull((t) => t.id == id);
+    if (task == null) return;
+    if (task.nativeTaskId != null && !Platform.environment.containsKey('FLUTTER_TEST')) {
+      await FlutterDownloader.pause(taskId: task.nativeTaskId!);
+    }
     task.status.value = DownloadStatus.paused;
-    _downloadsStorage.update(id, task.progress.value, 'paused');
-    
-    // Process queue to start next
+    _dao.update(id, task.progress.value, 'paused');
     _processQueue();
   }
 
-  // Resume download (add to queue)
-  void resume(String id) {
-    final task = state.firstWhere((t) => t.id == id, orElse: () => throw Exception('Task not found'));
+  Future<void> resume(String id) async {
+    final task = state.firstWhereOrNull((t) => t.id == id);
+    if (task == null) return;
+
+    if (Platform.environment.containsKey('FLUTTER_TEST')) {
+      task.status.value = DownloadStatus.starting;
+      _processQueue();
+      return;
+    }
+
+    if (task.nativeTaskId != null) {
+      // flutter_downloader resume returns a new task ID
+      final newNativeId = await FlutterDownloader.resume(taskId: task.nativeTaskId!);
+      if (newNativeId != null) {
+        task.nativeTaskId = newNativeId;
+        task.status.value = DownloadStatus.starting;
+        await _dao.update(id, task.progress.value, 'starting',
+            nativeTaskId: newNativeId);
+        return;
+      }
+    }
+    // Fallback: re-enqueue from scratch
     task.status.value = DownloadStatus.queued;
+    task.nativeTaskId = null;
     _processQueue();
   }
 
-  // Remove download
-  void remove(String id) {
+  Future<void> remove(String id) async {
+    final task = state.firstWhereOrNull((t) => t.id == id);
+    if (task != null && task.nativeTaskId != null && !Platform.environment.containsKey('FLUTTER_TEST')) {
+      await FlutterDownloader.cancel(taskId: task.nativeTaskId!);
+    }
     state = state.where((t) => t.id != id).toList();
-    _downloadsStorage.delete(id);
+    _dao.delete(id);
     _processQueue();
+  }
+
+  Future<void> pauseAll() async {
+    for (final task in state) {
+      final s = task.status.value;
+      if (s == DownloadStatus.running ||
+          s == DownloadStatus.starting ||
+          s == DownloadStatus.queued) {
+        if (task.nativeTaskId != null && !Platform.environment.containsKey('FLUTTER_TEST')) {
+          try {
+            await FlutterDownloader.pause(taskId: task.nativeTaskId!);
+          } catch (_) {}
+        }
+        task.status.value = DownloadStatus.paused;
+        _dao.update(task.id, task.progress.value, 'paused');
+      }
+    }
+    _processQueue();
+  }
+
+  Future<void> resumeAll() async {
+    for (final task in state) {
+      final s = task.status.value;
+      if (s == DownloadStatus.paused || s == DownloadStatus.failed) {
+        task.status.value = DownloadStatus.queued;
+      }
+    }
+    _processQueue();
+  }
+
+  Future<void> clearCompleted() async {
+    final completedTasks = state.where((t) => t.status.value == DownloadStatus.completed).toList();
+    for (final task in completedTasks) {
+      await remove(task.id);
+    }
+  }
+
+  Future<void> retryAllFailed() async {
+    for (final task in state) {
+      if (task.status.value == DownloadStatus.failed) {
+        task.status.value = DownloadStatus.queued;
+      }
+    }
+    _processQueue();
+  }
+}
+
+// Convenience extension used internally
+extension _FirstWhereOrNull<T> on List<T> {
+  T? firstWhereOrNull(bool Function(T) test) {
+    for (final e in this) {
+      if (test(e)) return e;
+    }
+    return null;
   }
 }
 
@@ -405,3 +642,17 @@ final popupBlockDisabledDomainsProvider = NotifierProvider<PopupBlockDisabledDom
 
 // AdGuard-style AdBlocker Provider
 final adBlockManagerProvider = Provider<AdBlockManager>((ref) => AdBlockManager());
+
+class AnalyticsEnabledNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    return AnalyticsService.instance.analyticsEnabled;
+  }
+
+  Future<void> toggle(bool value) async {
+    await AnalyticsService.instance.setAnalyticsEnabled(value);
+    state = value;
+  }
+}
+
+final analyticsEnabledProvider = NotifierProvider<AnalyticsEnabledNotifier, bool>(AnalyticsEnabledNotifier.new);

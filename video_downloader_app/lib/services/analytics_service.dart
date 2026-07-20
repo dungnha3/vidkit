@@ -3,6 +3,7 @@ import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 
 /// Analytics & Remote Config Service
@@ -28,10 +29,33 @@ class AnalyticsService {
   // INITIALIZATION
   // ==========================================
 
+  bool get analyticsEnabled => _analyticsEnabled;
+
+  Future<void> setAnalyticsEnabled(bool enabled) async {
+    _analyticsEnabled = enabled;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('analytics_enabled', enabled);
+      await _analytics.setAnalyticsCollectionEnabled(enabled);
+      await _crashlytics.setCrashlyticsCollectionEnabled(enabled);
+      debugPrint('📊 Analytics/Crashlytics collection collection status set to: $enabled');
+    } catch (e) {
+      debugPrint('Failed to set analytics enabled: $e');
+    }
+  }
+
   Future<void> initialize() async {
     if (_initialized) return;
 
     try {
+      // Load preference
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        _analyticsEnabled = prefs.getBool('analytics_enabled') ?? true;
+      } catch (_) {
+        _analyticsEnabled = true;
+      }
+
       // Configure Remote Config
       await _remoteConfig.setConfigSettings(RemoteConfigSettings(
         fetchTimeout: const Duration(seconds: 10),
@@ -46,14 +70,12 @@ class AnalyticsService {
       // Fetch and activate
       await _remoteConfig.fetchAndActivate();
 
-      // Enable analytics
+      // Enable analytics & crashlytics collection based on user pref
       await _analytics.setAnalyticsCollectionEnabled(_analyticsEnabled);
-
-      // Set crashlytics collection enabled
-      await _crashlytics.setCrashlyticsCollectionEnabled(true);
+      await _crashlytics.setCrashlyticsCollectionEnabled(_analyticsEnabled);
 
       _initialized = true;
-      debugPrint('✅ Analytics & Remote Config initialized');
+      debugPrint('✅ Analytics & Remote Config initialized (Enabled: $_analyticsEnabled)');
     } catch (e) {
       debugPrint('❌ Analytics init error: $e');
     }

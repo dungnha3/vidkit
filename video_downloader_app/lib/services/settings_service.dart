@@ -103,5 +103,16 @@ class SettingsService {
     final file = await _file('.popup_disabled_domains');
     await file.writeAsString(domains.join('\n'));
   }
+
+  static Future<bool> isCopyrightAccepted() async {
+    final file = await _file('.copyright_accepted');
+    if (!await file.exists()) return false;
+    return await file.readAsString() == 'true';
+  }
+
+  static Future<void> setCopyrightAccepted(bool value) async {
+    final file = await _file('.copyright_accepted');
+    await file.writeAsString(value.toString());
+  }
 }
 

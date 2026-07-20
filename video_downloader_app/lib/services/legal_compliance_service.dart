@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'settings_service.dart';
 
 /// Legal Compliance Service
 /// 
@@ -92,7 +93,7 @@ class LegalComplianceService {
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
-                'Cannot Access YouTube',
+                'Không hỗ trợ tải từ YouTube',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 18,
@@ -107,25 +108,25 @@ class LegalComplianceService {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Due to Google\'s Terms of Service and Play Store policies, VideoDowload cannot access or download content from YouTube.',
+              'Do điều khoản dịch vụ của Google và chính sách bảo mật của Google Play Store, ứng dụng không hỗ trợ truy cập hoặc tải video từ YouTube. Đây là quy định chính sách bắt buộc, không phải do lỗi của ứng dụng.',
               style: TextStyle(color: Colors.white70, fontSize: 14),
             ),
             SizedBox(height: 16),
             Text(
-              'Alternative options:',
+              'Giải pháp thay thế:',
               style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
             ),
             SizedBox(height: 8),
-            _BulletPoint('Use YouTube Premium for offline viewing'),
-            _BulletPoint('Use YouTube Music for audio downloads'),
-            _BulletPoint('Browse other supported platforms'),
+            _BulletPoint('Sử dụng YouTube Premium chính hãng để xem offline'),
+            _BulletPoint('Sử dụng ứng dụng YouTube Music để tải nhạc'),
+            _BulletPoint('Tải video từ hàng ngàn website khác được hỗ trợ'),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text(
-              'Got it',
+              'Tôi đã hiểu',
               style: TextStyle(color: Color(0xFF06B6D4), fontWeight: FontWeight.w600),
             ),
           ),
@@ -195,6 +196,61 @@ and the Terms of Service of websites you visit.
         ],
       ),
     );
+  }
+
+  /// Check if user has consented to copyright notice, otherwise show consent dialog once
+  Future<bool> checkAndShowCopyrightConsent(BuildContext context) async {
+    final accepted = await SettingsService.isCopyrightAccepted();
+    if (accepted) return true;
+
+    final agreed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF151B2C),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.copyright, color: Color(0xFFF59E0B), size: 24),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Xác nhận Bản quyền',
+                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: const SingleChildScrollView(
+          child: Text(
+            'Ứng dụng này chỉ hỗ trợ tải các tài nguyên video bạn có quyền sở hữu hợp pháp hoặc phi thương mại. Bạn cam kết chịu hoàn toàn trách nhiệm pháp lý nếu sử dụng ứng dụng để tải nội dung vi phạm bản quyền.\n\nNhấn "Đồng ý" để xác nhận và tiếp tục tải.',
+            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text(
+              'Từ chối',
+              style: TextStyle(color: Colors.white38, fontWeight: FontWeight.normal),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text(
+              'Đồng ý',
+              style: TextStyle(color: Color(0xFF06B6D4), fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (agreed == true) {
+      await SettingsService.setCopyrightAccepted(true);
+      return true;
+    }
+    return false;
   }
 
   // ==========================================

@@ -1,4 +1,4 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
@@ -26,7 +26,7 @@ const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
   const keys = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
-  throw new Error(\Invalid environment configuration. Check: \\);
+  throw new Error(`Invalid environment configuration. Check: ${keys}`);
 }
 
 export const env = parsed.data;

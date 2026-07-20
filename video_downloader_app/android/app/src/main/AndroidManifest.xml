@@ -1,117 +1,122 @@
-﻿<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"
-    xmlns:tools=\"http://schemas.android.com/tools\">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Basic permissions -->
-    <uses-permission android:name=\"android.permission.INTERNET\" />
-    <uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />
-    <uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
     <!-- Storage permissions (for downloads) -->
-    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\" android:maxSdkVersion=\"32\" />
-    <uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\" android:maxSdkVersion=\"29\" />
-    <uses-permission android:name=\"android.permission.READ_MEDIA_VIDEO\" />
-    <uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\" />
-    <uses-permission android:name=\"android.permission.READ_MEDIA_AUDIO\" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     
     <!-- Foreground service for background downloads -->
-    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />
-    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_DATA_SYNC\" />
-    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION\" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     
     <!-- Notifications -->
-    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     
     <!-- Biometric authentication for Vault -->
-    <uses-permission android:name=\"android.permission.USE_BIOMETRIC\" />
-    <uses-permission android:name=\"android.permission.USE_FINGERPRINT\" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     
     <!-- Battery optimization (for background downloads) -->
-    <uses-permission android:name=\"android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS\" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     
     <!-- Wake lock (for background downloads) -->
-    <uses-permission android:name=\"android.permission.WAKE_LOCK\" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     
     <!-- Vibration (for haptic feedback) -->
-    <uses-permission android:name=\"android.permission.VIBRATE\" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
-        android:label=\"video_downloader_app\"
-        android:name=\"\\"
-        android:icon=\"@mipmap/ic_launcher\"
-        android:usesCleartextTraffic=\"false\"
-        android:networkSecurityConfig=\"@xml/network_security_config\"
-        tools:replace=\"android:label,android:icon\"
-        tools:targetApi=\"31\">
+        android:label="video_downloader_app"
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        tools:replace="android:label,android:icon"
+        tools:targetApi="31">
         
         <!-- AdMob App ID (replace with your actual ID) -->
         <meta-data
-            android:name=\"com.google.android.gms.ads.APPLICATION_ID\"
-            android:value=\"ca-app-pub-3940256099942544~3347511713\" />
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
         
         <activity
-            android:name=\".MainActivity\"
-            android:exported=\"true\"
-            android:launchMode=\"singleTop\"
-            android:taskAffinity=\"\"
-            android:theme=\"@style/LaunchTheme\"
-            android:configChanges=\"orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode\"
-            android:hardwareAccelerated=\"true\"
-            android:windowSoftInputMode=\"adjustResize\"
-            android:supportsPictureInPicture=\"true\"
-            android:resizeableActivity=\"true\"
-            android:showWhenLocked=\"true\"
-            android:turnScreenOn=\"true\">
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true">
             <!-- Specifies an Android theme to apply to this Activity as soon as
                  the Android process has started. This theme is visible to the user
                  while the Flutter UI initializes. After that, this theme continues
                  to determine the Window background behind the Flutter UI. -->
             <meta-data
-              android:name=\"io.flutter.embedding.android.NormalTheme\"
-              android:resource=\"@style/NormalTheme\"
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
               />
             <intent-filter>
-                <action android:name=\"android.intent.action.MAIN\"/>
-                <category android:name=\"android.intent.category.LAUNCHER\"/>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <!-- Handle share intent -->
             <intent-filter>
-                <action android:name=\"android.intent.action.SEND\" />
-                <category android:name=\"android.intent.category.DEFAULT\" />
-                <data android:mimeType=\"text/plain\" />
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
             <!-- Handle view intent for custom scheme -->
             <intent-filter>
-                <action android:name=\"android.intent.action.VIEW\" />
-                <category android:name=\"android.intent.category.DEFAULT\" />
-                <category android:name=\"android.intent.category.BROWSABLE\" />
-                <data android:scheme=\"videodownload\" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="videodownload" />
             </intent-filter>
         </activity>
 
         <!-- Service Declaration for our Download Service -->
         <service
-            android:name=\".DownloadService\"
-            android:exported=\"false\"
-            android:foregroundServiceType=\"dataSync\" />
+            android:name=".DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
-            android:name=\"flutterEmbedding\"
-            android:value=\"2\" />
+            android:name="flutterEmbedding"
+            android:value="2" />
+
+        <!-- Resolve manifest merger conflict between play-services-ads-lite and play-services-measurement-api -->
+        <property
+            android:name="android.adservices.AD_SERVICES_CONFIG"
+            android:resource="@xml/gma_ad_services_config"
+            tools:replace="android:resource" />
     </application>
     
     <!-- Queries for package visibility (Android 11+) -->
     <queries>
         <!-- For share intent -->
         <intent>
-            <action android:name=\"android.intent.action.SEND\" />
-            <data android:mimeType=\"text/plain\" />
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
         </intent>
         <!-- For browser intent -->
         <intent>
-            <action android:name=\"android.intent.action.VIEW\" />
-            <data android:scheme=\"https\" />
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
         </intent>
     </queries>
 </manifest>

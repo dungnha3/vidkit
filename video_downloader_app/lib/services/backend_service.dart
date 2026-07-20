@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'dart:io';
 import '../config/app_config.dart';
 
 /// IMPROVED Backend Service with Fallback Mechanism
@@ -17,7 +18,9 @@ class BackendService {
     return _instance!;
   }
 
-  BackendService._();
+  BackendService._() {
+    _dio.interceptors.add(BackendDioInterceptor());
+  }
 
   final Dio _dio = Dio(BaseOptions(
     baseUrl: AppConfig.backendBaseUrl,
@@ -55,6 +58,7 @@ class BackendService {
   }
 
   bool get isHealthy => _healthStatus == BackendHealthStatus.healthy;
+  BackendHealthStatus get healthStatus => _healthStatus;
 
   // ==========================================
   // EXTRACTION WITH FALLBACK
@@ -67,6 +71,7 @@ class BackendService {
       final cached = _cache[url]!;
       if (DateTime.now().difference(cached.timestamp).inHours < 1) {
         debugPrint('✅ Using cached extraction for $url');
+        BackendStatusTracker.cacheHits++;
         return cached;
       }
     }
@@ -371,4 +376,63 @@ class ExtractionFailedException implements Exception {
   @override
   String toString() => 'ExtractionFailedException: $message (url: $url)';
 
+}
+
+// ==========================================
+// BACKEND MONITORING & STATUS TRACKER
+// ==========================================
+
+class BackendStatusTracker {
+  static String? lastRequestUrl;
+  static String? lastRequestId;
+  static DateTime? requestSentTime;
+  static int? lastResponseTimeMs;
+  static int? rateLimitLimit;
+  static int? rateLimitRemaining;
+  static String? rateLimitReset;
+  static String? lastError;
+  static int errorCount = 0;
+  static int cacheHits = 0;
+}
+
+class BackendDioInterceptor extends Interceptor {
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final reqId = DateTime.now().microsecondsSinceEpoch.toString();
+    options.headers['X-Request-ID'] = reqId;
+    options.headers['X-API-Version'] = '1.0.0';
+    options.headers['X-Client-Platform'] = Platform.isAndroid ? 'Android' : 'iOS';
+    options.headers['X-Caching-Policy'] = 'cache-on-success';
+    
+    BackendStatusTracker.lastRequestId = reqId;
+    BackendStatusTracker.lastRequestUrl = options.path;
+    BackendStatusTracker.requestSentTime = DateTime.now();
+    
+    super.onRequest(options, handler);
+  }
+
+  @override
+  void onResponse(Response response, ResponseInterceptorHandler handler) {
+    final now = DateTime.now();
+    if (BackendStatusTracker.requestSentTime != null) {
+      BackendStatusTracker.lastResponseTimeMs = now.difference(BackendStatusTracker.requestSentTime!).inMilliseconds;
+    }
+    
+    final limit = response.headers.value('x-ratelimit-limit');
+    final remaining = response.headers.value('x-ratelimit-remaining');
+    final reset = response.headers.value('x-ratelimit-reset');
+    
+    if (limit != null) BackendStatusTracker.rateLimitLimit = int.tryParse(limit);
+    if (remaining != null) BackendStatusTracker.rateLimitRemaining = int.tryParse(remaining);
+    if (reset != null) BackendStatusTracker.rateLimitReset = reset;
+    
+    super.onResponse(response, handler);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    BackendStatusTracker.lastError = err.toString();
+    BackendStatusTracker.errorCount++;
+    super.onError(err, handler);
+  }
 }

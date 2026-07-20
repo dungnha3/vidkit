@@ -31,6 +31,20 @@
 
   <title>video_downloader_app</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Stubs for native-only Flutter plugins that have web implementations
+       but try to communicate with a native host. Prevents crash in browser. -->
+  <script>
+    // flutter_inappwebview tries to set window.flutter_inappwebview.nativeCommunication
+    window.flutter_inappwebview = window.flutter_inappwebview || {};
+    // Proxy any unknown property access to avoid TypeErrors
+    try {
+      window.flutter_inappwebview = new Proxy(window.flutter_inappwebview, {
+        get: function(t, p) { return p in t ? t[p] : function(){}; },
+        set: function(t, p, v) { t[p] = v; return true; }
+      });
+    } catch(e) {}
+  </script>
 </head>
 <body>
   <!--

@@ -1,4 +1,6 @@
-﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/monetization_config.dart';
 
@@ -264,11 +266,10 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
   Future<void> _saveToStorage() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final json = state.toJson();
-      final jsonString = json.toString(); // In production, use json.encode()
+      final jsonString = jsonEncode(state.toJson());
       await prefs.setString(_storageKey, jsonString);
     } catch (e) {
-      // Log error
+      debugPrint('SubscriptionNotifier: failed to save state: $e');
     }
   }
 
@@ -276,12 +277,13 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final jsonString = prefs.getString(_storageKey);
-      if (jsonString != null) {
-        // In production, use json.decode()
-        // state = SubscriptionState.fromJson(json.decode(jsonString));
+      if (jsonString != null && jsonString.isNotEmpty) {
+        final decoded = jsonDecode(jsonString) as Map<String, dynamic>;
+        state = SubscriptionState.fromJson(decoded);
+        debugPrint('SubscriptionNotifier: restored state isPro=${state.isPro}, trial=${state.isInFreeTrial}');
       }
     } catch (e) {
-      // Log error
+      debugPrint('SubscriptionNotifier: failed to load state: $e');
     }
   }
 

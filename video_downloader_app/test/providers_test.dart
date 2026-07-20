@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_downloader_app/providers/app_providers.dart';
+import 'package:video_downloader_app/providers/tabs_provider.dart';
+import 'package:video_downloader_app/models/tab_instance.dart';
 import 'package:video_downloader_app/services/download_dao.dart';
 
 /// A fake DAO that does nothing (no real SQLite dependency).
@@ -13,7 +15,7 @@ class FakeDownloadDao extends DownloadDao {
   Future<void> insert(DownloadTask task) async {}
 
   @override
-  Future<void> update(String id, double progress, String status) async {}
+  Future<void> update(String id, double progress, String status, {String? errorMessage, String? filePath, String? nativeTaskId}) async {}
 }
 
 void main() {
@@ -166,6 +168,74 @@ void main() {
       final task = container.read(downloadsListProvider).first;
       expect(task.status.value, DownloadStatus.completed);
       expect(task.progress.value, 100.0);
+      container.dispose();
+    });
+  });
+
+  group('TabsNotifier Suspension & Restoration', () {
+    test('addTab should add a new tab and set it active', () {
+      final container = ProviderContainer();
+      final notifier = container.read(tabsProvider.notifier);
+
+      notifier.addTab('https://google.com');
+
+      final tabs = container.read(tabsProvider);
+      expect(tabs, hasLength(1));
+      expect(tabs.first.url, 'https://google.com');
+      expect(container.read(activeTabIdProvider), tabs.first.id);
+      container.dispose();
+    });
+
+    test('suspendBackgroundTabs should suspend the oldest inactive tab and keep the active tab', () {
+      final container = ProviderContainer();
+      final notifier = container.read(tabsProvider.notifier);
+
+      notifier.addTab('https://tab1.com'); // This sets tab1 active
+      final id1 = container.read(activeTabIdProvider)!;
+
+      notifier.addTab('https://tab2.com'); // This sets tab2 active
+      final id2 = container.read(activeTabIdProvider)!;
+
+      notifier.addTab('https://tab3.com'); // This sets tab3 active
+      final id3 = container.read(activeTabIdProvider)!;
+
+      // Currently tab3 is active. tab1 and tab2 are inactive.
+      // tab1 was added first, so lastUsed for tab1 is oldest.
+      notifier.suspendBackgroundTabs();
+
+      final tabs = container.read(tabsProvider);
+      final tab1 = tabs.firstWhere((t) => t.id == id1);
+      final tab2 = tabs.firstWhere((t) => t.id == id2);
+      final tab3 = tabs.firstWhere((t) => t.id == id3);
+
+      expect(tab1.isSuspended, isTrue); // Oldest inactive suspended
+      expect(tab2.isSuspended, isFalse);
+      expect(tab3.isSuspended, isFalse); // Active tab NEVER suspended
+
+      container.dispose();
+    });
+
+    test('setActiveTab should restore suspended tab and update lastUsed', () {
+      final container = ProviderContainer();
+      final notifier = container.read(tabsProvider.notifier);
+
+      notifier.addTab('https://tab1.com');
+      final id1 = container.read(activeTabIdProvider)!;
+
+      notifier.addTab('https://tab2.com');
+      final id2 = container.read(activeTabIdProvider)!;
+
+      // Suspend tab1
+      notifier.suspendBackgroundTabs();
+      expect(container.read(tabsProvider).firstWhere((t) => t.id == id1).isSuspended, isTrue);
+
+      // Activating tab1 should restore it
+      notifier.setActiveTab(id1);
+
+      final tab1 = container.read(tabsProvider).firstWhere((t) => t.id == id1);
+      expect(tab1.isSuspended, isFalse);
+      expect(container.read(activeTabIdProvider), id1);
+
       container.dispose();
     });
   });

@@ -68,7 +68,7 @@ void main() {
       expect(FeatureGate.maxQuality(rewarded), '4K');
       expect(FeatureGate.canUseMultiTab(rewarded), isTrue);
       expect(FeatureGate.canUseBatchGrab(rewarded), isTrue);
-      expect(FeatureGate.showAds(rewarded), isTrue);
+      expect(FeatureGate.showAds(rewarded), isFalse);
     });
   });
 }

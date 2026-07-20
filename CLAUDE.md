@@ -37,25 +37,7 @@ Các nguyên tắc này là một phần của Hiến pháp và áp dụng cho m
 *   **Adapt, Don't Guess:** Khi API hoặc hành vi không rõ ràng, hãy tạo một file test nhỏ để xác minh trước, hoặc dùng `context7` để đọc tài liệu mới nhất.
 
 ---
-
-## 3. Bản đồ Công cụ (Plugin/MCP Map)
-
-Đây là hướng dẫn nhanh để chọn đúng công cụ cho đúng việc.
-
-| Plugin | Vai trò | Khi nào dùng (Trigger) |
-| :--- | :--- | :--- |
-| 👑 **`superpowers`** | **Kiến trúc sư trưởng** | **Mặc định cho mọi nhiệm vụ phức tạp.** Dùng để phân rã công việc và điều phối các plugin khác. |
-| 🎨 **`figma`** | **Đọc spec thiết kế** | Khi cần implement/chỉnh sửa UI để lấy thông số chính xác từ file Figma. |
-| ✨ **`frontend-design`** | **Tạo component UI** | Khi cần tạo code sườn cho một component UI mới hoàn toàn. |
-| 📚 **`context7`** | **Tra cứu tài liệu** | Khi gặp API/thư viện lạ, hoặc cần tìm giải pháp/best practice mới nhất. |
-| ✅ **`code-review`** | **Kiểm soát chất lượng** | **Sau khi viết code.** Dùng để tự động review code của chính mình trước khi tạo PR. |
-| 🚀 **`firebase`** | **Vận hành Backend** | Khi cần cấu hình Firebase, deploy, hoặc đọc log lỗi. |
-| 🔄 **`github`** | **Quản lý Vòng đời Code** | Sau khi code đã pass `code-review`. Dùng để tạo nhánh, commit, và quản lý Pull Request. |
-| 🧪 **`playwright`** | **Test End-to-End** | Khi cần xác minh một luồng người dùng hoàn chỉnh trên **phiên bản web** của ứng dụng. |
-
----
-
-## 4. Bản đồ Skills (Skill Map)
+## 3. Bản đồ Skills (Skill Map)
 
 Đây là hướng dẫn nhanh để áp dụng đúng "phong cách" cho từng loại công việc. Luôn đọc skill tương ứng trước khi bắt đầu.
 

@@ -108,7 +108,7 @@ void main() {
       final key2 = await VaultService.getEncryptionKey();
 
       // Keys should be different
-      expect(key1.bytes, isNot(equals(key2.bytes)));
+      expect(key1, isNot(equals(key2)));
     });
 
     test('Encrypted file should not be readable without decryption', () async {

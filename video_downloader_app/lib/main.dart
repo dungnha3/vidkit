@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:flutter_downloader/flutter_downloader.dart' hide DownloadTask;
 import 'package:media_kit/media_kit.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -27,39 +27,51 @@ import 'services/clipboard_service.dart';
 import 'providers/tabs_provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'services/vault_service.dart';
+import 'screens/player_screen.dart';
+import 'services/feature_gate.dart';
+import 'providers/subscription_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:collection/collection.dart';
 import 'config/env_config.dart';
 import 'services/ad_service.dart';
 import 'services/vault_security_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Clean up any remaining temp files in cache directory from previous sessions
-  try {
-    final tempDir = await getTemporaryDirectory();
-    if (await tempDir.exists()) {
-      final files = tempDir.listSync();
-      for (final file in files) {
-        if (file is File) {
-          final name = file.uri.pathSegments.last;
-          if (name.startsWith('temp_') || name.startsWith('dec_')) {
-            await file.delete();
+
+  if (!kIsWeb) {
+    // Clean up any remaining temp files in cache directory from previous sessions
+    try {
+      final tempDir = await getTemporaryDirectory();
+      if (await tempDir.exists()) {
+        final files = tempDir.listSync();
+        for (final file in files) {
+          if (file is File) {
+            final name = file.uri.pathSegments.last;
+            if (name.startsWith('temp_') || name.startsWith('dec_')) {
+              await file.delete();
+            }
           }
         }
       }
+    } catch (e) {
+      debugPrint('Error cleaning up temp cache: $e');
     }
-  } catch (e) {
-    debugPrint('Error cleaning up temp cache: $e');
   }
 
   // Load environment variables
-  await dotenv.load(fileName: '.env');
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (e) {
+    debugPrint('Could not load .env: $e');
+  }
   
   // Print environment config
   EnvConfig.instance.printConfig();
 
   try {
-    MediaKit.ensureInitialized();
+    if (!kIsWeb) MediaKit.ensureInitialized();
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
@@ -69,33 +81,42 @@ Future<void> main() async {
       androidProvider: AndroidProvider.playIntegrity,
     );
 
-    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-
-    PlatformDispatcher.instance.onError = (error, stack) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-      return true;
-    };
+    if (!kIsWeb) {
+      FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+      PlatformDispatcher.instance.onError = (error, stack) {
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+        return true;
+      };
+    }
   } catch (e) {
     debugPrint('Initialization error: $e');
   }
 
   final container = ProviderContainer();
-  
+
   // Start AdBlocker initialization in background to speed up startup
   unawaited(container.read(adBlockManagerProvider).initialize().catchError((e) {
     debugPrint('AdBlocker initialization error: $e');
   }));
-  
-  // Initialize Ad Service in background
-  unawaited(AdService.instance.initialize().catchError((e) {
-    debugPrint('Ad Service initialization error: $e');
-  }));
 
-  // Initialize Vault Security Service in background
-  unawaited(VaultSecurityService.instance.initialize().catchError((e) {
-    debugPrint('Vault Security initialization error: $e');
-  }));
-  
+  if (!kIsWeb) {
+    // Initialize Ad Service in background (AdMob is Android/iOS only)
+    unawaited(AdService.instance.initialize().catchError((e) {
+      debugPrint('Ad Service initialization error: $e');
+    }));
+
+    // Initialize flutter_downloader (must be before runApp, native only)
+    await FlutterDownloader.initialize(
+      debug: kDebugMode,
+      ignoreSsl: false,
+    );
+
+    // Initialize Vault Security Service in background
+    unawaited(VaultSecurityService.instance.initialize().catchError((e) {
+      debugPrint('Vault Security initialization error: $e');
+    }));
+  }
+
   runApp(UncontrolledProviderScope(container: container, child: const MyApp()));
 }
 
@@ -147,60 +168,61 @@ class MainShell extends ConsumerStatefulWidget {
 
 // FIXED: Add WidgetsBindingObserver to listen for app lifecycle changes
 class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserver {
-  late StreamSubscription _intentDataStreamSubscription;
+  StreamSubscription? _intentDataStreamSubscription;
   final _navKeys = [
     GlobalKey<NavigatorState>(),
     GlobalKey<NavigatorState>(),
     GlobalKey<NavigatorState>(),
   ];
+  final List<DownloadTask> _completedTasksQueue = [];
+  Timer? _queueClearTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     
-    // FIXED: Check clipboard only after the first frame is built
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkClipboard());
+    if (!kIsWeb) {
+      _intentDataStreamSubscription = ReceiveSharingIntent.instance
+          .getMediaStream()
+          .listen((List<SharedMediaFile> value) {
+        if (value.isNotEmpty && mounted) {
+          // Navigate to paste-download with shared URL
+          final sharedUrl = value.first.path;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            Navigator.pushNamed(
+              context,
+              '/paste-download',
+              arguments: sharedUrl,
+            );
+          });
+        }
+      }, onError: (err) {
+        debugPrint("getIntentDataStream error: $err");
+      });
 
-    _intentDataStreamSubscription = ReceiveSharingIntent.instance
-        .getMediaStream()
-        .listen((List<SharedMediaFile> value) {
-      if (value.isNotEmpty && mounted) {
-        // Navigate to paste-download with shared URL
-        final sharedUrl = value.first.path;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          Navigator.pushNamed(
-            context,
-            '/paste-download',
-            arguments: sharedUrl,
-          );
-        });
-      }
-    }, onError: (err) {
-      debugPrint("getIntentDataStream error: $err");
-    });
-
-    ReceiveSharingIntent.instance
-        .getInitialMedia()
-        .then((List<SharedMediaFile> value) {
-      if (value.isNotEmpty && mounted) {
-        final sharedUrl = value.first.path;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          Navigator.pushNamed(
-            context,
-            '/paste-download',
-            arguments: sharedUrl,
-          );
-        });
-      }
-    });
+      ReceiveSharingIntent.instance
+          .getInitialMedia()
+          .then((List<SharedMediaFile> value) {
+        if (value.isNotEmpty && mounted) {
+          final sharedUrl = value.first.path;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            Navigator.pushNamed(
+              context,
+              '/paste-download',
+              arguments: sharedUrl,
+            );
+          });
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
     // Remove observer
     WidgetsBinding.instance.removeObserver(this);
-    _intentDataStreamSubscription.cancel();
+    _intentDataStreamSubscription?.cancel();
     super.dispose();
   }
 
@@ -224,12 +246,12 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFF1E293B),
-          content: Text('Link detected in clipboard: $domain', style: const TextStyle(color: Colors.white)),
+          content: Text('Phát hiện liên kết trong bộ nhớ tạm: $domain', style: const TextStyle(color: Colors.white)),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           margin: const EdgeInsets.all(12),
           action: SnackBarAction(
-            label: 'GO',
+            label: 'MỞ',
             textColor: const Color(0xFF06B6D4),
             onPressed: () {
               // Navigate to browser tab and load URL
@@ -346,6 +368,25 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
       d.status.value == DownloadStatus.starting ||
       d.status.value == DownloadStatus.queued
     ).length;
+
+    // Listen for download completion
+    ref.listen<List<DownloadTask>>(downloadsListProvider, (previous, next) {
+      if (previous == null) return;
+      bool newlyCompleted = false;
+      for (final nextTask in next) {
+        final prevTask = previous.firstWhereOrNull((t) => t.id == nextTask.id);
+        if (nextTask.status.value == DownloadStatus.completed &&
+            (prevTask == null || prevTask.status.value != DownloadStatus.completed)) {
+          newlyCompleted = true;
+          if (!_completedTasksQueue.any((t) => t.id == nextTask.id)) {
+            _completedTasksQueue.add(nextTask);
+          }
+        }
+      }
+      if (newlyCompleted && _completedTasksQueue.isNotEmpty) {
+        _showCompletionNotification(_completedTasksQueue.last);
+      }
+    });
     
     return Scaffold(
       extendBody: true,
@@ -410,21 +451,21 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
                     _buildNavItem(
                       index: 0,
                       icon: Icons.public,
-                      label: 'Browser',
+                      label: 'Trình duyệt',
                       isSelected: tabIndex == 0,
                       badgeCount: detectedCount,
                     ),
                     _buildNavItem(
                       index: 1,
                       icon: Icons.file_download,
-                      label: 'Downloads',
+                      label: 'Tải xuống',
                       isSelected: tabIndex == 1,
                       badgeCount: activeDownloads,
                     ),
                     _buildNavItem(
                       index: 2,
                       icon: Icons.folder,
-                      label: 'Files',
+                      label: 'Tệp tin',
                       isSelected: tabIndex == 2,
                       badgeCount: 0,
                     ),
@@ -437,5 +478,189 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
       ),
     );
   }
-}
 
+  void _showCompletionNotification(DownloadTask task) {
+    _queueClearTimer?.cancel();
+    _queueClearTimer = Timer(const Duration(seconds: 11), () {
+      _completedTasksQueue.clear();
+    });
+
+    final int additionalCount = _completedTasksQueue.length - 1;
+    final String displayText = additionalCount > 0
+        ? 'Đã tải xong: ${task.title}\nvà +$additionalCount video khác'
+        : 'Đã tải xong: ${task.title}';
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFF1E293B),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.only(bottom: 80, left: 16, right: 16),
+        padding: const EdgeInsets.all(16),
+        duration: const Duration(seconds: 10),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.check_circle, color: Color(0xFF10B981), size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    displayText,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _buildNotificationButton(
+                  icon: Icons.play_arrow,
+                  label: 'Phát',
+                  onTap: () {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    _completedTasksQueue.clear();
+                    if (task.filePath != null) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => PlayerScreen(
+                            filePath: task.filePath!,
+                            title: task.title,
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                _buildNotificationButton(
+                  icon: Icons.share,
+                  label: 'Chia sẻ',
+                  onTap: () {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    _completedTasksQueue.clear();
+                    if (task.filePath != null) {
+                      Share.shareXFiles([XFile(task.filePath!)], text: task.title);
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                _buildNotificationButton(
+                  icon: Icons.lock,
+                  label: 'Bảo mật',
+                  onTap: () async {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    final subscription = ref.read(subscriptionProvider);
+                    if (FeatureGate.canUseVault(subscription)) {
+                      if (task.filePath != null) {
+                        final file = File(task.filePath!);
+                        if (await file.exists()) {
+                          final pinConfigured = await VaultService.hasPin();
+                          if (pinConfigured) {
+                            showDialog(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                backgroundColor: const Color(0xFF1E293B),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                title: const Text('Di chuyển vào Vault', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                content: const Text(
+                                  'Di chuyển vào Vault sẽ mã hóa video và xóa bản công khai khỏi Files.',
+                                  style: TextStyle(color: Colors.white70),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
+                                  ),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF06B6D4),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    ),
+                                    onPressed: () {
+                                      Navigator.pop(ctx);
+                                      _completedTasksQueue.clear();
+                                      _moveFileToVaultDirectly(context, file);
+                                    },
+                                    child: const Text('Di chuyển', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                                  ),
+                                ],
+                              ),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Vui lòng vào Cài đặt để thiết lập mã PIN cho Thư mục bảo mật trước.')),
+                            );
+                          }
+                        }
+                      }
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Tính năng bảo mật Vault yêu cầu kích hoạt VIP/Pro.')),
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNotificationButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF334155), width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: const Color(0xFF06B6D4)),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _moveFileToVaultDirectly(BuildContext context, File file) async {
+    try {
+      await VaultService.moveToVault(file);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đã di chuyển video vào Thư mục bảo mật thành công!')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Không thể mã hóa file: $e')),
+      );
+    }
+  }
+}

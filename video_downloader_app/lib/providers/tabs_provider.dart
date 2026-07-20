@@ -64,6 +64,42 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
   /// Alias for ActiveTabIdProvider setter — convenience method
   void setActiveTab(String id) {
     ref.read(activeTabIdProvider.notifier).setActive(id);
+    state = state.map((t) {
+      if (t.id == id) {
+        t.lastUsed = DateTime.now();
+        if (t.isSuspended) {
+          t.isSuspended = false;
+        }
+      }
+      return t;
+    }).toList();
+  }
+
+  void suspendBackgroundTabs() {
+    final activeId = ref.read(activeTabIdProvider);
+    final inactiveTabs = state.where((t) => t.id != activeId && !t.isSuspended).toList()
+      ..sort((a, b) => a.lastUsed.compareTo(b.lastUsed));
+
+    if (inactiveTabs.isNotEmpty) {
+      final oldest = inactiveTabs.first;
+      state = state.map((t) {
+        if (t.id == oldest.id) {
+          t.isSuspended = true;
+          t.controller = null;
+        }
+        return t;
+      }).toList();
+    }
+  }
+
+  void restoreTab(String id) {
+    state = state.map((t) {
+      if (t.id == id) {
+        t.isSuspended = false;
+        t.lastUsed = DateTime.now();
+      }
+      return t;
+    }).toList();
   }
 
   /// Returns the WebViewController for a given tab, if available

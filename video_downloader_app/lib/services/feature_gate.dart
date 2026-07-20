@@ -112,6 +112,7 @@ class FeatureGate {
   static bool showAds(SubscriptionState s) {
     if (s.isPro) return false;
     if (s.isInFreeTrial) return false;
+    if (s.hasRewardedUnlock && !s.isRewardedUnlockExpired) return false;
     return true;
   }
   
