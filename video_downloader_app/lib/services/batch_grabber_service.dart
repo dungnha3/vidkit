@@ -180,7 +180,7 @@ class BatchGrabberService {
       })();
     ''').then((result) {
       if (result != null) {
-        completer.complete(BatchScanResult.fromJson(result));
+        completer.complete(BatchScanResult.fromJson(Map<String, dynamic>.from(result as Map)));
       } else {
         completer.complete(BatchScanResult.empty());
       }
@@ -206,16 +206,16 @@ class BatchScanResult {
   factory BatchScanResult.fromJson(Map<String, dynamic> json) {
     return BatchScanResult(
       videos: (json['videos'] as List? ?? [])
-          .map((e) => MediaItem.fromJson(e, MediaType.video))
+          .map((e) => MediaItem.fromJson(Map<String, dynamic>.from(e as Map), MediaType.video))
           .toList(),
       images: (json['images'] as List? ?? [])
-          .map((e) => MediaItem.fromJson(e, MediaType.image))
+          .map((e) => MediaItem.fromJson(Map<String, dynamic>.from(e as Map), MediaType.image))
           .toList(),
       audio: (json['audio'] as List? ?? [])
-          .map((e) => MediaItem.fromJson(e, MediaType.audio))
+          .map((e) => MediaItem.fromJson(Map<String, dynamic>.from(e as Map), MediaType.audio))
           .toList(),
       links: (json['links'] as List? ?? [])
-          .map((e) => MediaItem.fromJson(e, MediaType.link))
+          .map((e) => MediaItem.fromJson(Map<String, dynamic>.from(e as Map), MediaType.link))
           .toList(),
     );
   }
@@ -249,18 +249,18 @@ class MediaItem {
 
   factory MediaItem.fromJson(Map<String, dynamic> json, MediaType defaultType) {
     return MediaItem(
-      url: json['url'] ?? '',
-      title: json['title'] ?? 'Untitled',
+      url: json['url']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Untitled',
       type: MediaType.values.firstWhere(
-        (e) => e.name == (json['type'] ?? defaultType.name),
+        (e) => e.name == (json['type']?.toString() ?? defaultType.name),
         orElse: () => defaultType,
       ),
-      mimeType: json['type'],
-      width: json['width'],
-      height: json['height'],
+      mimeType: json['type']?.toString(),
+      width: json['width'] is int ? json['width'] as int : int.tryParse(json['width']?.toString() ?? ''),
+      height: json['height'] is int ? json['height'] as int : int.tryParse(json['height']?.toString() ?? ''),
       duration: (json['duration'] as num?)?.toDouble(),
-      poster: json['poster'],
-      isHLS: json['isHLS'] ?? false,
+      poster: json['poster']?.toString(),
+      isHLS: json['isHLS'] == true || json['isHLS']?.toString().toLowerCase() == 'true',
     );
   }
   final String url;

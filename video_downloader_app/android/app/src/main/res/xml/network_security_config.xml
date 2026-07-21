@@ -4,12 +4,6 @@
         <domain includeSubdomains="true">api.videodownload.app</domain>
         <domain includeSubdomains="true">your-backend-domain.com</domain>
 
-        <!-- Certificate pinning for backend API -->
-        <pin-set expiration="2026-12-31">
-            <!-- Add your actual SHA-256 pins here -->
-            <!-- <pin algorithm="SHA-256">BASE64_ENCODED_SHA256_PIN</pin> -->
-            <!-- <pin algorithm="SHA-256">BASE64_ENCODED_SHA256_BACKUP_PIN</pin> -->
-        </pin-set>
 
         <!-- Trust system CAs + our pins -->
         <trust-anchors>

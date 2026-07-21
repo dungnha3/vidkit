@@ -415,12 +415,12 @@ class _FileDetailScreenState extends State<FileDetailScreen> {
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'rename',
                 child: Row(
                   children: [
                     Icon(Icons.edit_outlined, color: onSurfaceSubColor, size: 18),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Text('Đổi tên tệp', style: TextStyle(color: onSurfaceColor)),
                   ],
                 ),

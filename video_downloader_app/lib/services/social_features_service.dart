@@ -408,12 +408,12 @@ class PlaylistService {
         for (final item in decoded) {
           final map = item as Map<String, dynamic>;
           _playlists.add(Playlist(
-            id: map['id'],
-            name: map['name'],
-            description: map['description'],
-            videoPaths: List<String>.from(map['videoPaths'] ?? []),
-            createdAt: DateTime.parse(map['createdAt']),
-            updatedAt: DateTime.parse(map['updatedAt']),
+            id: map['id']?.toString() ?? '',
+            name: map['name']?.toString() ?? '',
+            description: map['description']?.toString(),
+            videoPaths: List<String>.from(map['videoPaths'] as Iterable? ?? []),
+            createdAt: DateTime.parse(map['createdAt']?.toString() ?? DateTime.now().toIso8601String()),
+            updatedAt: DateTime.parse(map['updatedAt']?.toString() ?? DateTime.now().toIso8601String()),
           ));
         }
         debugPrint('Loaded ${_playlists.length} playlists');

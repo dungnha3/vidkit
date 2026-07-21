@@ -5,7 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:video_downloader_app/features/player/player_screen.dart';
 import 'package:video_downloader_app/services/vault_security_service.dart';
 import 'package:video_downloader_app/services/vault_service.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
 
 class VaultScreen extends StatefulWidget {
   const VaultScreen({super.key});
@@ -49,17 +49,17 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver, 
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(
+      builder: (context) => Center(
         child: Card(
-          color: Color(0xFF151B2C),
+          color: const Color(0xFF151B2C),
           child: Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(color: Color(0xFFFF3B30)),
-                SizedBox(height: 16),
-                Text(AppLocalizations.of(context)!.vaultDecrypting, style: TextStyle(color: Colors.white)),
+                const CircularProgressIndicator(color: Color(0xFFFF3B30)),
+                const SizedBox(height: 16),
+                Text(AppLocalizations.of(context)!.vaultDecrypting, style: const TextStyle(color: Colors.white)),
               ],
             ),
           ),

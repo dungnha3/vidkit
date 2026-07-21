@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_downloader_app/core/providers/theme_provider.dart';
 import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
+import 'package:video_downloader_app/app.dart';
 import 'package:video_downloader_app/features/onboarding/onboarding_screen.dart';
 import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/main.dart'; // Để chuyển hướng sang MainShell
@@ -40,7 +41,7 @@ class _SplashScreenWidgetState extends ConsumerState<SplashScreenWidget> with Si
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) => 
-            isOnboardingCompleted ? const MainShell() : const OnboardingScreen(),
+            isOnboardingCompleted ? MainShell() : OnboardingScreen(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
         },

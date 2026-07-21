@@ -528,3 +528,7 @@ extension _FirstWhereOrNull<T> on List<T> {
   }
 }
 
+final activeDownloadsCountProvider = Provider<int>((ref) {
+  final list = ref.watch(downloadsListProvider);
+  return list.where((t) => t.status.value == DownloadStatus.running || t.status.value == DownloadStatus.starting).length;
+});

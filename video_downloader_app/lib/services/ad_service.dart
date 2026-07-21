@@ -63,6 +63,33 @@ class AdService {
       debugPrint('🚀 Using PRODUCTION AdMob IDs');
     }
 
+    // Request UMP Consent (Required for EEA users)
+    final params = ConsentRequestParameters();
+    ConsentInformation.instance.requestConsentInfoUpdate(
+      params,
+      () async {
+        if (await ConsentInformation.instance.isConsentFormAvailable()) {
+          ConsentForm.loadConsentForm(
+            (ConsentForm consentForm) async {
+              final status = await ConsentInformation.instance.getConsentStatus();
+              if (status == ConsentStatus.required) {
+                consentForm.show((formError) {
+                  // Consent gathering completed.
+                });
+              }
+            },
+            (formError) {
+              debugPrint('ConsentForm Error: $formError');
+            },
+          );
+        }
+      },
+      (formError) {
+        debugPrint('ConsentInfoUpdate Error: $formError');
+      },
+    );
+
+    // Initialize Mobile Ads regardless of consent status (AdMob SDK handles it internally based on user's choice)
     await MobileAds.instance.initialize();
     await _loadLastInterstitialTime();
     _isInitialized = true;

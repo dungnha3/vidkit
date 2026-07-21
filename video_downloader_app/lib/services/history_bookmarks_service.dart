@@ -87,8 +87,8 @@ class HistoryBookmarksService {
     final jsonString = prefs.getString(_historyKey) ?? '[]';
     
     try {
-      final List<dynamic> jsonList = jsonDecode(jsonString);
-      return jsonList.map((e) => HistoryItem.fromJson(e)).toList();
+      final List<dynamic> jsonList = jsonDecode(jsonString) as List<dynamic>;
+      return jsonList.map((e) => HistoryItem.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     } catch (e) {
       debugPrint('Error parsing history: $e');
       return [];
@@ -144,8 +144,8 @@ class HistoryBookmarksService {
     final jsonString = prefs.getString(_bookmarksKey) ?? '[]';
     
     try {
-      final List<dynamic> jsonList = jsonDecode(jsonString);
-      return jsonList.map((e) => BookmarkItem.fromJson(e)).toList();
+      final List<dynamic> jsonList = jsonDecode(jsonString) as List<dynamic>;
+      return jsonList.map((e) => BookmarkItem.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     } catch (e) {
       debugPrint('Error parsing bookmarks: $e');
       return [];
@@ -220,14 +220,14 @@ class HistoryBookmarksService {
       
       if (data['history'] != null) {
         final history = (data['history'] as List)
-            .map((e) => HistoryItem.fromJson(e))
+            .map((e) => HistoryItem.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
         await _saveHistory(history);
       }
       
       if (data['bookmarks'] != null) {
         final bookmarks = (data['bookmarks'] as List)
-            .map((e) => BookmarkItem.fromJson(e))
+            .map((e) => BookmarkItem.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
         await _saveBookmarks(bookmarks);
       }

@@ -131,7 +131,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           curve: Curves.easeInOut,
                         );
                       },
-                      child: const Text(
+                      child: Text(
                         'Bỏ qua',
                         style: TextStyle(color: isDark ? Colors.white54 : Colors.black54, fontSize: 14, fontFamily: 'Manrope'),
                       ),
@@ -196,7 +196,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         Text(
                           slide.description,
                           style: TextStyle(
-                            color: isDark ? Colors.white64 : Colors.black54,
+                            color: isDark ? Colors.white60 : Colors.black54,
                             fontSize: 14,
                             height: 1.5,
                             fontFamily: 'Manrope',
@@ -377,5 +377,19 @@ Giao dịch được xử lý qua Google Play. Chúng tôi không lưu thông ti
 7. Không bán dữ liệu
 Chúng tôi không yêu cầu tài khoản và không bán dữ liệu cá nhân. Một số dữ liệu kỹ thuật ẩn danh có thể được xử lý bởi các dịch vụ bên thứ ba (Firebase, AdMob, RevenueCat) để cải thiện độ ổn định và thanh toán.
 ''';
+}
+
+class OnboardingSlideData {
+  final String title;
+  final String description;
+  final IconData icon;
+  final List<Color> gradientColors;
+
+  OnboardingSlideData({
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.gradientColors,
+  });
 }
 

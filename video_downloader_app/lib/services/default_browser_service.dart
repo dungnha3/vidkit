@@ -14,19 +14,4 @@ class DefaultBrowserService {
   }
 }
 
-// TODO: Implement the native Kotlin side in MainActivity.kt
-//
-// override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
-//     super.configureFlutterEngine(flutterEngine)
-//     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.video_downloader_app/default_browser").setMethodCallHandler {
-//         call, result ->
-//         if (call.method == "openDefaultBrowserSettings") {
-//             val intent = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-//             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-//             startActivity(intent)
-//             result.success(null)
-//         } else {
-//             result.notImplemented()
-//         }
-//     }
-// }
+// Native Kotlin implementation is in MainActivity.kt

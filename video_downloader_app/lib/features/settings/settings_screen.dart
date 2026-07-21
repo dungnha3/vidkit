@@ -19,7 +19,8 @@ import 'package:video_downloader_app/services/feature_gate.dart';
 import 'package:video_downloader_app/widgets/feedback_dialog.dart';
 import 'package:video_downloader_app/widgets/flat_ui.dart';
 import 'package:video_downloader_app/core/providers/locale_provider.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/services/settings_service.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -992,7 +993,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.between,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

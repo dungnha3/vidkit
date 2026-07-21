@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:ui';
+import 'dart:io';
+import 'package:collection/collection.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-
+import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +32,7 @@ import 'package:video_downloader_app/features/settings/settings_screen.dart';
 import 'package:video_downloader_app/features/settings/subscription_screen.dart';
 import 'package:video_downloader_app/services/clipboard_service.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
+import 'package:video_downloader_app/services/vault_service.dart';
 
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});

@@ -7,7 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:video_downloader_app/features/downloads/file_detail_screen.dart';
 import 'package:video_downloader_app/features/player/player_screen.dart';
 import 'package:video_downloader_app/features/security/vault_screen.dart';
-import 'package:video_downloader_app/features/security/vault_screen.dart';
+import 'package:video_downloader_app/features/security/fake_vault_screen.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/services/audio_extractor.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
@@ -209,7 +209,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 if (isDecoy) {
                   if (context.mounted) {
                     Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const FakeVaultScreen()),
+                      MaterialPageRoute(builder: (_) => FakeVaultScreen()),
                     );
                   }
                   return;
@@ -220,7 +220,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 if (isReal) {
                   if (context.mounted) {
                     Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const VaultScreen()),
+                      MaterialPageRoute(builder: (_) => VaultScreen()),
                     );
                   }
                 } else {
@@ -428,7 +428,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
             child: const Text('Hủy'),
             onPressed: () => Navigator.of(context).pop(),
           ),
-                try {
+          TextButton(
+            child: const Text('Xóa', style: TextStyle(color: Colors.red)),
+            onPressed: () {
+              try {
                 file.deleteSync();
                 _loadFiles();
               } catch (e) {
@@ -537,12 +540,17 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                       color: Colors.white38,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                        ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

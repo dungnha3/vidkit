@@ -9,6 +9,7 @@ import 'package:video_downloader_app/features/browser/providers/bookmarks_provid
 import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/features/browser/providers/tabs_provider.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
+import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/models/tab_instance.dart';
@@ -721,7 +722,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
                   if (isStartPage) {
                     // Do nothing
                   } else {
-                    _goHome();
+                    ref.read(tabsProvider.notifier).addTab();
                   }
                 },
                 child: Container(
@@ -872,7 +873,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
                               style: const TextStyle(
                                 color: Color(0xFF090D14),
                                 fontSize: 8,
-                                fontWeight: FontWeight.extrabold,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
@@ -928,14 +929,6 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
             ),
           ),
         const RunningDownloadsProgressBar(),
-      ],
-    );
-  }   () => _showMainMenu(),
-              ),
-            ],
-          ),
-        ),
-        const void void RunningDownloadsProgressBar(),
       ],
     );
   }
@@ -1428,9 +1421,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
                       height: 1.5,
                     ),
                   ),
+                ],
+              ),
+            ),
             const SizedBox(height: 24),
-            
-            // Quick Actions
             Wrap(
               spacing: 12,
               runSpacing: 12,
@@ -1440,7 +1434,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
                   label: 'Dán từ bộ nhớ tạm',
                   onTap: () async {
                     final clipboardText = await ClipboardService.getClipboardText();
-                    if (clipboardText.isNotEmpty) {
+                    if (clipboardText != null && clipboardText.isNotEmpty) {
                       _navigateToUrl(clipboardText);
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
