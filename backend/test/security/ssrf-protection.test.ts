@@ -1,14 +1,27 @@
-﻿import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import Fastify from 'fastify';
 import { extractRoute } from '../../src/api/extract.route.js';
 import type { FastifyInstance } from 'fastify';
+
+vi.mock('../../src/cache/redis.client.js', () => ({
+  redis: { ping: vi.fn() },
+  getCached: vi.fn(),
+}));
+vi.mock('../../src/queue/extract.queue.js', () => ({
+  extractQueue: { add: vi.fn(() => ({ id: 'mock-job-id' })), getJob: vi.fn(), getJobCounts: vi.fn() },
+  extractQueueEvents: {},
+  EXTRACT_QUEUE_NAME: 'extract',
+}));
+vi.mock('../../src/middleware/app-check.js', () => ({
+  verifyAppCheck: (request: any, reply: any, done: any) => done(),
+}));
 
 describe('SSRF Protection Tests', () => {
   let app: FastifyInstance;
 
   beforeAll(async () => {
     app = Fastify({ logger: false });
-    await app.register(extractRoute);
+    await app.register(extractRoute, { prefix: '/api/v1' });
     await app.ready();
   });
 

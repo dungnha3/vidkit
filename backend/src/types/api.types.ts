@@ -1,4 +1,4 @@
-﻿import { Type, type Static } from '@sinclair/typebox';
+import { Type, type Static } from '@sinclair/typebox';
 
 // FIXED: Added URL pattern validation and max length
 export const ExtractRequestSchema = Type.Object(
@@ -6,7 +6,6 @@ export const ExtractRequestSchema = Type.Object(
     url: Type.String({ 
       minLength: 1,
       maxLength: 2048,
-      pattern: '^https?://', // Only HTTP(S) URLs
     }),
     cookies: Type.Optional(Type.String()),
     referer: Type.Optional(Type.String()),

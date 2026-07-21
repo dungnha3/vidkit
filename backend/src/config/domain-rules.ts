@@ -1,7 +1,6 @@
 // This file's `resolveStrategy` logic is now handled by the Extractor Provider.
 // The domain blocklist is still valid and used.
 
-import type { ExtractionStrategy } from '../types/extract.types.js';
 
 /**
  * Default blocked domains per CORE_SYSTEM_SPEC.md policy gate.

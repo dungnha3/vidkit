@@ -54,10 +54,14 @@ class HistoryScreen extends ConsumerWidget {
                     final activeTabId = ref.read(activeTabIdProvider);
                     final webViewController = ref.read(webViewControllerProvider);
 
-                    if (webViewController != null) {
-                      webViewController.loadUrl(urlRequest: URLRequest(url: WebUri(item.url)));
-                    } else if (activeTabId != null) {
-                      ref.read(tabsProvider.notifier).updateUrl(activeTabId, item.url);
+                    if (activeTabId == null) {
+                      ref.read(tabsProvider.notifier).addTab(item.url);
+                    } else {
+                      if (webViewController != null) {
+                        webViewController.loadUrl(urlRequest: URLRequest(url: WebUri(item.url)));
+                      } else {
+                        ref.read(tabsProvider.notifier).updateUrl(activeTabId, item.url);
+                      }
                     }
                     Navigator.of(context).pop();
                   },

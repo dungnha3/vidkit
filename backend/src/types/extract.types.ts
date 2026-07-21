@@ -34,10 +34,14 @@ export interface ExtractPayload {
   formats: ExtractFormat[];
 }
 
-// Job data no longer needs a predefined strategy
+// Job data carries an optional strategy hint. If omitted the router falls back to html_parse.
 export interface ExtractJobData {
   url: string;
   host: string;
+  /**
+   * Optional strategy hint. If omitted the router falls back to html_parse.
+   */
+  strategy?: ExtractionStrategy;
   cookies?: string;
   referer?: string;
   userAgent?: string;

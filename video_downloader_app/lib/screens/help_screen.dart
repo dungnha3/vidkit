@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+
+class HelpScreen extends StatelessWidget {
+  const HelpScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: const Text(
+          'Cách tải video',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
+        ),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          children: [
+            _buildHelpCard(
+              context,
+              number: '01',
+              title: 'Duyệt website',
+              text: 'Tìm kiếm hoặc mở bất kỳ trang web nào trong trình duyệt.',
+              isDark: isDark,
+            ),
+            const SizedBox(height: 16),
+            _buildHelpCard(
+              context,
+              number: '02',
+              title: 'Phát video',
+              text: 'Phát nội dung bạn muốn lưu như khi dùng trình duyệt thông thường.',
+              isDark: isDark,
+            ),
+            const SizedBox(height: 16),
+            _buildHelpCard(
+              context,
+              number: '03',
+              title: 'Chọn tệp để tải',
+              text: 'Khi app phát hiện media hợp lệ, chạm Tải và chọn chất lượng phù hợp.',
+              isDark: isDark,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHelpCard(
+    BuildContext context, {
+    required String number,
+    required String title,
+    required String text,
+    required bool isDark,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.04),
+          width: 1.0,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            number,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).primaryColor,
+            ),
+          ),
+          const SizedBox(height: 28),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF717182),
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

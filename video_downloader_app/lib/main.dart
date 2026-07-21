@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -22,6 +23,7 @@ import 'screens/history_screen.dart';
 import 'screens/bookmarks_screen.dart';
 import 'screens/paste_and_download_screen.dart';
 import 'screens/vault_screen.dart';
+import 'screens/help_screen.dart';
 import 'providers/app_providers.dart';
 import 'services/clipboard_service.dart';
 import 'providers/tabs_provider.dart';
@@ -36,6 +38,26 @@ import 'package:collection/collection.dart';
 import 'config/env_config.dart';
 import 'services/ad_service.dart';
 import 'services/vault_security_service.dart';
+import 'package:workmanager/workmanager.dart';
+
+@pragma('vm:entry-point')
+void callbackDispatcher() {
+  Workmanager().executeTask((task, inputData) async {
+    try {
+      WidgetsFlutterBinding.ensureInitialized();
+      await FlutterDownloader.initialize(debug: false, ignoreSsl: false);
+      final tasks = await FlutterDownloader.loadTasks();
+      if (tasks != null) {
+        for (final t in tasks) {
+          if (t.status == DownloadTaskStatus.failed || t.status == DownloadTaskStatus.paused) {
+            await FlutterDownloader.resume(taskId: t.taskId);
+          }
+        }
+      }
+    } catch (_) {}
+    return Future.value(true);
+  });
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -111,6 +133,24 @@ Future<void> main() async {
       ignoreSsl: false,
     );
 
+    // Initialize Workmanager for automatic retry/resume downloads when connection restored
+    try {
+      await Workmanager().initialize(
+        callbackDispatcher,
+        isInDebugMode: kDebugMode,
+      );
+      await Workmanager().registerPeriodicTask(
+        "1",
+        "autoResumeFailedDownloads",
+        frequency: const Duration(minutes: 15),
+        constraints: Constraints(
+          networkType: NetworkType.connected,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Workmanager initialization error: $e');
+    }
+
     // Initialize Vault Security Service in background
     unawaited(VaultSecurityService.instance.initialize().catchError((e) {
       debugPrint('Vault Security initialization error: $e');
@@ -126,15 +166,27 @@ class MyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isOnboardingCompleted = ref.watch(onboardingCompletedProvider);
+    final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp(
       title: 'VideoDowload',
-      theme: ThemeData.dark().copyWith(
-        primaryColor: const Color(0xFFFF3B30),
-        scaffoldBackgroundColor: const Color(0xFF0B0F19),
-        colorScheme: const ColorScheme.dark().copyWith(
-          primary: const Color(0xFFFF3B30),
+      themeMode: themeMode,
+      theme: ThemeData.light().copyWith(
+        primaryColor: const Color(0xFF4F46E5),
+        scaffoldBackgroundColor: const Color(0xFFE7EBF2),
+        colorScheme: const ColorScheme.light().copyWith(
+          primary: const Color(0xFF4F46E5),
           secondary: const Color(0xFF06B6D4),
+          surface: Colors.white,
+        ),
+      ),
+      darkTheme: ThemeData.dark().copyWith(
+        primaryColor: const Color(0xFFA9BBFF),
+        scaffoldBackgroundColor: const Color(0xFF090D14),
+        colorScheme: const ColorScheme.dark().copyWith(
+          primary: const Color(0xFFA9BBFF),
+          secondary: const Color(0xFF06B6D4),
+          surface: const Color(0xFF101722),
         ),
       ),
       home: isOnboardingCompleted ? const MainShell() : const OnboardingScreen(),
@@ -145,6 +197,7 @@ class MyApp extends ConsumerWidget {
         '/history': (context) => const HistoryScreen(),
         '/bookmarks': (context) => const BookmarksScreen(),
         '/vault': (context) => const VaultScreen(),
+        '/help': (context) => const HelpScreen(),
       },
       onGenerateRoute: (settings) {
         if (settings.name == '/paste-download') {
@@ -279,7 +332,8 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
     required bool isSelected,
     required int badgeCount,
   }) {
-    const activeColor = Color(0xFF06B6D4);
+    const activeColor = Color(0xFFA9BBFF);
+    const inactiveColor = Color(0xFF717182);
     return GestureDetector(
       onTap: () => ref.read(tabIndexProvider.notifier).setIndex(index),
       behavior: HitTestBehavior.opaque,
@@ -294,26 +348,26 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
               children: [
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   decoration: BoxDecoration(
                     color: isSelected 
-                        ? activeColor.withOpacity(0.12) 
+                        ? const Color(0xFF1B2230) 
                         : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
                     icon,
-                    color: isSelected ? activeColor : const Color(0xFF94A3B8),
-                    size: 24,
+                    color: isSelected ? activeColor : inactiveColor,
+                    size: 20,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Text(
                   label,
                   style: TextStyle(
-                    color: isSelected ? activeColor : const Color(0xFF64748B),
+                    color: isSelected ? activeColor : inactiveColor,
                     fontSize: 10,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
@@ -329,7 +383,7 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: activeColor.withOpacity(0.4),
+                        color: activeColor.withOpacity(0.3),
                         blurRadius: 6,
                         spreadRadius: 1,
                       ),
@@ -343,7 +397,7 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
                     child: Text(
                       '$badgeCount',
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFF090D14),
                         fontSize: 9,
                         fontWeight: FontWeight.bold,
                       ),
@@ -388,88 +442,117 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
       }
     });
     
-    return Scaffold(
-      extendBody: true,
-      body: IndexedStack(
-        index: tabIndex,
-        children: [
-          Navigator(
-            key: _navKeys[0],
-            onGenerateRoute: (route) => MaterialPageRoute(
-              settings: route,
-              builder: (context) => const BrowserScreen(),
-            ),
-          ),
-          Navigator(
-            key: _navKeys[1],
-            onGenerateRoute: (route) => MaterialPageRoute(
-              settings: route,
-              builder: (context) => const DownloadsScreen(),
-            ),
-          ),
-          Navigator(
-            key: _navKeys[2],
-            onGenerateRoute: (route) => MaterialPageRoute(
-              settings: route,
-              builder: (context) => const FilesScreen(),
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.only(bottom: 12, left: 16, right: 16),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.4),
-                blurRadius: 16,
-                spreadRadius: 2,
-                offset: const Offset(0, 4),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+
+        // 0. Check if root navigator can pop (like settings/history screens)
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+          return;
+        }
+
+        // 1. Check if nested navigator can pop
+        final currentNavKey = _navKeys[tabIndex];
+        if (currentNavKey.currentState?.canPop() == true) {
+          currentNavKey.currentState?.pop();
+          return;
+        }
+
+        // 2. Check if webview can go back
+        if (tabIndex == 0) {
+          final activeTabId = ref.read(activeTabIdProvider);
+          if (activeTabId != null) {
+            final controller = ref.read(tabsProvider.notifier).getController(activeTabId);
+            if (controller != null && await controller.canGoBack()) {
+              controller.goBack();
+              return;
+            }
+          }
+        }
+
+        // 3. Switch back to browser tab if in downloads/files tab
+        if (tabIndex != 0) {
+          ref.read(tabIndexProvider.notifier).setIndex(0);
+          return;
+        }
+
+        // 4. Clean exit
+        SystemNavigator.pop();
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: IndexedStack(
+          index: tabIndex,
+          children: [
+            Navigator(
+              key: _navKeys[0],
+              onGenerateRoute: (route) => MaterialPageRoute(
+                settings: route,
+                builder: (context) => const BrowserScreen(),
               ),
-            ],
+            ),
+            Navigator(
+              key: _navKeys[1],
+              onGenerateRoute: (route) => MaterialPageRoute(
+                settings: route,
+                builder: (context) => const DownloadsScreen(),
+              ),
+            ),
+            Navigator(
+              key: _navKeys[2],
+              onGenerateRoute: (route) => MaterialPageRoute(
+                settings: route,
+                builder: (context) => const FilesScreen(),
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF101722).withOpacity(0.96),
+            border: Border(
+              top: BorderSide(
+                color: Colors.white.withOpacity(0.08),
+                width: 1.0,
+              ),
+            ),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                height: 68,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF151B2C).withOpacity(0.8),
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.08),
-                    width: 1.5,
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: SafeArea(
+                top: false,
+                child: Container(
+                  height: 72,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildNavItem(
+                        index: 0,
+                        icon: Icons.language,
+                        label: 'Duyệt web',
+                        isSelected: tabIndex == 0,
+                        badgeCount: detectedCount,
+                      ),
+                      _buildNavItem(
+                        index: 1,
+                        icon: Icons.download,
+                        label: 'Tải xuống',
+                        isSelected: tabIndex == 1,
+                        badgeCount: activeDownloads,
+                      ),
+                      _buildNavItem(
+                        index: 2,
+                        icon: Icons.video_library,
+                        label: 'Thư viện',
+                        isSelected: tabIndex == 2,
+                        badgeCount: 0,
+                      ),
+                    ],
                   ),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildNavItem(
-                      index: 0,
-                      icon: Icons.public,
-                      label: 'Trình duyệt',
-                      isSelected: tabIndex == 0,
-                      badgeCount: detectedCount,
-                    ),
-                    _buildNavItem(
-                      index: 1,
-                      icon: Icons.file_download,
-                      label: 'Tải xuống',
-                      isSelected: tabIndex == 1,
-                      badgeCount: activeDownloads,
-                    ),
-                    _buildNavItem(
-                      index: 2,
-                      icon: Icons.folder,
-                      label: 'Tệp tin',
-                      isSelected: tabIndex == 2,
-                      badgeCount: 0,
-                    ),
-                  ],
                 ),
               ),
             ),

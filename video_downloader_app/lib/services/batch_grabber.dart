@@ -70,7 +70,7 @@ class BatchGrabber {
       case 'image':
         return MediaType.image;
     }
-    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
+    final path = Uri.tryParse(url)?.path?.toLowerCase() ?? '';
     if (_imageExtensions.any(path.endsWith)) return MediaType.image;
     return MediaType.video;
   }

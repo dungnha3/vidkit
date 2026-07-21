@@ -7,7 +7,7 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
   @override
   List<TabInstance> build() => [];
 
-  void addTab([String url = 'https://www.google.com']) {
+  void addTab([String url = 'homepage']) {
     final newId = "tab_${++_tabCounter}";
     state = [
       ...state,

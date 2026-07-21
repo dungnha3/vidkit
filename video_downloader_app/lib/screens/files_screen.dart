@@ -8,6 +8,7 @@ import '../services/feature_gate.dart';
 import '../services/vault_service.dart';
 import '../services/vault_security_service.dart';
 import '../services/audio_extractor.dart';
+import '../services/social_features_service.dart';
 import '../services/thumbnail_service.dart';
 import '../widgets/micro_animations.dart';
 import 'fake_vault_screen.dart';
@@ -448,22 +449,35 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text(
-          'Tệp tin',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          'Thư viện',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.white, letterSpacing: -0.5),
         ),
-        backgroundColor: const Color(0xFF151B2C),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         actions: [
-          IconButton(icon: const Icon(Icons.refresh, size: 20), onPressed: _loadFiles),
+          Center(
+            child: Text(
+              '${_files.length} tệp',
+              style: const TextStyle(
+                color: Color(0xFF717182),
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           IconButton(
-            icon: const Icon(Icons.lock_outline, size: 20, color: Color(0xFFFF3B30)),
+            icon: Icon(Icons.lock_outline, size: 20, color: Theme.of(context).primaryColor),
             onPressed: _openSecureVault,
             tooltip: 'Thư mục bảo mật',
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: _loading
@@ -473,7 +487,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                       Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[700]),
+                      Icon(Icons.video_library_outlined, size: 64, color: Colors.grey[700]),
                       const SizedBox(height: 16),
                       Text('Chưa có tệp tin video nào',
                         style: TextStyle(color: Colors.grey[400], fontSize: 16, fontWeight: FontWeight.w500)),
@@ -494,14 +508,8 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                     ],
                   ),
                 )
-              : GridView.builder(
-                  padding: const EdgeInsets.all(16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.95,
-                  ),
+              : ListView.builder(
+                  padding: const EdgeInsets.only(left: 20, right: 20, top: 16, bottom: 110),
                   itemCount: _files.length,
                   itemBuilder: (context, i) {
                     final file = File(_files[i].path);
@@ -509,203 +517,243 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                     final size = stat.size / 1024 / 1024;
                     final filename = file.uri.pathSegments.last;
 
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1E293B),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF293244), width: 1),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    // Compute dynamic gradient color based on filename hash to keep it consistent
+                    final gradients = [
+                      const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                      const LinearGradient(colors: [Color(0xFF0D9488), Color(0xFF059669)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                      const LinearGradient(colors: [Color(0xFFDB2777), Color(0xFFE11D48)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                      const LinearGradient(colors: [Color(0xFF2563EB), Color(0xFF0284C7)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    ];
+                    final grad = gradients[filename.hashCode % gradients.length];
+
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Row(
                         children: [
-                          Expanded(
-                            child: Stack(
-                              children: [
-                                // Video frame placeholder
-                                InkWell(
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => FileDetailScreen(
-                                        file: file,
-                                        thumbnailPath: _thumbnails[file.path],
-                                        onFileChanged: _loadFiles,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Container(
-                                    width: double.infinity,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFF151B2C),
-                                      borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
-                                      child: Stack(
-                                        fit: StackFit.expand,
-                                        children: [
-                                          if (_thumbnails.containsKey(file.path))
-                                            Image.file(
-                                              File(_thumbnails[file.path]!),
-                                              fit: BoxFit.cover,
-                                            ),
-                                          Center(
-                                            child: Container(
-                                              padding: const EdgeInsets.all(4),
-                                              decoration: BoxDecoration(
-                                                color: Colors.black.withOpacity(0.5),
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: const Icon(Icons.play_arrow, size: 28, color: Colors.white),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
+                          // Poster geometry with gradient or thumbnail
+                          GestureDetector(
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => PlayerScreen(
+                                  filePath: file.path,
+                                  title: filename,
                                 ),
-                                // Quality Badge
-                                Positioned(
-                                  top: 8,
-                                  left: 8,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withOpacity(0.6),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: const Text(
-                                      'MP4',
-                                      style: TextStyle(color: Color(0xFF06B6D4), fontSize: 9, fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        filename,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 13, color: Color(0xFFF9FAFB), fontWeight: FontWeight.w600),
+                            child: Container(
+                              width: 110,
+                              height: 68,
+                              decoration: BoxDecoration(
+                                gradient: grad,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    if (_thumbnails.containsKey(file.path))
+                                      Image.file(
+                                        File(_thumbnails[file.path]!),
+                                        fit: BoxFit.cover,
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${size.toStringAsFixed(1)} MB',
-                                        style: const TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+                                    const Center(
+                                      child: Text(
+                                        '1080p',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
-                                    ],
-                                  ),
-                                ),
-                                PopupMenuButton<String>(
-                                  icon: const Icon(Icons.more_vert, size: 18, color: Color(0xFF9CA3AF)),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                  color: const Color(0xFF151B2C),
-                                  onSelected: (val) {
-                                    if (val == 'details') {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => FileDetailScreen(
-                                            file: file,
-                                            thumbnailPath: _thumbnails[file.path],
-                                            onFileChanged: _loadFiles,
+                                    ),
+                                    Positioned(
+                                      bottom: 4,
+                                      right: 6,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black.withOpacity(0.6),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: const Text(
+                                          'MP4',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 7,
+                                            fontWeight: FontWeight.bold,
                                           ),
                                         ),
-                                      );
-                                    } else if (val == 'play') {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => PlayerScreen(
-                                            filePath: file.path,
-                                            title: filename,
-                                          ),
-                                        ),
-                                      );
-                                    } else if (val == 'vault') {
-                                      _moveToVault(file);
-                                    } else if (val == 'extract') {
-                                      _extractAudio(file);
-                                    } else if (val == 'rename') {
-                                      _renameFile(file);
-                                    } else if (val == 'delete') {
-                                      _deleteFile(file);
-                                    }
-                                  },
-                                  itemBuilder: (context) => [
-                                    const PopupMenuItem(
-                                      value: 'details',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.info_outline, size: 18, color: Color(0xFF9CA3AF)),
-                                          SizedBox(width: 8),
-                                          Text('Chi tiết tệp', style: TextStyle(color: Color(0xFFF9FAFB))),
-                                        ],
-                                      ),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'play',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.play_arrow, size: 18, color: Color(0xFF9CA3AF)),
-                                          SizedBox(width: 8),
-                                          Text('Phát video', style: TextStyle(color: Color(0xFFF9FAFB))),
-                                        ],
-                                      ),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'vault',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.lock_outline, size: 18, color: Color(0xFFFF3B30)),
-                                          SizedBox(width: 8),
-                                          Text('Đưa vào Vault', style: TextStyle(color: Color(0xFFF9FAFB))),
-                                        ],
-                                      ),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'extract',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.audiotrack, size: 18, color: Color(0xFF9CA3AF)),
-                                          SizedBox(width: 8),
-                                          Text('Trích xuất âm thanh', style: TextStyle(color: Color(0xFFF9FAFB))),
-                                        ],
-                                      ),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'rename',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.edit_outlined, size: 18, color: Color(0xFF9CA3AF)),
-                                          SizedBox(width: 8),
-                                          Text('Đổi tên', style: TextStyle(color: Color(0xFFF9FAFB))),
-                                        ],
-                                      ),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'delete',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
-                                          SizedBox(width: 8),
-                                          Text('Xóa', style: TextStyle(color: Color(0xFFEF4444))),
-                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
-                              ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          
+                          // Title and Details (Middle section)
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () {
+                                _showFileDetailBottomSheet(
+                                  context,
+                                  file,
+                                  _thumbnails[file.path],
+                                );
+                              },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    filename,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${size.toStringAsFixed(1)} MB • Đã lưu',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      color: Color(0xFF717182),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert, size: 18, color: Color(0xFF717182)),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            color: const Color(0xFF101722),
+                            onSelected: (val) {
+                              if (val == 'details') {
+                                _showFileDetailBottomSheet(
+                                  context,
+                                  file,
+                                  _thumbnails[file.path],
+                                );
+                              } else if (val == 'play') {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PlayerScreen(
+                                      filePath: file.path,
+                                      title: filename,
+                                    ),
+                                  ),
+                                );
+                              } else if (val == 'vault') {
+                                _moveToVault(file);
+                              } else if (val == 'extract') {
+                                _extractAudio(file);
+                              } else if (val == 'rename') {
+                                _renameFile(file);
+                              } else if (val == 'delete') {
+                                _deleteFile(file);
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'details',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.info_outline, size: 18, color: Color(0xFF9CA3AF)),
+                                    SizedBox(width: 8),
+                                    Text('Chi tiết tệp', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'play',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.play_arrow, size: 18, color: Color(0xFF9CA3AF)),
+                                    SizedBox(width: 8),
+                                    Text('Phát video', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'vault',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.lock_outline, size: 18, color: Color(0xFFFF3B30)),
+                                    SizedBox(width: 8),
+                                    Text('Đưa vào Vault', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'extract',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.audiotrack, size: 18, color: Color(0xFF9CA3AF)),
+                                    SizedBox(width: 8),
+                                    Text('Trích xuất âm thanh', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'rename',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.edit_outlined, size: 18, color: Color(0xFF9CA3AF)),
+                                    SizedBox(width: 8),
+                                    Text('Đổi tên', style: TextStyle(color: Color(0xFFF9FAFB))),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                                    SizedBox(width: 8),
+                                    Text('Xóa', style: TextStyle(color: Color(0xFFEF4444))),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(width: 8),
+                          
+                          // Circular Play Button
+                          GestureDetector(
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => PlayerScreen(
+                                  filePath: file.path,
+                                  title: filename,
+                                ),
+                              ),
+                            ),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF101722),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withOpacity(0.04),
+                                  width: 1.0,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.play_arrow_rounded,
+                                size: 18,
+                                color: Theme.of(context).primaryColor,
+                              ),
                             ),
                           ),
                         ],
@@ -714,6 +762,197 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                   },
                 ),
     );
+  }
+
+  void _showFileDetailBottomSheet(BuildContext context, File file, String? thumbnailPath) {
+    final filename = file.uri.pathSegments.last;
+    final sizeBytes = file.existsSync() ? file.lengthSync() : 0;
+    final sizeString = _formatSize(sizeBytes);
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0F172A), // Slate 900
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)), // Bo góc 30px thời thượng
+      ),
+      isScrollControlled: true,
+      builder: (ctx) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).padding.bottom + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Thanh kéo
+              Center(
+                child: Container(
+                  width: 38, height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // File preview header
+              Row(
+                children: [
+                  Container(
+                    width: 76,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E293B),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: thumbnailPath != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.file(
+                              File(thumbnailPath),
+                              fit: BoxFit.cover,
+                            ),
+                          )
+                        : const Icon(Icons.video_library, color: Colors.white54, size: 24),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          filename,
+                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Manrope'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          sizeString,
+                          style: const TextStyle(color: Colors.white54, fontSize: 12, fontFamily: 'Manrope'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(color: Colors.white10, height: 32),
+
+              // Nút 1: Phát Video
+              _buildBottomSheetActionTile(
+                icon: Icons.play_arrow_rounded,
+                title: 'Phát video',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => PlayerScreen(
+                        filePath: file.path,
+                        title: filename,
+                      ),
+                    ),
+                  );
+                },
+              ),
+
+              // Nút 2: Trích xuất âm thanh
+              _buildBottomSheetActionTile(
+                icon: Icons.music_note_rounded,
+                title: 'Trích xuất âm thanh (M4A)',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _extractAudio(file);
+                },
+              ),
+
+              // Nút 3: Di chuyển vào Thư mục bảo mật
+              _buildBottomSheetActionTile(
+                icon: Icons.lock_outline_rounded,
+                title: 'Di chuyển vào thư mục bảo mật',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _moveToVault(file);
+                },
+              ),
+
+              // Nút 4: Đổi tên tệp
+              _buildBottomSheetActionTile(
+                icon: Icons.edit_outlined,
+                title: 'Đổi tên tệp',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _renameFile(file);
+                },
+              ),
+
+              // Nút 5: Chia sẻ tệp
+              _buildBottomSheetActionTile(
+                icon: Icons.share_outlined,
+                title: 'Chia sẻ tệp',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _shareFileDirect(file);
+                },
+              ),
+
+              // Nút 6: Xóa tệp (màu đỏ cảnh báo)
+              _buildBottomSheetActionTile(
+                icon: Icons.delete_outline_rounded,
+                title: 'Xóa tệp',
+                isDestructive: true,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _deleteFile(file);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBottomSheetActionTile({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    bool isDestructive = false,
+  }) {
+    final color = isDestructive ? const Color(0xFFEF4444) : Colors.white70;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      leading: Icon(icon, color: color, size: 22),
+      title: Text(
+        title,
+        style: TextStyle(color: color, fontSize: 14, fontWeight: isDestructive ? FontWeight.bold : FontWeight.normal, fontFamily: 'Manrope'),
+      ),
+      onTap: onTap,
+    );
+  }
+
+  Future<void> _shareFileDirect(File file) async {
+    final success = await SocialFeaturesService.instance.shareVideo(file.path);
+    if (!success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không thể chia sẻ tệp tin này.'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+    }
+  }
+
+  String _formatSize(int bytes) {
+    if (bytes <= 0) return '0 B';
+    const suffixes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var i = 0;
+    double size = bytes.toDouble();
+    while (size >= 1024 && i < suffixes.length - 1) {
+      size /= 1024;
+      i++;
+    }
+    return '${size.toStringAsFixed(1)} ${suffixes[i]}';
   }
 }
 

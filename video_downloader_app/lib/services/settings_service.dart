@@ -114,5 +114,62 @@ class SettingsService {
     final file = await _file('.copyright_accepted');
     await file.writeAsString(value.toString());
   }
+
+  static Future<String> getThemeMode() async {
+    final file = await _file('.theme_mode');
+    if (!await file.exists()) return 'system';
+    return await file.readAsString();
+  }
+
+  static Future<void> setThemeMode(String value) async {
+    final file = await _file('.theme_mode');
+    await file.writeAsString(value);
+  }
+
+  static Future<bool> isRecentSitesEnabled() async {
+    final file = await _file('.recent_sites_enabled');
+    if (!await file.exists()) return true;
+    return await file.readAsString() == 'true';
+  }
+
+  static Future<void> setRecentSitesEnabled(bool value) async {
+    final file = await _file('.recent_sites_enabled');
+    await file.writeAsString(value.toString());
+  }
+
+  static Future<bool> isWifiOnlyDownloadEnabled() async {
+    final file = await _file('.wifi_only_download');
+    if (!await file.exists()) return false;
+    return await file.readAsString() == 'true';
+  }
+
+  static Future<void> setWifiOnlyDownloadEnabled(bool value) async {
+    final file = await _file('.wifi_only_download');
+    await file.writeAsString(value.toString());
+  }
+
+  static Future<bool> isSaveToGalleryEnabled() async {
+    final file = await _file('.save_to_gallery');
+    if (!await file.exists()) return true;
+    return await file.readAsString() == 'true';
+  }
+
+  static Future<void> setSaveToGalleryEnabled(bool value) async {
+    final file = await _file('.save_to_gallery');
+    await file.writeAsString(value.toString());
+  }
+
+  static Future<String?> getCustomDownloadDir() async {
+    final file = await _file('.custom_download_dir');
+    if (!await file.exists()) return null;
+    final path = await file.readAsString();
+    if (path.trim().isEmpty) return null;
+    return path;
+  }
+
+  static Future<void> setCustomDownloadDir(String? path) async {
+    final file = await _file('.custom_download_dir');
+    await file.writeAsString(path ?? '');
+  }
 }
 

@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Environment Configuration
 /// 
@@ -13,12 +15,28 @@ class EnvConfig {
 
   EnvConfig._();
 
+  String _getEnv(String key, String defaultValue) {
+    try {
+      final val = dotenv.maybeGet(key);
+      if (val != null && val.isNotEmpty) {
+        return val;
+      }
+    } catch (e) {
+      // dotenv might not be initialized yet
+    }
+    return defaultValue;
+  }
+
   // ==========================================
   // ENVIRONMENT DETECTION
   // ==========================================
 
   /// Current environment (development, staging, production)
-  String get environment => const String.fromEnvironment('ENVIRONMENT', defaultValue: 'development');
+  String get environment {
+    final envVal = _getEnv('ENVIRONMENT', '');
+    if (envVal.isNotEmpty) return envVal;
+    return const String.fromEnvironment('ENVIRONMENT', defaultValue: 'development');
+  }
 
   bool get isDevelopment => environment == 'development';
   bool get isStaging => environment == 'staging';
@@ -34,6 +52,15 @@ class EnvConfig {
   /// Banner ad unit ID
   String getBannerAdUnitId() {
     if (isProduction) {
+      if (!kIsWeb) {
+        if (Platform.isAndroid) {
+          final envVal = _getEnv('ADMOB_BANNER_AD_UNIT_ID_ANDROID', '');
+          if (envVal.isNotEmpty) return envVal;
+        } else if (Platform.isIOS) {
+          final envVal = _getEnv('ADMOB_BANNER_AD_UNIT_ID_IOS', '');
+          if (envVal.isNotEmpty) return envVal;
+        }
+      }
       return const String.fromEnvironment('ADMOB_BANNER_ID', defaultValue: '');
     }
     return 'ca-app-pub-3940256099942544/6300978111'; // Test ID
@@ -42,6 +69,15 @@ class EnvConfig {
   /// Interstitial ad unit ID
   String getInterstitialAdUnitId() {
     if (isProduction) {
+      if (!kIsWeb) {
+        if (Platform.isAndroid) {
+          final envVal = _getEnv('ADMOB_INTERSTITIAL_AD_UNIT_ID_ANDROID', '');
+          if (envVal.isNotEmpty) return envVal;
+        } else if (Platform.isIOS) {
+          final envVal = _getEnv('ADMOB_INTERSTITIAL_AD_UNIT_ID_IOS', '');
+          if (envVal.isNotEmpty) return envVal;
+        }
+      }
       return const String.fromEnvironment('ADMOB_INTERSTITIAL_ID', defaultValue: '');
     }
     return 'ca-app-pub-3940256099942544/1033173712'; // Test ID
@@ -50,6 +86,15 @@ class EnvConfig {
   /// Rewarded ad unit ID
   String getRewardedAdUnitId() {
     if (isProduction) {
+      if (!kIsWeb) {
+        if (Platform.isAndroid) {
+          final envVal = _getEnv('ADMOB_REWARDED_AD_UNIT_ID_ANDROID', '');
+          if (envVal.isNotEmpty) return envVal;
+        } else if (Platform.isIOS) {
+          final envVal = _getEnv('ADMOB_REWARDED_AD_UNIT_ID_IOS', '');
+          if (envVal.isNotEmpty) return envVal;
+        }
+      }
       return const String.fromEnvironment('ADMOB_REWARDED_ID', defaultValue: '');
     }
     return 'ca-app-pub-3940256099942544/5224354917'; // Test ID
@@ -60,6 +105,15 @@ class EnvConfig {
   // ==========================================
 
   String getRevenueCatApiKey() {
+    if (!kIsWeb) {
+      if (Platform.isAndroid) {
+        final envVal = _getEnv('REVENUECAT_API_KEY_ANDROID', '');
+        if (envVal.isNotEmpty) return envVal;
+      } else if (Platform.isIOS) {
+        final envVal = _getEnv('REVENUECAT_API_KEY_IOS', '');
+        if (envVal.isNotEmpty) return envVal;
+      }
+    }
     if (isProduction) {
       return const String.fromEnvironment('REVENUECAT_API_KEY', defaultValue: '');
     }

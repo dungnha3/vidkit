@@ -22,8 +22,6 @@ class HistoryBookmarksService {
   
   static const String _historyKey = 'download_history_v2';
   static const String _bookmarksKey = 'bookmarks_v2';
-  static const String _syncEnabledKey = 'cloud_sync_enabled';
-  static const String _lastSyncKey = 'last_sync_timestamp';
   static const String _deviceIdKey = 'device_id';
 
   // ==========================================
@@ -192,43 +190,7 @@ class HistoryBookmarksService {
   // CLOUD SYNC (OPTIONAL)
   // ==========================================
 
-  /// Enable/disable cloud sync
-  Future<void> setCloudSyncEnabled(bool enabled) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_syncEnabledKey, enabled);
-  }
 
-  /// Check if cloud sync is enabled
-  Future<bool> isCloudSyncEnabled() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_syncEnabledKey) ?? false;
-  }
-
-  /// Sync with cloud (placeholder for future implementation)
-  Future<SyncResult> syncWithCloud() async {
-    // TODO: Implement actual cloud sync with Firebase/Backend
-    // For now, just return success
-    
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_lastSyncKey, DateTime.now().toIso8601String());
-    
-    return SyncResult(
-      success: true,
-      itemsSynced: 0,
-      lastSync: DateTime.now(),
-      error: null,
-    );
-  }
-
-  /// Get last sync timestamp
-  Future<DateTime?> getLastSyncTime() async {
-    final prefs = await SharedPreferences.getInstance();
-    final timestamp = prefs.getString(_lastSyncKey);
-    if (timestamp != null) {
-      return DateTime.parse(timestamp);
-    }
-    return null;
-  }
 
   // ==========================================
   // EXPORT/IMPORT
@@ -334,16 +296,16 @@ class HistoryItem {
   };
 
   String get formattedFileSize {
-    if (fileSize < 1024) return '\B';
-    if (fileSize < 1024 * 1024) return '\KB';
-    if (fileSize < 1024 * 1024 * 1024) return '\MB';
-    return '\GB';
+    if (fileSize < 1024) return '$fileSize B';
+    if (fileSize < 1024 * 1024) return '${(fileSize / 1024).toStringAsFixed(1)} KB';
+    if (fileSize < 1024 * 1024 * 1024) return '${(fileSize / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return '${(fileSize / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
   }
 
   String get formattedDuration {
     final minutes = duration.inMinutes;
     final seconds = duration.inSeconds % 60;
-    return '\m \s';
+    return '${minutes}phút ${seconds}giây';
   }
 
   HistoryItem copyWith({
@@ -435,23 +397,7 @@ class BookmarkItem {
   }
 }
 
-// ==========================================
-// SYNC RESULT MODELS
-// ==========================================
 
-class SyncResult {
-  final bool success;
-  final int itemsSynced;
-  final DateTime lastSync;
-  final String? error;
-
-  const SyncResult({
-    required this.success,
-    required this.itemsSynced,
-    required this.lastSync,
-    this.error,
-  });
-}
 
 class ImportResult {
   final bool success;
@@ -468,10 +414,10 @@ final historyBookmarksProvider = Provider<HistoryBookmarksService>((ref) {
   return HistoryBookmarksService.instance;
 });
 
-final historyProvider = FutureProvider<List<HistoryItem>>((ref) async {
+final syncHistoryProvider = FutureProvider<List<HistoryItem>>((ref) async {
   return await ref.watch(historyBookmarksProvider).getHistory();
 });
 
-final bookmarksProvider = FutureProvider<List<BookmarkItem>>((ref) async {
+final syncBookmarksProvider = FutureProvider<List<BookmarkItem>>((ref) async {
   return await ref.watch(historyBookmarksProvider).getBookmarks();
 });

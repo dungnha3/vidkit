@@ -100,63 +100,45 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
+      backgroundColor: const Color(0xFF090D14),
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Tải xuống', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
-            if (queued > 0)
-              Text(
-                '$running đang tải • $queued đang chờ',
-                style: const TextStyle(fontSize: 12, color: Color(0xFFA8B0BA)),
-              ),
-          ],
+        title: const Text(
+          'Tải xuống',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.white, letterSpacing: -0.5),
         ),
-        backgroundColor: const Color(0xFF151B2C),
-        elevation: 1,
+        backgroundColor: const Color(0xFF090D14),
+        elevation: 0,
         actions: [
-          if (downloads.isNotEmpty) ...[
-            IconButton(
-              icon: Icon(Icons.pause_circle_outline, color: hasRunning ? Colors.white : Colors.white24, size: 20),
-              onPressed: hasRunning ? () => ref.read(downloadsListProvider.notifier).pauseAll() : null,
-              tooltip: 'Tạm dừng tất cả',
+          TextButton(
+            onPressed: () => ref.read(tabIndexProvider.notifier).setIndex(0),
+            child: const Text(
+              'Duyệt web',
+              style: TextStyle(
+                color: Color(0xFFA9BBFF),
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
             ),
-            IconButton(
-              icon: Icon(Icons.play_circle_outline, color: hasPausedOrFailed ? Colors.white : Colors.white24, size: 20),
-              onPressed: hasPausedOrFailed ? () => ref.read(downloadsListProvider.notifier).resumeAll() : null,
-              tooltip: 'Tiếp tục tất cả',
-            ),
-          ],
-          IconButton(
-            icon: const Icon(Icons.chat_bubble_outline, color: Colors.white, size: 20),
-            onPressed: () => FeedbackDialog.show(context),
-            tooltip: 'Phản hồi',
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(
         children: [
-          // Quick action bar
+          // Quick actions grid matching Figma (Clipboard and Pause/Resume All)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: const BoxDecoration(
-              color: Color(0xFF111827),
-              border: Border(bottom: BorderSide(color: Color(0xFF1F2937), width: 1)),
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  _buildQuickActionChip(
-                    context,
-                    icon: Icons.content_paste_go,
-                    label: 'Tải từ Clipboard',
-                    enabled: true,
+            color: const Color(0xFF090D14),
+            padding: const EdgeInsets.only(left: 20, right: 20, top: 12, bottom: 20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildQuickActionCard(
+                    icon: Icons.assignment_outlined,
+                    title: 'Bộ nhớ tạm',
+                    sub: 'Tải liên kết vừa sao chép',
                     onTap: () async {
                       final text = await ClipboardService.getClipboardText();
-                      final hasUrl = text != null && ClipboardService.hasVideoUrl(text);
+                      final hasUrl = text.isNotEmpty && ClipboardService.hasVideoUrl(text);
                       Navigator.pushNamed(
                         context,
                         '/paste-download',
@@ -164,64 +146,93 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       );
                     },
                   ),
-                  const SizedBox(width: 8),
-                  _buildQuickActionChip(
-                    context,
-                    icon: Icons.play_arrow,
-                    label: 'Tiếp tục tất cả',
-                    enabled: hasPausedOrFailed,
-                    onTap: () => ref.read(downloadsListProvider.notifier).resumeAll(),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildQuickActionCard(
+                    icon: Icons.pause_circle_outline,
+                    title: hasRunning ? 'Tạm dừng tất cả' : 'Tiếp tục tất cả',
+                    sub: '$queued tác vụ đang chờ',
+                    onTap: () {
+                      if (hasRunning) {
+                        ref.read(downloadsListProvider.notifier).pauseAll();
+                      } else {
+                        ref.read(downloadsListProvider.notifier).resumeAll();
+                      }
+                    },
                   ),
-                  const SizedBox(width: 8),
-                  _buildQuickActionChip(
-                    context,
-                    icon: Icons.pause,
-                    label: 'Tạm dừng tất cả',
-                    enabled: hasRunning,
-                    onTap: () => ref.read(downloadsListProvider.notifier).pauseAll(),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
-          // IMPROVED: Queue info banner
-          if (queued > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: const Color(0xFF1E293B),
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline, color: Color(0xFF06B6D4), size: 20),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Tải tối đa 3 video cùng lúc. $queued video đang chờ...',
-                      style: const TextStyle(color: Color(0xFFA8B0BA), fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          
+          // Main list container
           Expanded(
             child: downloads.isEmpty
-                ? const Center(
+                ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.download_done_rounded, size: 64, color: Color(0xFF6B7280)),
-                        SizedBox(height: 16),
-                        const Text('Chưa có video nào đang tải', style: TextStyle(color: Color(0xFFA8B0BA), fontSize: 16)),
-                        const Text('Các tiến trình tải video của bạn sẽ xuất hiện tại đây.', style: TextStyle(color: Color(0xFF6B7280), fontSize: 14)),
+                        Container(
+                          padding: const EdgeInsets.all(28),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFA9BBFF).withOpacity(0.06),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFFA9BBFF).withOpacity(0.15),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.cloud_download_outlined,
+                            size: 64,
+                            color: Color(0xFFA9BBFF),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'Danh sách tải xuống trống',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 40),
+                          child: Text(
+                            'Các video bạn tải từ trình duyệt sẽ xuất hiện và được quản lý tại đây.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Color(0xFF717182),
+                              fontSize: 12,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   )
-                : ListView.builder(
-                    itemCount: downloads.length,
-                    itemBuilder: (context, index) {
-                      return _DownloadItem(task: downloads[index]);
-                    },
+                : ListView(
+                    padding: const EdgeInsets.only(bottom: 110, left: 20, right: 20),
+                    children: [
+                      // Active Downloads
+                      if (downloads.any((d) => d.status.value != DownloadStatus.completed)) ...[
+                        _buildSectionHeader('ĐANG TẢI', downloads.where((d) => d.status.value != DownloadStatus.completed).length),
+                        ...downloads
+                            .where((d) => d.status.value != DownloadStatus.completed)
+                            .map((d) => _DownloadItem(task: d)),
+                      ],
+                      // Completed Downloads
+                      if (downloads.any((d) => d.status.value == DownloadStatus.completed)) ...[
+                        _buildSectionHeader('HOÀN TẤT', downloads.where((d) => d.status.value == DownloadStatus.completed).length),
+                        ...downloads
+                            .where((d) => d.status.value == DownloadStatus.completed)
+                            .map((d) => _DownloadItem(task: d)),
+                      ],
+                    ],
                   ),
           ),
           if (showAds && _isBannerAdLoaded && _bannerAd != null)
@@ -236,45 +247,89 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     );
   }
 
-  Widget _buildQuickActionChip(
-    BuildContext context, {
+  Widget _buildQuickActionCard({
     required IconData icon,
-    required String label,
+    required String title,
+    required String sub,
     required VoidCallback onTap,
-    bool enabled = true,
   }) {
-    return InkWell(
-      onTap: enabled ? onTap : null,
-      borderRadius: BorderRadius.circular(8),
+    return GestureDetector(
+      onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: enabled ? const Color(0xFF1E293B) : const Color(0xFF151B2C).withOpacity(0.5),
-          borderRadius: BorderRadius.circular(8),
+          color: const Color(0xFF101722),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: enabled ? const Color(0xFF293244) : Colors.white12, 
-            width: 1,
+            color: Colors.white.withOpacity(0.04),
+            width: 1.0,
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              icon, 
-              size: 16, 
-              color: enabled ? const Color(0xFF06B6D4) : Colors.white30,
+              icon,
+              color: const Color(0xFFA9BBFF),
+              size: 20,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(height: 12),
             Text(
-              label,
-              style: TextStyle(
-                color: enabled ? Colors.white : Colors.white30,
+              title,
+              style: const TextStyle(
+                color: Colors.white,
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.bold,
               ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              sub,
+              style: const TextStyle(
+                color: Color(0xFF717182),
+                fontSize: 9,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String label, int count) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24, bottom: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.between,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              color: Color(0xFF717182),
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.5,
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1B2230),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '$count',
+              style: const TextStyle(
+                color: Color(0xFF717182),
+                fontSize: 9,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -434,130 +489,166 @@ class _DownloadItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ValueListenableBuilder<DownloadStatus>(
-      valueListenable: task.status,
-      builder: (context, status, _) {
-        final isCompleted = status == DownloadStatus.completed;
-        final isQueued = status == DownloadStatus.queued;
+    return Dismissible(
+      key: Key(task.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEF4444),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Icon(Icons.delete, color: Colors.white),
+      ),
+      onDismissed: (_) {
+        ref.read(downloadsListProvider.notifier).remove(task.id);
+      },
+      child: ValueListenableBuilder<DownloadStatus>(
+        valueListenable: task.status,
+        builder: (context, status, _) {
+          final isCompleted = status == DownloadStatus.completed;
+          final isQueued = status == DownloadStatus.queued;
 
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E293B).withOpacity(0.8),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isQueued 
-                  ? const Color(0xFFF59E0B).withOpacity(0.5) 
-                  : Colors.white.withOpacity(0.06),
-              width: isQueued ? 1.5 : 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0B0F19),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.05),
-                    width: 1,
-                  ),
-                ),
-                child: const Icon(Icons.movie, color: Color(0xFF06B6D4), size: 28),
+          return Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E293B).withOpacity(0.8),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isQueued 
+                    ? const Color(0xFFF59E0B).withOpacity(0.5) 
+                    : Colors.white.withOpacity(0.06),
+                width: isQueued ? 1.5 : 1,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.white),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0B0F19),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Colors.white.withOpacity(0.05),
+                      width: 1,
                     ),
-                    const SizedBox(height: 8),
-                    ValueListenableBuilder<double>(
-                      valueListenable: task.progress,
-                      builder: (context, progress, _) {
-                        return Column(
-                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (!isQueued)
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
-                                child: LinearProgressIndicator(
-                                  value: progress / 100,
-                                  backgroundColor: const Color(0xFF0B0F19),
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    isCompleted ? const Color(0xFF22C55E) : const Color(0xFF06B6D4),
+                  ),
+                  child: const Icon(Icons.movie, color: Color(0xFF06B6D4), size: 28),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        task.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.white),
+                      ),
+                      const SizedBox(height: 8),
+                      ValueListenableBuilder<double>(
+                        valueListenable: task.progress,
+                        builder: (context, progress, _) {
+                          return Column(
+                             crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (!isQueued)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: LinearProgressIndicator(
+                                    value: progress / 100,
+                                    backgroundColor: const Color(0xFF0B0F19),
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      isCompleted ? const Color(0xFF22C55E) : const Color(0xFF06B6D4),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            const SizedBox(height: 4),
-                            ValueListenableBuilder<String>(
-                              valueListenable: task.speed,
-                              builder: (context, speed, _) {
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _getStatusText(status, progress, speed),
-                                      style: TextStyle(
-                                        fontSize: 11, 
-                                        color: isQueued ? const Color(0xFFF59E0B) : const Color(0xFFA8B0BA),
+                              const SizedBox(height: 4),
+                              ValueListenableBuilder<String>(
+                                valueListenable: task.speed,
+                                builder: (context, speed, _) {
+                                  return Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _getStatusText(status, progress, speed),
+                                        style: TextStyle(
+                                          fontSize: 11, 
+                                          color: isQueued ? const Color(0xFFF59E0B) : const Color(0xFFA8B0BA),
+                                        ),
                                       ),
-                                    ),
-                                    if (isCompleted) ...[
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          _buildQuickAction(
-                                            context, 
-                                            Icons.play_arrow_rounded, 
-                                            'Xem', 
-                                            () => _openFile(context, task)
-                                          ),
-                                          const SizedBox(width: 8),
-                                          _buildQuickAction(
-                                            context, 
-                                            Icons.share_rounded, 
-                                            'Chia sẻ', 
-                                            () => _shareFile(context, task)
-                                          ),
-                                          const SizedBox(width: 8),
-                                          _buildQuickAction(
-                                            context, 
-                                            Icons.lock_outline, 
-                                            'Bảo mật', 
-                                            () => _moveToVault(context, ref, task)
-                                          ),
-                                        ],
-                                      ),
+                                      if (isCompleted) ...[
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            _buildQuickAction(
+                                              context, 
+                                              Icons.play_arrow_rounded, 
+                                              'Xem', 
+                                              () => _openFile(context, task)
+                                            ),
+                                            const SizedBox(width: 8),
+                                            _buildQuickAction(
+                                              context, 
+                                              Icons.share_rounded, 
+                                              'Chia sẻ', 
+                                              () => _shareFile(context, task)
+                                            ),
+                                            const SizedBox(width: 8),
+                                            _buildQuickAction(
+                                              context, 
+                                              Icons.lock_outline, 
+                                              'Bảo mật', 
+                                              () => _moveToVault(context, ref, task)
+                                            ),
+                                          ],
+                                        ),
+                                      ] else if (status == DownloadStatus.failed) ...[
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            _buildQuickAction(
+                                              context, 
+                                              Icons.refresh_rounded, 
+                                              'Thử lại', 
+                                              () => ref.read(downloadsListProvider.notifier).resume(task.id)
+                                            ),
+                                            const SizedBox(width: 8),
+                                            _buildQuickAction(
+                                              context, 
+                                              Icons.delete_outline_rounded, 
+                                              'Xóa', 
+                                              () => ref.read(downloadsListProvider.notifier).remove(task.id)
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ],
-                                  ],
-                                );
-                              },
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
+                                  );
+                                },
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                child: _buildStatusIcon(status),
-              ),
-            ],
-          ),
-        );
-      },
+                const SizedBox(width: 12),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: _buildStatusIcon(status),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

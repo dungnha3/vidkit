@@ -91,7 +91,7 @@ export async function extractWithYtdlp(
         if (nf) formats.push(nf);
       }
     } else if (json.url) {
-      const single = normalizeFormat({ url: json.url, ext: json.ext });
+      const single = normalizeFormat({ url: json.url, ...(json.ext ? { ext: json.ext } : {}) });
       if (single) formats.push(single);
     }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:dio/dio.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -136,6 +137,10 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
 
   // Receive port that listens for progress from flutter_downloader isolate
   final ReceivePort _port = ReceivePort();
+  
+  final Map<String, int> _totalSizes = {}; // Maps nativeTaskId -> total bytes
+  final Map<String, DateTime> _lastTimes = {}; // Maps nativeTaskId -> last callback time
+  final Map<String, double> _lastProgresses = {}; // Maps nativeTaskId -> last progress pct
 
   @override
   List<DownloadTask> build() {
@@ -194,6 +199,46 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       final pct = progress.toDouble();
       task.progress.value = pct;
       task.status.value = DownloadStatus.running;
+      
+      // Calculate download speed
+      final now = DateTime.now();
+      final lastTime = _lastTimes[nativeTaskId];
+      final lastPct = _lastProgresses[nativeTaskId] ?? 0.0;
+      final totalSize = _totalSizes[nativeTaskId];
+      
+      _lastTimes[nativeTaskId] = now;
+      _lastProgresses[nativeTaskId] = pct;
+      
+      if (lastTime != null) {
+        final elapsedMs = now.difference(lastTime).inMilliseconds;
+        if (elapsedMs > 500) { // Calculate speed at most every 500ms
+          final deltaPct = pct - lastPct;
+          if (deltaPct > 0) {
+            if (totalSize != null) {
+              final bytesDownloaded = (deltaPct / 100.0) * totalSize;
+              final bytesPerSec = (bytesDownloaded / elapsedMs) * 1000.0;
+              
+              // Format speed in MB/s or KB/s
+              String speedText;
+              if (bytesPerSec >= 1024 * 1024) {
+                speedText = '${(bytesPerSec / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+              } else if (bytesPerSec >= 1024) {
+                speedText = '${(bytesPerSec / 1024).toStringAsFixed(0)} KB/s';
+              } else {
+                speedText = '${bytesPerSec.toStringAsFixed(0)} B/s';
+              }
+              task.speed.value = speedText;
+            } else {
+              // Estimate speed based on percentage increase per second
+              final pctPerSec = (deltaPct / elapsedMs) * 1000.0;
+              task.speed.value = '${pctPerSec.toStringAsFixed(1)}%/s';
+            }
+          }
+        }
+      } else {
+        task.speed.value = 'Đang tải...';
+      }
+      
       _dao.update(task.id, pct, 'running', nativeTaskId: nativeTaskId);
     } else if (dlStatus == DownloadTaskStatus.complete) {
       task.progress.value = 100;
@@ -321,6 +366,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     }
     try {
       final dir = await _downloadDirectory();
+      final wifiOnly = ref.read(wifiOnlyDownloadProvider);
       if (!ref.mounted) return;
       final nativeTaskId = await FlutterDownloader.enqueue(
         url: task.url,
@@ -329,6 +375,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
         showNotification: true,
         openFileFromNotification: true,
         requiresStorageNotLow: false,
+        requiresWifi: wifiOnly,
       );
       if (!ref.mounted) return;
 
@@ -336,6 +383,19 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
         task.nativeTaskId = nativeTaskId;
         task.status.value = DownloadStatus.starting;
         await _dao.update(task.id, 0, 'starting', nativeTaskId: nativeTaskId);
+        
+        // Fetch content-length of the file in background for accurate speed calculation
+        unawaited(() async {
+          try {
+            final dio = Dio();
+            final response = await dio.head(task.url);
+            final contentLength = int.tryParse(response.headers.value('content-length') ?? '');
+            if (contentLength != null && contentLength > 0) {
+              _totalSizes[nativeTaskId] = contentLength;
+            }
+          } catch (_) {}
+        }());
+
         if (!ref.mounted) return;
         debugPrint('DownloadEngine: enqueued ${task.url} → nativeId=$nativeTaskId');
       } else {
@@ -353,6 +413,12 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   }
 
   Future<Directory> _downloadDirectory() async {
+    final customPath = await SettingsService.getCustomDownloadDir();
+    if (customPath != null) {
+      final customDir = Directory(customPath);
+      if (await customDir.exists()) return customDir;
+    }
+
     if (Platform.isAndroid) {
       // Use external storage downloads dir on Android
       final extDir = await getExternalStorageDirectory();
@@ -656,3 +722,100 @@ class AnalyticsEnabledNotifier extends Notifier<bool> {
 }
 
 final analyticsEnabledProvider = NotifierProvider<AnalyticsEnabledNotifier, bool>(AnalyticsEnabledNotifier.new);
+
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() {
+    _load();
+    return ThemeMode.system;
+  }
+
+  Future<void> _load() async {
+    final modeStr = await SettingsService.getThemeMode();
+    switch (modeStr) {
+      case 'light':
+        state = ThemeMode.light;
+        break;
+      case 'dark':
+        state = ThemeMode.dark;
+        break;
+      default:
+        state = ThemeMode.system;
+    }
+  }
+
+  Future<void> setMode(ThemeMode mode) async {
+    state = mode;
+    String modeStr;
+    switch (mode) {
+      case ThemeMode.light:
+        modeStr = 'light';
+        break;
+      case ThemeMode.dark:
+        modeStr = 'dark';
+        break;
+      default:
+        modeStr = 'system';
+    }
+    await SettingsService.setThemeMode(modeStr);
+  }
+}
+
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
+
+class RecentSitesEnabledNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    _load();
+    return true;
+  }
+
+  Future<void> _load() async {
+    state = await SettingsService.isRecentSitesEnabled();
+  }
+
+  Future<void> toggle(bool value) async {
+    state = value;
+    await SettingsService.setRecentSitesEnabled(value);
+  }
+}
+
+final recentSitesEnabledProvider = NotifierProvider<RecentSitesEnabledNotifier, bool>(RecentSitesEnabledNotifier.new);
+
+class WifiOnlyDownloadNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    _load();
+    return false;
+  }
+
+  Future<void> _load() async {
+    state = await SettingsService.isWifiOnlyDownloadEnabled();
+  }
+
+  Future<void> toggle(bool value) async {
+    state = value;
+    await SettingsService.setWifiOnlyDownloadEnabled(value);
+  }
+}
+
+final wifiOnlyDownloadProvider = NotifierProvider<WifiOnlyDownloadNotifier, bool>(WifiOnlyDownloadNotifier.new);
+
+class SaveToGalleryNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    _load();
+    return true;
+  }
+
+  Future<void> _load() async {
+    state = await SettingsService.isSaveToGalleryEnabled();
+  }
+
+  Future<void> toggle(bool value) async {
+    state = value;
+    await SettingsService.setSaveToGalleryEnabled(value);
+  }
+}
+
+final saveToGalleryProvider = NotifierProvider<SaveToGalleryNotifier, bool>(SaveToGalleryNotifier.new);

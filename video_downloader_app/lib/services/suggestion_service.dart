@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 
 class SuggestionService {
@@ -13,14 +14,19 @@ class SuggestionService {
       return [];
     }
 
-    // This is an unofficial, public API used by browsers like Firefox.
-    final url = 'http://suggestqueries.google.com/complete/search?client=firefox&q=';
+    final url = 'https://suggestqueries.google.com/complete/search?client=firefox&q=${Uri.encodeComponent(query)}';
 
     try {
       final response = await _dio.get(url);
-      if (response.statusCode == 200 && response.data is List) {
-        final data = response.data as List;
-        if (data.length > 1 && data[1] is List) {
+      if (response.statusCode == 200) {
+        dynamic data;
+        if (response.data is String) {
+          // If server returns application/x-suggestions+json, Dio treats it as String
+          data = jsonDecode(response.data as String);
+        } else {
+          data = response.data;
+        }
+        if (data is List && data.length > 1 && data[1] is List) {
           // The suggestions are in the second element of the root array.
           return List<String>.from(data[1]);
         }
@@ -28,7 +34,7 @@ class SuggestionService {
       return [];
     } catch (e) {
       // Silently fail, as suggestions are not critical.
-      print('Failed to fetch suggestions: ');
+      debugPrint('Failed to fetch suggestions: $e');
       return [];
     }
   }

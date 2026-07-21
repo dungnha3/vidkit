@@ -5,7 +5,7 @@ import type { ExtractJobData } from '../types/extract.types.js';
 export const EXTRACT_QUEUE_NAME = 'extract';
 
 export const extractQueue = new Queue<ExtractJobData>(EXTRACT_QUEUE_NAME, {
-  connection: redis,
+  connection: redis as any,
   defaultJobOptions: {
     attempts: 2,
     backoff: { type: 'exponential', delay: 2000 },
@@ -15,5 +15,5 @@ export const extractQueue = new Queue<ExtractJobData>(EXTRACT_QUEUE_NAME, {
 });
 
 export const extractQueueEvents = new QueueEvents(EXTRACT_QUEUE_NAME, {
-  connection: redis,
+  connection: redis as any,
 });

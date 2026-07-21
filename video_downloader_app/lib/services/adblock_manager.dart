@@ -12,14 +12,22 @@ class AdBlockRule {
   final String pattern;
 
   AdBlockRule(this.rawRule)
-      : isDomain = rawRule.startsWith('||') && rawRule.endsWith('^'),
+      : isDomain = rawRule.startsWith('||') || rawRule.startsWith('@@||') || (rawRule.startsWith('@@') && rawRule.contains('||')),
         isException = rawRule.startsWith('@@'),
         pattern = _extractPattern(rawRule);
 
   static String _extractPattern(String rule) {
-    if (rule.startsWith('@@||')) return rule.substring(4, rule.length - 1);
-    if (rule.startsWith('||')) return rule.substring(2, rule.length - 1);
-    if (rule.startsWith('@@')) return rule.substring(2);
+    if (rule.startsWith('@@||')) {
+      final end = rule.endsWith('^') ? rule.length - 1 : rule.length;
+      return rule.substring(4, end);
+    }
+    if (rule.startsWith('||')) {
+      final end = rule.endsWith('^') ? rule.length - 1 : rule.length;
+      return rule.substring(2, end);
+    }
+    if (rule.startsWith('@@')) {
+      return rule.substring(2);
+    }
     return rule;
   }
 
@@ -44,6 +52,10 @@ class AdBlockManager {
     receiveTimeout: const Duration(seconds: 10),
   ));
   List<AdBlockRule> _rules = [];
+  final Set<String> _blockedDomains = {};
+  final Set<String> _exceptionDomains = {};
+  final List<AdBlockRule> _pathRules = [];
+  final List<AdBlockRule> _exceptionPathRules = [];
   String _cssRules = '';
   bool _isInitialized = false;
 
@@ -99,11 +111,32 @@ class AdBlockManager {
           }
           
           if (trimmed.contains('##')) {
-            // CSS rule for hiding elements
-            cssRules.add(trimmed);
+            // CSS rule for hiding elements (limit to 1000 common rules to prevent page lag)
+            if (cssRules.length < 1000) {
+              cssRules.add(trimmed);
+            }
           } else {
             // Network rule for blocking requests
-            allRules.add(AdBlockRule(trimmed));
+            final rule = AdBlockRule(trimmed);
+            // Ignore extremely generic path rules like 'ad', 'ads', 'co' which block normal assets/pages
+            if (rule.isDomain || rule.isException || rule.pattern.length >= 6) {
+              if (allRules.length < 12000) {
+                allRules.add(rule);
+                if (rule.isDomain) {
+                  if (rule.isException) {
+                    _exceptionDomains.add(rule.pattern);
+                  } else {
+                    _blockedDomains.add(rule.pattern);
+                  }
+                } else {
+                  if (rule.isException) {
+                    _exceptionPathRules.add(rule);
+                  } else {
+                    _pathRules.add(rule);
+                  }
+                }
+              }
+            }
           }
         }
       } catch (e) {
@@ -173,23 +206,36 @@ class AdBlockManager {
   bool shouldBlockRequest(String url) {
     if (!_isInitialized) return false;
 
-    final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
+    final host = Uri.tryParse(url)?.host?.toLowerCase() ?? '';
     if (host.isEmpty) return false;
-    
-    final matchingRules = _rules.where((rule) => rule.matches(url, host)).toList();
-    if (matchingRules.isEmpty) return false;
 
-    // If there's an exception rule, don't block
-    if (matchingRules.any((rule) => rule.isException)) {
-      return false;
+    // 1. Check exception domains first (fast O(1) lookup)
+    if (_exceptionDomains.contains(host)) return false;
+    for (final exp in _exceptionDomains) {
+      if (host.endsWith('.$exp')) return false;
     }
-    
-    return true;
+
+    // 2. Check blocked domains (fast O(1) lookup)
+    if (_blockedDomains.contains(host)) return true;
+    for (final block in _blockedDomains) {
+      if (host.endsWith('.$block')) return true;
+    }
+
+    // 3. Check path exceptions
+    for (final rule in _exceptionPathRules) {
+      if (url.contains(rule.pattern)) return false;
+    }
+
+    // 4. Check path blocks
+    for (final rule in _pathRules) {
+      if (url.contains(rule.pattern)) return true;
+    }
+
+    return false;
   }
   
   /// Check if navigation to a URL should be blocked.
   bool shouldBlockNavigation(String url) {
-    // Re-use request blocking logic, but can be expanded for navigation-specific rules
     return shouldBlockRequest(url);
   }
 
@@ -244,8 +290,6 @@ class AdBlockManager {
     );
   }
   
-  /// Get all rules as InAppWebView ContentBlockers.
-  /// Caps total network rules at 49,999 to prevent WebView crashes on large lists.
   List<ContentBlocker> getContentBlockers() {
     if (!_isInitialized) return [];
 
@@ -259,7 +303,15 @@ class AdBlockManager {
 
     // Blocking rules
     for (final rule in networkRules) {
-      final filter = _makeSafeUrlFilter(rule.pattern);
+      String filter;
+      if (rule.isDomain) {
+        // Match host name boundaries to prevent matching text in paths
+        filter = '^https?://([a-zA-Z0-9-]+\\.)*' + RegExp.escape(rule.pattern) + '(:[0-9]+)?/.*';
+      } else {
+        if (rule.pattern.length < 6) continue;
+        filter = _makeSafeUrlFilter(rule.pattern);
+      }
+
       if (filter.isNotEmpty) {
         blockers.add(ContentBlocker(
           trigger: ContentBlockerTrigger(urlFilter: filter),
@@ -270,7 +322,14 @@ class AdBlockManager {
 
     // Exception (allow) rules
     for (final rule in exceptionRules) {
-      final filter = _makeSafeUrlFilter(rule.pattern);
+      String filter;
+      if (rule.isDomain) {
+        filter = '^https?://([a-zA-Z0-9-]+\\.)*' + RegExp.escape(rule.pattern) + '(:[0-9]+)?/.*';
+      } else {
+        if (rule.pattern.length < 6) continue;
+        filter = _makeSafeUrlFilter(rule.pattern);
+      }
+
       if (filter.isNotEmpty) {
         blockers.add(ContentBlocker(
           trigger: ContentBlockerTrigger(urlFilter: filter),

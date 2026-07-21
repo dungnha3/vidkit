@@ -720,7 +720,7 @@ class _FileDetailScreenState extends State<FileDetailScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 110),
           ],
         ),
       ),

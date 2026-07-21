@@ -42,7 +42,7 @@ export async function extractWithHtml(url: string, userAgent?: string): Promise<
       timeout: REQUEST_TIMEOUT_MS,
       maxContentLength: MAX_CONTENT_LENGTH,
       responseType: 'text',
-      headers: userAgent ? { 'user-agent': userAgent } : undefined,
+      ...(userAgent ? { headers: { 'user-agent': userAgent } } : {}),
       validateStatus: (s) => s >= 200 && s < 400,
     });
     html = res.data;

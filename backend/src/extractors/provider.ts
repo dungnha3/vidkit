@@ -43,7 +43,7 @@ setInterval(fetchLatestBundle, 1000 * 60 * 5); // every 5 minutes
 export async function getExtractorModule(domain: string): Promise<string | null> {
   let bundle = cache.get('latest');
   if (!bundle) {
-    bundle = await fetchLatestBundle();
+    bundle = (await fetchLatestBundle()) ?? undefined;
   }
   if (!bundle) return null;
 

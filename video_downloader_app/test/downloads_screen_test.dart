@@ -34,7 +34,7 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
       );
       await tester.pump();
 
-      expect(find.text('Chưa có video nào đang tải'), findsOneWidget);
+      expect(find.text('Danh sách tải xuống trống'), findsOneWidget);
     });
 
     testWidgets('should show running and completed items', (tester) async {

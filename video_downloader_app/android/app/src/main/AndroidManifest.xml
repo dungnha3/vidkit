@@ -93,6 +93,15 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <provider
+            android:name="vn.hunghd.flutterdownloader.CleanUpProvider"
+            android:authorities="${applicationId}.flutter_downloader.cleanup"
+            android:exported="false">
+            <meta-data
+                android:name="workManagerInit"
+                android:value="background" />
+        </provider>
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -2,7 +2,7 @@
 // directory into a single JSON file for easy distribution.
 // In a real CI/CD pipeline, this would run after tests and before deploy.
 
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,7 +15,7 @@ async function main() {
   const bundle = {
     version: `1.0.0-${Date.now()}`,
     createdAt: new Date().toISOString(),
-    modules: {} as Record<string, string>,
+    modules: {},
   };
 
   const files = await readdir(SRC_DIR);
@@ -35,7 +35,8 @@ async function main() {
   console.log('--- BUNDLE ---');
   console.log(JSON.stringify(bundle, null, 2));
   console.log(`\nWould write to: ${DEST_FILE}`);
-  // await writeFile(DEST_FILE, JSON.stringify(bundle), 'utf-8');
+  await mkdir(dirname(DEST_FILE), { recursive: true });
+  await writeFile(DEST_FILE, JSON.stringify(bundle), 'utf-8');
   console.log(`Successfully bundled ${Object.keys(bundle.modules).length} extractor modules.`);
 }
 

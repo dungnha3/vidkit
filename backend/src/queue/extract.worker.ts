@@ -1,8 +1,9 @@
-﻿import { Worker } from 'bullmq';
+import { Worker } from 'bullmq';
 import { redis } from '../cache/redis.client.js';
 import { EXTRACT_QUEUE_NAME } from './extract.queue.js';
 import { getExtractorModule } from '../extractors/provider.js';
 import { runInSandbox } from '../extractors/sandbox.js';
+import { setCached } from '../cache/redis.client.js';
 import { logger } from '../logger.js';
 import type { ExtractJobData } from '../types/extract.types.js';
 
@@ -47,7 +48,7 @@ export const extractWorker = new Worker<ExtractJobData>(
       throw err;
     }
   },
-  { connection: redis, concurrency: HARD_CONCURRENCY },
+  { connection: redis as never, concurrency: HARD_CONCURRENCY },
 );
 
 extractWorker.on('error', (err) => {

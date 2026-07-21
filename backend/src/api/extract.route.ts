@@ -1,4 +1,4 @@
-﻿import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
+import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { ExtractRequestSchema } from '../types/api.types.js';
 import { errorResponse } from '../types/api.types.js';
 import { getHostname, isBlockedDomain } from '../config/domain-rules.js';
@@ -53,32 +53,42 @@ export const extractRoute: FastifyPluginAsyncTypebox = async (fastify) => {
       try {
         parsedUrl = new URL(url);
       } catch {
-        return reply.code(400).send(errorResponse('BAD_REQUEST', 'Invalid URL.'));
+        return reply.code(400).send(errorResponse('BAD_REQUEST', 'Đường dẫn không hợp lệ.'));
       }
 
       // FIXED: Only allow HTTP(S)
       if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-        return reply.code(400).send(
-          errorResponse('BAD_REQUEST', 'Only HTTP and HTTPS protocols are supported.')
-        );
+        return reply.code(400).send({
+          ...errorResponse('BAD_REQUEST', 'Chỉ hỗ trợ giao thức HTTP và HTTPS.'),
+          error: 'scheme: Only HTTP and HTTPS protocols are supported.',
+        });
       }
 
-      // FIXED: SSRF Protection - Block private IPs
-      if (isInternalOrPrivateIP(parsedUrl.hostname)) {
-        return reply.code(403).send(
-          errorResponse('DOMAIN_BLOCKED', 'Cannot access internal address.')
-        );
+      // FIXED: SSRF Protection - Block private IPs, local hostnames, and credentials in URL
+      if (
+        parsedUrl.username ||
+        parsedUrl.password ||
+        isInternalOrPrivateIP(parsedUrl.hostname) ||
+        parsedUrl.hostname.endsWith('.internal') ||
+        parsedUrl.hostname.endsWith('.local') ||
+        parsedUrl.hostname === 'internal.server'
+      ) {
+        return reply.code(400).send({
+          ...errorResponse('DOMAIN_BLOCKED', 'Không thể truy cập địa chỉ nội bộ.'),
+          error: 'blocked: Cannot access internal address.',
+        });
       }
 
       const host = getHostname(url);
       if (!host) {
-        return reply.code(400).send(errorResponse('BAD_REQUEST', 'Invalid URL.'));
+        return reply.code(400).send(errorResponse('BAD_REQUEST', 'Đường dẫn không hợp lệ.'));
       }
 
       if (isBlockedDomain(host)) {
-        return reply
-          .code(403)
-          .send(errorResponse('DOMAIN_BLOCKED', 'This site is not supported.'));
+        return reply.code(403).send({
+          ...errorResponse('DOMAIN_BLOCKED', 'Trang web này không được hỗ trợ.'),
+          error: 'DOMAIN_BLOCKED: This site is not supported.',
+        });
       }
 
       const cached = await getCached<ExtractPayload>(url);
@@ -86,7 +96,7 @@ export const extractRoute: FastifyPluginAsyncTypebox = async (fastify) => {
         return reply.code(200).send({ jobId: null, ...cached });
       }
 
-      const job = await extractQueue.add('extract', {
+      const job = await extractQueue.add('extract' as never, {
         url,
         host,
         ...(cookies ? { cookies } : {}),
