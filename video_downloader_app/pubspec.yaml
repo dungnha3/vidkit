@@ -2,7 +2,7 @@ name: video_downloader_app
 description: "Video downloader app - Hybrid architecture v4.0 (IMPROVED)"
 publish_to: 'none'
 
-version: 2.0.0+2
+version: 1.0.0+1
 
 environment:
   sdk: ^3.12.2
