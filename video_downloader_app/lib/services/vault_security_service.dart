@@ -1,9 +1,9 @@
-import 'package:local_auth/local_auth.dart';
-import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'vault_service.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_downloader_app/services/vault_service.dart';
 
 /// IMPROVED Vault Security Service
 /// 
@@ -14,13 +14,13 @@ import 'vault_service.dart';
 /// - Failed attempt tracking
 /// - Emergency wipe after X failed attempts
 class VaultSecurityService {
+
+  VaultSecurityService._();
   static VaultSecurityService? _instance;
   static VaultSecurityService get instance {
     _instance ??= VaultSecurityService._();
     return _instance!;
   }
-
-  VaultSecurityService._();
 
   final LocalAuthentication _localAuth = LocalAuthentication();
   
@@ -143,9 +143,9 @@ class VaultSecurityService {
 
   Future<bool> _validatePin(String pin, bool isDecoyPin) async {
     if (isDecoyPin) {
-      return await VaultService.verifyDecoyPin(pin);
+      return VaultService.verifyDecoyPin(pin);
     } else {
-      return await VaultService.verifyPin(pin);
+      return VaultService.verifyPin(pin);
     }
   }
 

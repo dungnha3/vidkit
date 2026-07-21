@@ -1,10 +1,10 @@
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../config/monetization_config.dart';
-import '../config/env_config.dart';
-import '../providers/subscription_provider.dart';
-import '../services/feature_gate.dart';
+import 'package:video_downloader_app/config/env_config.dart';
+import 'package:video_downloader_app/config/monetization_config.dart';
+import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
+import 'package:video_downloader_app/services/feature_gate.dart';
 
 /// IMPROVED Ad Service with Better Frequency Control
 /// 
@@ -14,13 +14,13 @@ import '../services/feature_gate.dart';
 /// - Max 3 interstitials per session
 /// - Better timing logic
 class AdService {
+
+  AdService._();
   static AdService? _instance;
   static AdService get instance {
     _instance ??= AdService._();
     return _instance!;
   }
-
-  AdService._();
 
   // ==========================================
   // STATE MANAGEMENT
@@ -250,7 +250,7 @@ class AdService {
       return false;
     }
 
-    bool rewarded = false;
+    var rewarded = false;
 
     await _rewardedAd!.show(
       onUserEarnedReward: (ad, reward) {

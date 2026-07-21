@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../providers/app_providers.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// IMPROVED Error Handling with User-Friendly Messages
 /// 
@@ -12,13 +10,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// - Retry mechanisms
 /// - User feedback collection
 class AppErrorHandler {
+
+  AppErrorHandler._();
   static AppErrorHandler? _instance;
   static AppErrorHandler get instance {
     _instance ??= AppErrorHandler._();
     return _instance!;
   }
-
-  AppErrorHandler._();
 
   // ==========================================
   // ERROR CATEGORIES
@@ -109,7 +107,7 @@ class AppErrorHandler {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: config.color.withOpacity(0.2),
+                color: config.color.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(config.icon, color: config.color, size: 24),
@@ -140,9 +138,9 @@ class AppErrorHandler {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: config.color.withOpacity(0.1),
+                  color: config.color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: config.color.withOpacity(0.3)),
+                  border: Border.all(color: config.color.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,7 +225,6 @@ class AppErrorHandler {
           borderRadius: BorderRadius.circular(12),
         ),
         margin: const EdgeInsets.all(12),
-        duration: const Duration(seconds: 4),
       ),
     );
   }
@@ -268,11 +265,11 @@ class AppErrorHandler {
       case ErrorCategory.network:
         return 'Unable to connect. Please check your internet connection.';
       case ErrorCategory.server:
-        return 'Our servers are temporarily down. We\'re working on it!';
+        return "Our servers are temporarily down. We're working on it!";
       case ErrorCategory.notFound:
         return 'The requested resource was not found.';
       case ErrorCategory.permission:
-        return 'You don\'t have permission to perform this action.';
+        return "You don't have permission to perform this action.";
       case ErrorCategory.unsupported:
         return 'This feature is not supported on your device.';
       case ErrorCategory.authentication:
@@ -309,58 +306,58 @@ class AppErrorHandler {
 // ==========================================
 
 class NetworkException implements Exception {
-  final String message;
   NetworkException([this.message = 'Network error']);
+  final String message;
   @override
   String toString() => message;
 }
 
 class ServerException implements Exception {
+  ServerException(this.message, [this.statusCode]);
   final String message;
   final int? statusCode;
-  ServerException(this.message, [this.statusCode]);
   @override
   String toString() => message;
 }
 
 class NotFoundException implements Exception {
-  final String message;
   NotFoundException([this.message = 'Not found']);
+  final String message;
   @override
   String toString() => message;
 }
 
 class PermissionException implements Exception {
-  final String message;
   PermissionException([this.message = 'Permission denied']);
+  final String message;
   @override
   String toString() => message;
 }
 
 class UnsupportedException implements Exception {
-  final String message;
   UnsupportedException([this.message = 'Not supported']);
+  final String message;
   @override
   String toString() => message;
 }
 
 class AuthenticationException implements Exception {
-  final String message;
   AuthenticationException([this.message = 'Authentication required']);
+  final String message;
   @override
   String toString() => message;
 }
 
 class StorageException implements Exception {
-  final String message;
   StorageException([this.message = 'Storage error']);
+  final String message;
   @override
   String toString() => message;
 }
 
 class DownloadException implements Exception {
-  final String message;
   DownloadException([this.message = 'Download failed']);
+  final String message;
   @override
   String toString() => message;
 }
@@ -382,10 +379,6 @@ enum ErrorCategory {
 }
 
 class ErrorConfig {
-  final IconData icon;
-  final Color color;
-  final String title;
-  final bool showRetry;
 
   const ErrorConfig({
     required this.icon,
@@ -393,6 +386,10 @@ class ErrorConfig {
     required this.title,
     required this.showRetry,
   });
+  final IconData icon;
+  final Color color;
+  final String title;
+  final bool showRetry;
 }
 
 // ==========================================
@@ -401,10 +398,6 @@ class ErrorConfig {
 
 /// Improved loading state widget with skeleton screen
 class LoadingStateWidget extends StatelessWidget {
-  final String? message;
-  final double? progress;
-  final bool showSkeleton;
-  final int skeletonLines;
 
   const LoadingStateWidget({
     super.key,
@@ -413,6 +406,10 @@ class LoadingStateWidget extends StatelessWidget {
     this.showSkeleton = false,
     this.skeletonLines = 3,
   });
+  final String? message;
+  final double? progress;
+  final bool showSkeleton;
+  final int skeletonLines;
 
   @override
   Widget build(BuildContext context) {
@@ -503,15 +500,15 @@ class LoadingStateWidget extends StatelessWidget {
 }
 
 class _SkeletonBox extends StatefulWidget {
-  final double width;
-  final double height;
-  final bool isCircle;
 
   const _SkeletonBox({
     required this.width,
     required this.height,
     this.isCircle = false,
   });
+  final double width;
+  final double height;
+  final bool isCircle;
 
   @override
   State<_SkeletonBox> createState() => _SkeletonBoxState();
@@ -548,10 +545,10 @@ class _SkeletonBoxState extends State<_SkeletonBox>
             shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
             borderRadius: widget.isCircle ? null : BorderRadius.circular(4),
             gradient: LinearGradient(
-              colors: [
-                const Color(0xFF151B2C),
-                const Color(0xFF1E293B),
-                const Color(0xFF151B2C),
+              colors: const [
+                Color(0xFF151B2C),
+                Color(0xFF1E293B),
+                Color(0xFF151B2C),
               ],
               stops: [
                 _controller.value - 0.3,
@@ -571,22 +568,20 @@ class _SkeletonBoxState extends State<_SkeletonBox>
 // ==========================================
 
 class EmptyStateWidget extends StatelessWidget {
+
+  const EmptyStateWidget({
+    required this.icon, required this.title, super.key,
+    this.description,
+    this.actionLabel,
+    this.onAction,
+    this.iconColor,
+  });
   final IconData icon;
   final String title;
   final String? description;
   final String? actionLabel;
   final VoidCallback? onAction;
   final Color? iconColor;
-
-  const EmptyStateWidget({
-    super.key,
-    required this.icon,
-    required this.title,
-    this.description,
-    this.actionLabel,
-    this.onAction,
-    this.iconColor,
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -599,7 +594,7 @@ class EmptyStateWidget extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: (iconColor ?? const Color(0xFF06B6D4)).withOpacity(0.1),
+                color: (iconColor ?? const Color(0xFF06B6D4)).withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(

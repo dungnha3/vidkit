@@ -1,0 +1,71 @@
+{
+  "@@locale": "en",
+  "appTitle": "Video Downloader",
+  "navBrowser": "Browser",
+  "navDownloads": "Downloads",
+  "navVault": "Vault",
+  "navSettings": "Settings",
+  "settingsLanguage": "Language",
+  "settingsLanguageVi": "Tiếng Việt",
+  "settingsLanguageEn": "English",
+  "downloadsEmpty": "No videos downloaded",
+  "downloadsPaused": "Paused",
+  "downloadsCompleted": "Completed",
+  "downloadsFailed": "Failed",
+  "actionResume": "Resume",
+  "actionPause": "Pause",
+  "actionCancel": "Cancel",
+  "actionDelete": "Delete",
+  "actionCopyLink": "Copy Link",
+  "settingsTheme": "Theme",
+  "settingsThemeDark": "Dark",
+  "settingsThemeLight": "Light",
+  "settingsThemeSystem": "System",
+  "vaultPinPrompt": "Enter PIN",
+  "vaultSetupPin": "Setup new PIN",
+  "vaultConfirmPin": "Confirm PIN",
+  "vaultWrongPin": "Incorrect PIN",
+  "browserSearchHint": "Enter URL or search...",
+  "browserAdblockTitle": "Adblocker",
+  "browserAdblockDesc": "Block ads and trackers on websites",
+  "clipboardTitle": "Clipboard",
+  "clipboardSub": "Download copied link",
+  "pauseAll": "Pause All",
+  "resumeAll": "Resume All",
+  "queuedTasks": "{count} tasks queued",
+  "@queuedTasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultTitle": "Vault",
+  "vaultLocked": "Locked",
+  "vaultUnlockPrompt": "Enter PIN to unlock",
+  "browserHome": "Home",
+  "browserBookmarks": "Bookmarks",
+  "browserHistory": "History",
+  "vaultDecrypting": "Decrypting securely...",
+  "vaultDecryptError": "Secure file playback error: {error}",
+  "@vaultDecryptError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDeletePermanently": "Delete Permanently",
+  "vaultDeleteConfirmMsg": "Are you sure you want to permanently delete this file from the vault?",
+  "vaultRestoreError": "Restore error: {error}",
+  "@vaultRestoreError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultEmpty": "Vault is empty",
+  "vaultEmptySub": "Secured videos will appear here",
+  "actionRestore": "Restore"
+}

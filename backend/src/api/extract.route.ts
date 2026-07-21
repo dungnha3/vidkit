@@ -96,7 +96,7 @@ export const extractRoute: FastifyPluginAsyncTypebox = async (fastify) => {
         return reply.code(200).send({ jobId: null, ...cached });
       }
 
-      const job = await extractQueue.add('extract' as never, {
+      const job = await extractQueue.add('extract', {
         url,
         host,
         ...(cookies ? { cookies } : {}),

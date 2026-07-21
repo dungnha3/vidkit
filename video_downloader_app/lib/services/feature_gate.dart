@@ -1,5 +1,5 @@
-import '../providers/subscription_provider.dart';
-import '../config/monetization_config.dart';
+import 'package:video_downloader_app/config/monetization_config.dart';
+import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 
 /// Central Free-vs-Pro gating rules (IMPROVED VERSION)
 ///
@@ -157,7 +157,7 @@ class FeatureGate {
     if (!s.isInFreeTrial) return 0;
     
     final endDate = s.freeTrialStartDate?.add(
-      Duration(days: MonetizationConfig.freeTrialDays)
+      const Duration(days: MonetizationConfig.freeTrialDays)
     );
     
     if (endDate == null) return 0;

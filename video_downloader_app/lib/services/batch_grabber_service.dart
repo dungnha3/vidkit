@@ -1,21 +1,22 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'dart:async';
-import '../providers/app_providers.dart';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 
 /// Batch Grabber Service
 /// 
 /// Scans current webpage for all videos, images, and media files
 /// Allows bulk download with quality selection
 class BatchGrabberService {
+
+  BatchGrabberService._();
   static BatchGrabberService? _instance;
   static BatchGrabberService get instance {
     _instance ??= BatchGrabberService._();
     return _instance!;
   }
-
-  BatchGrabberService._();
 
   // ==========================================
   // SCANNING
@@ -26,7 +27,7 @@ class BatchGrabberService {
     final completer = Completer<BatchScanResult>();
 
     // Inject JavaScript to find all media
-    await controller.evaluateJavascript(source: '''
+    await controller.evaluateJavascript(source: r'''
       (function() {
         var results = {
           videos: [],
@@ -105,7 +106,7 @@ class BatchGrabberService {
           var lower = href.toLowerCase();
           
           // Video extensions
-          if (lower.match(/\\.(mp4|webm|mkv|avi|mov|flv|m3u8|ts)(\\?|\$)/)) {
+          if (lower.match(/\.(mp4|webm|mkv|avi|mov|flv|m3u8|ts)(\?|$)/)) {
             results.links.push({
               url: href,
               type: 'video',
@@ -113,7 +114,7 @@ class BatchGrabberService {
             });
           }
           // Audio extensions
-          else if (lower.match(/\\.(mp3|m4a|wav|ogg|flac|aac)(\\?|\$)/)) {
+          else if (lower.match(/\.(mp3|m4a|wav|ogg|flac|aac)(\?|$)/)) {
             results.links.push({
               url: href,
               type: 'audio',
@@ -121,7 +122,7 @@ class BatchGrabberService {
             });
           }
           // Image extensions
-          else if (lower.match(/\\.(jpg|jpeg|png|gif|webp|bmp)(\\?|\$)/)) {
+          else if (lower.match(/\.(jpg|jpeg|png|gif|webp|bmp)(\?|$)/)) {
             results.links.push({
               url: href,
               type: 'image',
@@ -136,7 +137,7 @@ class BatchGrabberService {
         scripts.forEach(function(script) {
           var content = script.textContent || '';
           // Look for m3u8 URLs
-          var m3u8Matches = content.match(/https?:\\/\\/[^\\s"']+\\.m3u8[^\\s"']*/g);
+          var m3u8Matches = content.match(/https?:\/\/[^\s"']+\.m3u8[^\s"']*/g);
           if (m3u8Matches) {
             m3u8Matches.forEach(function(url) {
               results.videos.push({
@@ -148,7 +149,7 @@ class BatchGrabberService {
             });
           }
           // Look for mp4 URLs
-          var mp4Matches = content.match(/https?:\\/\\/[^\\s"']+\\.mp4[^\\s"']*/g);
+          var mp4Matches = content.match(/https?:\/\/[^\s"']+\.mp4[^\s"']*/g);
           if (mp4Matches) {
             mp4Matches.forEach(function(url) {
               results.videos.push({
@@ -183,9 +184,7 @@ class BatchGrabberService {
       } else {
         completer.complete(BatchScanResult.empty());
       }
-    }).catchError((error) {
-      completer.completeError(error);
-    });
+    }).catchError(completer.completeError);
 
     return completer.future;
   }
@@ -196,10 +195,6 @@ class BatchGrabberService {
 // ==========================================
 
 class BatchScanResult {
-  final List<MediaItem> videos;
-  final List<MediaItem> images;
-  final List<MediaItem> audio;
-  final List<MediaItem> links;
 
   const BatchScanResult({
     this.videos = const [],
@@ -226,6 +221,10 @@ class BatchScanResult {
   }
 
   factory BatchScanResult.empty() => const BatchScanResult();
+  final List<MediaItem> videos;
+  final List<MediaItem> images;
+  final List<MediaItem> audio;
+  final List<MediaItem> links;
 
   int get totalCount => videos.length + images.length + audio.length + links.length;
   
@@ -235,15 +234,6 @@ class BatchScanResult {
 }
 
 class MediaItem {
-  final String url;
-  final String title;
-  final MediaType type;
-  final String? mimeType;
-  final int? width;
-  final int? height;
-  final double? duration;
-  final String? poster;
-  final bool isHLS;
 
   const MediaItem({
     required this.url,
@@ -273,6 +263,15 @@ class MediaItem {
       isHLS: json['isHLS'] ?? false,
     );
   }
+  final String url;
+  final String title;
+  final MediaType type;
+  final String? mimeType;
+  final int? width;
+  final int? height;
+  final double? duration;
+  final String? poster;
+  final bool isHLS;
 
   Map<String, dynamic> toJson() => {
     'url': url,
@@ -312,14 +311,12 @@ enum MediaType {
 // ==========================================
 
 class BatchGrabberBottomSheet extends ConsumerStatefulWidget {
-  final InAppWebViewController controller;
-  final String currentUrl;
 
   const BatchGrabberBottomSheet({
-    super.key,
-    required this.controller,
-    required this.currentUrl,
+    required this.controller, required this.currentUrl, super.key,
   });
+  final InAppWebViewController controller;
+  final String currentUrl;
 
   @override
   ConsumerState<BatchGrabberBottomSheet> createState() => _BatchGrabberBottomSheetState();
@@ -330,7 +327,7 @@ class _BatchGrabberBottomSheetState extends ConsumerState<BatchGrabberBottomShee
   
   BatchScanResult? _scanResult;
   bool _isScanning = false;
-  Set<String> _selectedUrls = {};
+  final Set<String> _selectedUrls = {};
   MediaType _filterType = MediaType.video;
 
   @override
@@ -517,9 +514,9 @@ class _BatchGrabberBottomSheetState extends ConsumerState<BatchGrabberBottomShee
           if (_scanResult?.hasMedia == true && _selectedUrls.isNotEmpty)
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0B0F19),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              decoration: const BoxDecoration(
+                color: Color(0xFF0B0F19),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
               ),
               child: SizedBox(
                 width: double.infinity,
@@ -590,7 +587,7 @@ class _BatchGrabberBottomSheetState extends ConsumerState<BatchGrabberBottomShee
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF06B6D4).withOpacity(0.1) : const Color(0xFF0B0F19),
+            color: isSelected ? const Color(0xFF06B6D4).withValues(alpha: 0.1) : const Color(0xFF0B0F19),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected ? const Color(0xFF06B6D4) : Colors.transparent,
@@ -633,7 +630,7 @@ class _BatchGrabberBottomSheetState extends ConsumerState<BatchGrabberBottomShee
                               width: 60,
                               height: 60,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _buildPlaceholder(item),
+                              errorBuilder: (_, _, _) => _buildPlaceholder(item),
                             )
                           : _buildPlaceholder(item),
                     )
@@ -659,7 +656,7 @@ class _BatchGrabberBottomSheetState extends ConsumerState<BatchGrabberBottomShee
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: _getTypeColor(item.type).withOpacity(0.2),
+                                color: _getTypeColor(item.type).withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -697,7 +694,7 @@ class _BatchGrabberBottomSheetState extends ConsumerState<BatchGrabberBottomShee
                   
                   // URL preview
                   if (!isSelected)
-                    Icon(
+                    const Icon(
                       Icons.chevron_right,
                       color: Colors.white24,
                     ),
@@ -719,15 +716,12 @@ class _BatchGrabberBottomSheetState extends ConsumerState<BatchGrabberBottomShee
       case MediaType.video:
         icon = Icons.videocam;
         color = const Color(0xFFFF3B30);
-        break;
       case MediaType.image:
         icon = Icons.image;
         color = const Color(0xFF06B6D4);
-        break;
       case MediaType.audio:
         icon = Icons.audiotrack;
         color = const Color(0xFFF59E0B);
-        break;
       default:
         icon = Icons.link;
         color = const Color(0xFFF59E0B);
@@ -737,7 +731,7 @@ class _BatchGrabberBottomSheetState extends ConsumerState<BatchGrabberBottomShee
       width: 60,
       height: 60,
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Icon(icon, color: color, size: 28),
@@ -763,9 +757,9 @@ class _BatchGrabberBottomSheetState extends ConsumerState<BatchGrabberBottomShee
 // ==========================================
 
 class _DownloadProgressSheet extends ConsumerStatefulWidget {
-  final List<MediaItem> items;
 
   const _DownloadProgressSheet({required this.items});
+  final List<MediaItem> items;
 
   @override
   ConsumerState<_DownloadProgressSheet> createState() => _DownloadProgressSheetState();
@@ -939,9 +933,9 @@ class _DownloadProgressSheetState extends ConsumerState<_DownloadProgressSheet> 
                       ),
                       if (error != null) ...[
                         const SizedBox(height: 8),
-                        Text(
+                        const Text(
                           'Error: ',
-                          style: const TextStyle(color: Color(0xFFFF3B30), fontSize: 12),
+                          style: TextStyle(color: Color(0xFFFF3B30), fontSize: 12),
                         ),
                       ],
                     ],

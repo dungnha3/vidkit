@@ -1,0 +1,13 @@
+<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VideoDowload">
+  <rect width="128" height="128" rx="29" fill="#101A31" />
+  <path
+    fill="#F6F8FF"
+    d="M35 32h58c7.7 0 14 6.3 14 14v14c0 4.4-3.6 8-8 8s-8-3.6-8-8V48H37v12c0 4.4-3.6 8-8 8s-8-3.6-8-8V46c0-7.7 6.3-14 14-14Z"
+  />
+  <path
+    fill="#F6F8FF"
+    d="M41 61c3.5-3.1 8.8-2.8 12 0l11 10.4L75 61c3.2-2.8 8.5-3.1 12 0 3.6 3.2 3.9 8.7.7 12.3L69.4 93c-3 3.3-8.1 3.3-11.1 0L40.3 73.3C37.1 69.7 37.4 64.2 41 61Z"
+  />
+  <circle cx="49" cy="40" r="3.5" fill="#101A31" />
+  <circle cx="61" cy="40" r="3.5" fill="#101A31" />
+</svg>

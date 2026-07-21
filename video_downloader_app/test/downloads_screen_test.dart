@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:video_downloader_app/providers/app_providers.dart';
-import 'package:video_downloader_app/screens/downloads_screen.dart';
+import 'package:video_downloader_app/core/providers/theme_provider.dart';
+import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
+import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
+import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
+import 'package:video_downloader_app/features/downloads/downloads_screen.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
 
 /// A test notifier that returns a fixed list without DB dependency.
 class _FixedDownloadsNotifier extends DownloadsListNotifier {
-  final List<DownloadTask> tasks;
   _FixedDownloadsNotifier(this.tasks);
+  final List<DownloadTask> tasks;
   @override
   List<DownloadTask> build() => tasks;
 }
@@ -29,12 +33,17 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
           overrides: [
             downloadsListProvider.overrideWith(() => _FixedDownloadsNotifier([])),
           ],
-          child: const MaterialApp(home: Scaffold(body: DownloadsScreen())),
+          child: const MaterialApp(
+            locale: Locale('vi'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: DownloadsScreen()),
+          ),
         ),
       );
       await tester.pump();
 
-      expect(find.text('Danh sách tải xuống trống'), findsOneWidget);
+      expect(find.text('Chưa có video nào'), findsOneWidget);
     });
 
     testWidgets('should show running and completed items', (tester) async {
@@ -52,7 +61,12 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
           overrides: [
             downloadsListProvider.overrideWith(() => _FixedDownloadsNotifier([running, completed])),
           ],
-          child: const MaterialApp(home: Scaffold(body: DownloadsScreen())),
+          child: const MaterialApp(
+            locale: Locale('vi'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: DownloadsScreen()),
+          ),
         ),
       );
       await tester.pump();
@@ -67,7 +81,6 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
     testWidgets('should show pending state without progress bar', (tester) async {
       final pending = DownloadTask(
         id: '1', url: 'https://example.com/v.mp4', title: 'Pending Video',
-        progress: 0, status: DownloadStatus.queued,
       );
 
       await tester.pumpWidget(
@@ -75,7 +88,12 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
           overrides: [
             downloadsListProvider.overrideWith(() => _FixedDownloadsNotifier([pending])),
           ],
-          child: const MaterialApp(home: Scaffold(body: DownloadsScreen())),
+          child: const MaterialApp(
+            locale: Locale('vi'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: DownloadsScreen()),
+          ),
         ),
       );
       await tester.pump();

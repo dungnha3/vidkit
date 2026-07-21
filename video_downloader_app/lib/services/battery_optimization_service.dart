@@ -1,20 +1,21 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Battery Optimization Dialog Service
 /// 
 /// Shows dialog to request battery optimization exemption for background downloads
 class BatteryOptimizationService {
+
+  BatteryOptimizationService._();
   static BatteryOptimizationService? _instance;
   static BatteryOptimizationService get instance {
     _instance ??= BatteryOptimizationService._();
     return _instance!;
   }
-
-  BatteryOptimizationService._();
 
   static const String _dialogShownKey = 'battery_dialog_shown';
   static const String _permissionGrantedKey = 'battery_permission_granted';
@@ -79,7 +80,6 @@ class BatteryOptimizationService {
   Future<void> _showDialog(BuildContext context) async {
     return showDialog<void>(
       context: context,
-      barrierDismissible: true,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF151B2C),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -88,7 +88,7 @@ class BatteryOptimizationService {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withOpacity(0.2),
+                color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(
@@ -124,7 +124,7 @@ class BatteryOptimizationService {
               decoration: BoxDecoration(
                 color: const Color(0xFF0B0F19),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.3)),
+                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

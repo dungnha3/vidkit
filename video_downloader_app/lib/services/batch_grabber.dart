@@ -3,10 +3,10 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 enum MediaType { video, audio, image }
 
 class MediaItem {
-  final String url;
-  final MediaType type;
 
   const MediaItem({required this.url, required this.type});
+  final String url;
+  final MediaType type;
 
   /// Human-readable file name: decoded last path segment, no query string.
   String get fileName {
@@ -70,7 +70,7 @@ class BatchGrabber {
       case 'image':
         return MediaType.image;
     }
-    final path = Uri.tryParse(url)?.path?.toLowerCase() ?? '';
+    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
     if (_imageExtensions.any(path.endsWith)) return MediaType.image;
     return MediaType.video;
   }

@@ -1,8 +1,9 @@
-import 'dart:io';
-import 'package:flutter/services.dart';
 import 'dart:convert';
-import 'package:flutter_test/flutter_test.dart';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:video_downloader_app/services/vault_service.dart';
@@ -25,7 +26,7 @@ class MockPathProviderPlatform extends Fake
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  final Map<String, String> mockSecureStorage = {};
+  final mockSecureStorage = <String, String>{};
 
   setUp(() {
     // Set up mock path provider
@@ -34,7 +35,7 @@ void main() {
     // Set up mock secure storage
     const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
+        .setMockMethodCallHandler(channel, (methodCall) async {
       if (methodCall.method == 'write') {
         final key = methodCall.arguments['key'] as String;
         final value = methodCall.arguments['value'] as String;
@@ -72,7 +73,7 @@ void main() {
       // Create a test file
       final tempDir = Directory.systemTemp;
       final testFile = File('${tempDir.path}/test_video.mp4');
-      final testContent = 'This is test video content';
+      const testContent = 'This is test video content';
       await testFile.writeAsString(testContent);
 
       // Encrypt file by moving to vault
@@ -114,7 +115,7 @@ void main() {
     test('Encrypted file should not be readable without decryption', () async {
       final tempDir = Directory.systemTemp;
       final testFile = File('${tempDir.path}/secret_video.mp4');
-      final testContent = 'Secret content';
+      const testContent = 'Secret content';
       await testFile.writeAsString(testContent);
 
       // Encrypt

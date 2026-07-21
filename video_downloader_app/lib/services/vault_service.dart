@@ -1,13 +1,13 @@
-import 'dart:io';
-import 'dart:typed_data';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:crypto/crypto.dart';
 import 'package:pointycastle/export.dart' as pc;
 
 // ==========================================
@@ -15,27 +15,27 @@ import 'package:pointycastle/export.dart' as pc;
 // ==========================================
 
 class _EncryptPayload {
-  final String inputPath;
-  final String outputPath;
-  final List<int> keyBytes;
 
   _EncryptPayload({
     required this.inputPath,
     required this.outputPath,
     required this.keyBytes,
   });
-}
-
-class _DecryptPayload {
   final String inputPath;
   final String outputPath;
   final List<int> keyBytes;
+}
+
+class _DecryptPayload {
 
   _DecryptPayload({
     required this.inputPath,
     required this.outputPath,
     required this.keyBytes,
   });
+  final String inputPath;
+  final String outputPath;
+  final List<int> keyBytes;
 }
 
 // ==========================================
@@ -103,24 +103,27 @@ Future<void> _encryptFileIsolate(_EncryptPayload payload) async {
   final outputFile = File(payload.outputPath);
   final key = Uint8List.fromList(payload.keyBytes);
 
-  final inputBytes = await inputFile.readAsBytes();
-  const chunkSize = 1024 * 1024; // 1 MB
-  final output = BytesBuilder();
-
-  int offset = 0;
-  while (offset < inputBytes.length) {
-    final end = (offset + chunkSize).clamp(0, inputBytes.length);
-    final chunk = inputBytes.sublist(offset, end);
-    final encrypted = _aesGcmEncrypt(chunk, key);
-
-    final sizeHeader = Uint8List(4);
-    ByteData.view(sizeHeader.buffer).setUint32(0, encrypted.length, Endian.big);
-    output.add(sizeHeader);
-    output.add(encrypted);
-    offset = end;
+  final reader = await inputFile.open();
+  final writer = await outputFile.open(mode: FileMode.write);
+  
+  try {
+    const chunkSize = 1024 * 1024; // 1 MB
+    while (true) {
+      final chunk = await reader.read(chunkSize);
+      if (chunk.isEmpty) break;
+      
+      final encrypted = _aesGcmEncrypt(chunk, key);
+      
+      final sizeHeader = Uint8List(4);
+      ByteData.view(sizeHeader.buffer).setUint32(0, encrypted.length);
+      
+      await writer.writeFrom(sizeHeader);
+      await writer.writeFrom(encrypted);
+    }
+  } finally {
+    await reader.close();
+    await writer.close();
   }
-
-  await outputFile.writeAsBytes(output.toBytes());
 }
 
 /// Decrypt file in a separate isolate using AES-256-GCM.
@@ -129,25 +132,32 @@ Future<void> _decryptFileIsolate(_DecryptPayload payload) async {
   final outputFile = File(payload.outputPath);
   final key = Uint8List.fromList(payload.keyBytes);
 
-  final inputBytes = await inputFile.readAsBytes();
-  final output = BytesBuilder();
+  final reader = await inputFile.open();
+  final writer = await outputFile.open(mode: FileMode.write);
 
-  int offset = 0;
-  while (offset < inputBytes.length) {
-    if (offset + 4 > inputBytes.length) break;
-    final size = ByteData.sublistView(inputBytes, offset, offset + 4).getUint32(0, Endian.big);
-    offset += 4;
-
-    if (offset + size > inputBytes.length) {
-      throw ArgumentError('Malformed vault file: declared chunk size exceeds file length');
+  try {
+    final sizeBuffer = Uint8List(4);
+    while (true) {
+      final bytesRead = await reader.readInto(sizeBuffer);
+      if (bytesRead == 0) break;
+      if (bytesRead < 4) {
+        throw ArgumentError('Malformed vault file: missing size header');
+      }
+      
+      final size = ByteData.view(sizeBuffer.buffer).getUint32(0);
+      
+      final encChunk = await reader.read(size);
+      if (encChunk.length < size) {
+         throw ArgumentError('Malformed vault file: declared chunk size exceeds file length');
+      }
+      
+      final decChunk = _aesGcmDecrypt(encChunk, key);
+      await writer.writeFrom(decChunk);
     }
-    final encChunk = inputBytes.sublist(offset, offset + size);
-    final decChunk = _aesGcmDecrypt(encChunk, key); // throws if tampered
-    output.add(decChunk);
-    offset += size;
+  } finally {
+    await reader.close();
+    await writer.close();
   }
-
-  await outputFile.writeAsBytes(output.toBytes());
 }
 
 // ==========================================
@@ -169,7 +179,7 @@ class VaultService {
   /// Get or generate the 256-bit AES key from secure storage.
   static Future<Uint8List> _getKey() async {
     try {
-      String? keyString = await _storage.read(key: _keyStorageKey);
+      var keyString = await _storage.read(key: _keyStorageKey);
       if (keyString == null) {
         final keyBytes = _randomBytes(32);
         keyString = base64.encode(keyBytes);
@@ -192,7 +202,7 @@ class VaultService {
 
   /// Get or generate per-install random salt (stored in secure storage).
   static Future<String> _getPinSalt() async {
-    String? salt = await _storage.read(key: _pinSaltKey);
+    var salt = await _storage.read(key: _pinSaltKey);
     if (salt == null) {
       salt = base64.encode(_randomBytes(32));
       await _storage.write(key: _pinSaltKey, value: salt);
@@ -228,8 +238,8 @@ class VaultService {
   /// Constant-time compare to prevent timing attacks.
   static bool _constantTimeCompare(String a, String b) {
     if (a.length != b.length) return false;
-    int result = 0;
-    for (int i = 0; i < a.length; i++) {
+    var result = 0;
+    for (var i = 0; i < a.length; i++) {
       result |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
     }
     return result == 0;

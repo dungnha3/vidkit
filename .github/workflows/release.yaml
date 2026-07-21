@@ -1,0 +1,67 @@
+name: Release Workflow (VGV Standard)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*' # Trigger only when tag like v1.0.0 is pushed
+
+env:
+  FLUTTER_VERSION: "3.19.0"
+  JAVA_VERSION: "17"
+
+jobs:
+  build-and-release:
+    name: Build & Release Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+
+    steps:
+      - name: 📚 Git Checkout
+        uses: actions/checkout@v4
+
+      - name: ☕ Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: 'gradle'
+
+      - name: 🐦 Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: 📦 Install Dependencies
+        run: flutter pub get
+        working-directory: ./video_downloader_app
+
+      - name: ⚙️ Generate Code
+        run: dart run build_runner build --delete-conflicting-outputs
+        working-directory: ./video_downloader_app
+
+      - name: 🛠️ Build APK (Release)
+        run: flutter build apk --release --obfuscate --split-debug-info=build/release-info
+        working-directory: ./video_downloader_app
+
+      - name: 🛠️ Build App Bundle (Release)
+        run: flutter build appbundle --release --obfuscate --split-debug-info=build/release-info
+        working-directory: ./video_downloader_app
+
+      - name: 🚀 Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Release ${{ github.ref_name }}
+          body: |
+            ## Video Downloader - ${{ github.ref_name }}
+            
+            - Built dynamically from the latest `main` commit.
+            - Includes obfuscated APK and AAB for Google Play.
+          files: |
+            video_downloader_app/build/app/outputs/flutter-apk/app-release.apk
+            video_downloader_app/build/app/outputs/bundle/release/app-release.aab
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

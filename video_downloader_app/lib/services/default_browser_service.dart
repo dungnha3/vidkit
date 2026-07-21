@@ -8,8 +8,8 @@ class DefaultBrowserService {
   static Future<void> openDefaultBrowserSettings() async {
     try {
       await _channel.invokeMethod('openDefaultBrowserSettings');
-    } on PlatformException catch (e) {
-      print("Failed to open default browser settings: '\'.");
+    } on PlatformException {
+      print("Failed to open default browser settings: ''.");
     }
   }
 }

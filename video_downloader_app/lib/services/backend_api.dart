@@ -1,14 +1,8 @@
 import 'package:dio/dio.dart';
-import '../config/app_config.dart';
+import 'package:video_downloader_app/config/app_config.dart';
 
 /// A single format extracted from a page.
 class ExtractFormat {
-  final String quality;
-  final String ext;
-  final String url;
-  final int? size;
-  final bool isHLS;
-  final Map<String, String>? replayHeaders;
 
   const ExtractFormat({
     required this.quality,
@@ -30,15 +24,16 @@ class ExtractFormat {
           ?.map((k, v) => MapEntry(k, v as String)),
     );
   }
+  final String quality;
+  final String ext;
+  final String url;
+  final int? size;
+  final bool isHLS;
+  final Map<String, String>? replayHeaders;
 }
 
 /// Result from the backend extract API (sync or polling).
 class ExtractResult {
-  final String? jobId;
-  final String? title;
-  final String? thumbnail;
-  final List<ExtractFormat>? formats;
-  final String? error;
 
   const ExtractResult({
     this.jobId,
@@ -47,20 +42,18 @@ class ExtractResult {
     this.formats,
     this.error,
   });
+  final String? jobId;
+  final String? title;
+  final String? thumbnail;
+  final List<ExtractFormat>? formats;
+  final String? error;
 
   bool get isComplete => formats != null && formats!.isNotEmpty;
   bool get isFailed => error != null;
 }
 
 /// FIXED: Service for calling the backend extractor API with improved error handling.
-class BackendApiService {
-  final Dio _dio;
-  final String _baseUrl;
-  final Duration _pollInterval;
-  
-  // FIXED: Add retry configuration
-  static const int _maxRetries = 3;
-  static const int _maxPollAttempts = 30; // 30 attempts * 2 sec = 60 sec max
+class BackendApiService { // 30 attempts * 2 sec = 60 sec max
 
   BackendApiService({String? baseUrl, Dio? dio, Duration? pollInterval})
       : _baseUrl = baseUrl ?? AppConfig.backendBaseUrl,
@@ -68,22 +61,29 @@ class BackendApiService {
         _dio = dio ??
             Dio(BaseOptions(
               connectTimeout: const Duration(seconds: 10),
-              receiveTimeout: Duration(seconds: AppConfig.extractTimeout),
+              receiveTimeout: const Duration(seconds: AppConfig.extractTimeout),
               headers: {'Content-Type': 'application/json'},
             ));
+  final Dio _dio;
+  final String _baseUrl;
+  final Duration _pollInterval;
+  
+  // FIXED: Add retry configuration
+  static const int _maxRetries = 3;
+  static const int _maxPollAttempts = 30;
 
   /// FIXED: Submit a URL for extraction with retry logic.
   Future<ExtractResult> extract(String url, {String? referer, String? userAgent}) async {
-    int retryCount = 0;
+    var retryCount = 0;
     
     while (retryCount < _maxRetries) {
       try {
         final response = await _dio.post(
-          '\/api/v1/extract',
+          '/api/v1/extract',
           data: {
             'url': url,
-            if (referer != null) 'referer': referer,
-            if (userAgent != null) 'userAgent': userAgent,
+            'referer': ?referer,
+            'userAgent': ?userAgent,
           },
         );
 
@@ -93,7 +93,7 @@ class BackendApiService {
           // Synchronous result – formats ready
           final formats = (data['formats'] as List?)
               ?.cast<Map<String, dynamic>>()
-              .map((f) => ExtractFormat.fromJson(f))
+              .map(ExtractFormat.fromJson)
               .toList();
           return ExtractResult(
             title: data['title'] as String?,
@@ -127,7 +127,7 @@ class BackendApiService {
 
   /// FIXED: Poll for a job result with timeout and error handling.
   Future<ExtractResult> pollResult(String jobId) async {
-    int pollAttempts = 0;
+    var pollAttempts = 0;
     
     while (pollAttempts < _maxPollAttempts) {
       try {
@@ -142,7 +142,7 @@ class BackendApiService {
         if (status == 'completed') {
           final formats = (data['formats'] as List?)
               ?.cast<Map<String, dynamic>>()
-              .map((f) => ExtractFormat.fromJson(f))
+              .map(ExtractFormat.fromJson)
               .toList();
           return ExtractResult(
             title: data['title'] as String?,
@@ -198,7 +198,7 @@ class BackendApiService {
         if (statusCode == 404) return 'Extraction service not found';
         if (statusCode == 429) return 'Too many requests - try again later';
         if (statusCode >= 500) return 'Server error - try again later';
-        return 'Request failed (\)';
+        return 'Request failed ()';
       default:
         return 'Network error - try again';
     }

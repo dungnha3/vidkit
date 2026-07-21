@@ -1,22 +1,23 @@
+import 'dart:async';
+
 import 'package:firebase_analytics/firebase_analytics.dart';
-import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:async';
 
 /// Analytics & Remote Config Service
 /// 
 /// Centralized analytics tracking with Remote Config for A/B testing
 class AnalyticsService {
+
+  AnalyticsService._();
   static AnalyticsService? _instance;
   static AnalyticsService get instance {
     _instance ??= AnalyticsService._();
     return _instance!;
   }
-
-  AnalyticsService._();
 
   final FirebaseAnalytics _analytics = FirebaseAnalytics.instance;
   final FirebaseRemoteConfig _remoteConfig = FirebaseRemoteConfig.instance;

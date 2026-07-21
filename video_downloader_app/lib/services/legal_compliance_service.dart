@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'settings_service.dart';
+import 'package:video_downloader_app/services/settings_service.dart';
 
 /// Legal Compliance Service
 /// 
 /// Handles YouTube blocking, copyright notices, and legal requirements
 class LegalComplianceService {
+
+  LegalComplianceService._();
   static LegalComplianceService? _instance;
   static LegalComplianceService get instance {
     _instance ??= LegalComplianceService._();
     return _instance!;
   }
-
-  LegalComplianceService._();
 
   // ==========================================
   // YOUTUBE & RESTRICTED DOMAINS
@@ -81,7 +81,7 @@ class LegalComplianceService {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFFF3B30).withOpacity(0.2),
+                color: const Color(0xFFFF3B30).withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(
@@ -179,10 +179,10 @@ and the Terms of Service of websites you visit.
             ),
           ],
         ),
-        content: SingleChildScrollView(
+        content: const SingleChildScrollView(
           child: Text(
             copyrightDisclaimer,
-            style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
           ),
         ),
         actions: [
@@ -375,8 +375,8 @@ privacy@videodownload.app
 
 // Helper widget
 class _BulletPoint extends StatelessWidget {
-  final String text;
   const _BulletPoint(this.text);
+  final String text;
 
   @override
   Widget build(BuildContext context) {

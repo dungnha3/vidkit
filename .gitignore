@@ -1,6 +1,7 @@
 # === Generated / Build ===
 node_modules/
 dist/
+video_downloader_app/build/
 
 # === IDE ===
 .idea/
@@ -15,7 +16,8 @@ Desktop.ini
 
 # === Env ===
 .env
-.env.local
+.env.*
+!.env.example
 
 # === Logs ===
 *.log
@@ -48,6 +50,7 @@ Desktop.ini
 
 # === Coverage ===
 coverage/
+video_downloader_app/coverage/
 
 # === Temp ===
 tmp/

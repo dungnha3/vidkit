@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import '../services/batch_grabber.dart';
+import 'package:video_downloader_app/services/batch_grabber.dart';
 
 /// Bottom sheet listing scanned media with checkboxes for batch download.
 class BatchDownloadSheet extends StatefulWidget {
+
+  const BatchDownloadSheet({required this.items, required this.onDownload, super.key});
   final List<MediaItem> items;
   final void Function(List<MediaItem> selected) onDownload;
-
-  const BatchDownloadSheet({super.key, required this.items, required this.onDownload});
 
   @override
   State<BatchDownloadSheet> createState() => _BatchDownloadSheetState();

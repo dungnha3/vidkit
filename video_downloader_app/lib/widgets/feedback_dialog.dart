@@ -6,7 +6,6 @@ class FeedbackDialog extends StatefulWidget {
   static Future<void> show(BuildContext context) {
     return showDialog<void>(
       context: context,
-      barrierDismissible: true,
       builder: (ctx) => const FeedbackDialog(),
     );
   }
@@ -24,7 +23,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
     'Tải xuống không thành công / Bị lỗi giữa chừng',
     'Tốc độ tải xuống quá chậm',
     'Lỗi phát video ngoại tuyến',
-    'Lỗi ẩn video / Thư mục bảo mật (Vault)',
+    'Lỗi ẩn video / Thư mục bảo mật',
     'Khác (Ý kiến đóng góp khác)',
   ];
 
@@ -46,7 +45,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
   }
 
   bool get _isValid {
-    final hasChecked = _selectedOptions.values.any((val) => val == true);
+    final hasChecked = _selectedOptions.values.any((val) => val);
     final text = _descriptionController.text.trim();
     return hasChecked || text.length >= 6;
   }
@@ -86,7 +85,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF06B6D4).withOpacity(0.2),
+              color: const Color(0xFF06B6D4).withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(
@@ -108,7 +107,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
           ),
         ],
       ),
-      content: Container(
+      content: SizedBox(
         width: double.maxFinite,
         child: SingleChildScrollView(
           child: Column(
@@ -180,7 +179,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
           onPressed: (_isValid && !_isSubmitting) ? _submit : null,
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF06B6D4),
-            disabledBackgroundColor: const Color(0xFF06B6D4).withOpacity(0.2),
+            disabledBackgroundColor: const Color(0xFF06B6D4).withValues(alpha: 0.2),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),

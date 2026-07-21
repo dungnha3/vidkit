@@ -1,0 +1,74 @@
+{
+  "@@locale": "vi",
+  "appTitle": "Video Downloader",
+  "@appTitle": {
+    "description": "Tên ứng dụng"
+  },
+  "navBrowser": "Trình duyệt",
+  "navDownloads": "Tải xuống",
+  "navVault": "Bảo mật",
+  "navSettings": "Cài đặt",
+  "settingsLanguage": "Ngôn ngữ",
+  "settingsLanguageVi": "Tiếng Việt",
+  "settingsLanguageEn": "English",
+  "downloadsEmpty": "Chưa có video nào",
+  "downloadsPaused": "Đã tạm dừng",
+  "downloadsCompleted": "Hoàn thành",
+  "downloadsFailed": "Lỗi tải xuống",
+  "actionResume": "Tiếp tục",
+  "actionPause": "Tạm dừng",
+  "actionCancel": "Hủy",
+  "actionDelete": "Xóa",
+  "actionCopyLink": "Sao chép liên kết",
+  "settingsTheme": "Giao diện",
+  "settingsThemeDark": "Tối",
+  "settingsThemeLight": "Sáng",
+  "settingsThemeSystem": "Hệ thống",
+  "vaultPinPrompt": "Nhập mã PIN",
+  "vaultSetupPin": "Tạo mã PIN mới",
+  "vaultConfirmPin": "Xác nhận mã PIN",
+  "vaultWrongPin": "Mã PIN không đúng",
+  "browserSearchHint": "Nhập URL hoặc tìm kiếm...",
+  "browserAdblockTitle": "Chặn quảng cáo",
+  "browserAdblockDesc": "Chặn quảng cáo và theo dõi trên các trang web",
+  "clipboardTitle": "Bộ nhớ tạm",
+  "clipboardSub": "Tải liên kết vừa sao chép",
+  "pauseAll": "Tạm dừng tất cả",
+  "resumeAll": "Tiếp tục tất cả",
+  "queuedTasks": "{count} tác vụ đang chờ",
+  "@queuedTasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultTitle": "Bảo mật",
+  "vaultLocked": "Đã khóa",
+  "vaultUnlockPrompt": "Nhập mã PIN để mở khóa",
+  "browserHome": "Trang chủ",
+  "browserBookmarks": "Đánh dấu",
+  "browserHistory": "Lịch sử",
+  "vaultDecrypting": "Đang giải mã an toàn...",
+  "vaultDecryptError": "Lỗi phát tệp bảo mật: {error}",
+  "@vaultDecryptError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDeletePermanently": "Xóa Vĩnh Viễn",
+  "vaultDeleteConfirmMsg": "Bạn có chắc chắn muốn xóa vĩnh viễn tệp này khỏi thư mục bảo mật không?",
+  "vaultRestoreError": "Lỗi khôi phục: {error}",
+  "@vaultRestoreError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultEmpty": "Thư mục bảo mật trống",
+  "vaultEmptySub": "Các video được bảo mật sẽ hiển thị ở đây",
+  "actionRestore": "Khôi phục"
+}

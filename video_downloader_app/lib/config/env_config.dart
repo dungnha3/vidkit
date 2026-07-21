@@ -1,5 +1,5 @@
 import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Environment Configuration
@@ -7,13 +7,13 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 /// Manages different configs for dev/staging/prod
 /// Reads from .env file
 class EnvConfig {
+
+  EnvConfig._();
   static EnvConfig? _instance;
   static EnvConfig get instance {
     _instance ??= EnvConfig._();
     return _instance!;
   }
-
-  EnvConfig._();
 
   String _getEnv(String key, String defaultValue) {
     try {
@@ -61,7 +61,7 @@ class EnvConfig {
           if (envVal.isNotEmpty) return envVal;
         }
       }
-      return const String.fromEnvironment('ADMOB_BANNER_ID', defaultValue: '');
+      return const String.fromEnvironment('ADMOB_BANNER_ID');
     }
     return 'ca-app-pub-3940256099942544/6300978111'; // Test ID
   }
@@ -78,7 +78,7 @@ class EnvConfig {
           if (envVal.isNotEmpty) return envVal;
         }
       }
-      return const String.fromEnvironment('ADMOB_INTERSTITIAL_ID', defaultValue: '');
+      return const String.fromEnvironment('ADMOB_INTERSTITIAL_ID');
     }
     return 'ca-app-pub-3940256099942544/1033173712'; // Test ID
   }
@@ -95,7 +95,7 @@ class EnvConfig {
           if (envVal.isNotEmpty) return envVal;
         }
       }
-      return const String.fromEnvironment('ADMOB_REWARDED_ID', defaultValue: '');
+      return const String.fromEnvironment('ADMOB_REWARDED_ID');
     }
     return 'ca-app-pub-3940256099942544/5224354917'; // Test ID
   }
@@ -115,9 +115,9 @@ class EnvConfig {
       }
     }
     if (isProduction) {
-      return const String.fromEnvironment('REVENUECAT_API_KEY', defaultValue: '');
+      return const String.fromEnvironment('REVENUECAT_API_KEY');
     }
-    return const String.fromEnvironment('REVENUECAT_API_KEY_DEV', defaultValue: '');
+    return const String.fromEnvironment('REVENUECAT_API_KEY_DEV');
   }
 
   // ==========================================

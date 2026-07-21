@@ -1,17 +1,18 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/subscription_provider.dart';
+import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 
 class PurchaseService {
-  final Ref _ref;
 
   PurchaseService(this._ref) {
     _init();
   }
+  final Ref _ref;
 
   /// Resolves the RevenueCat public SDK API key for the current platform from .env.
   /// Falls back to a placeholder in debug mode so dev keeps working; in release,
@@ -43,13 +44,11 @@ class PurchaseService {
     await Purchases.configure(PurchasesConfiguration(_revenueCatApiKey));
 
     // Listen for purchase updates
-    Purchases.addCustomerInfoUpdateListener((customerInfo) {
-      _updateSubscriptionStatus(customerInfo);
-    });
+    Purchases.addCustomerInfoUpdateListener(_updateSubscriptionStatus);
   }
 
   Future<void> _updateSubscriptionStatus(CustomerInfo customerInfo) async {
-    final bool isPro = customerInfo.entitlements.active.containsKey('pro_access');
+    final isPro = customerInfo.entitlements.active.containsKey('pro_access');
     _ref.read(subscriptionProvider.notifier).setPro(isPro);
   }
 

@@ -86,7 +86,7 @@ class BatteryService {
     );
 
     if (result == true) {
-      return await requestIgnore();
+      return requestIgnore();
     }
     return false;
   }

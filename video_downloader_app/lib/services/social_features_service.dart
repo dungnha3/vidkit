@@ -1,8 +1,8 @@
-import 'package:share_plus/share_plus.dart';
-import 'package:flutter/material.dart';
-import 'dart:io';
 import 'dart:convert';
-import 'package:path/path.dart' as path;
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// NEW: Social Features Service
@@ -14,13 +14,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// - Video tagging
 /// - Quick sharing to social media
 class SocialFeaturesService {
+
+  SocialFeaturesService._();
   static SocialFeaturesService? _instance;
   static SocialFeaturesService get instance {
     _instance ??= SocialFeaturesService._();
     return _instance!;
   }
-
-  SocialFeaturesService._();
 
   // ==========================================
   // SHARE VIDEO
@@ -118,18 +118,18 @@ class SocialFeaturesService {
   /// Share to WhatsApp
   Future<bool> shareToWhatsApp(String filePath) async {
     // In production, use platform channels to open WhatsApp directly
-    return await shareVideo(filePath, text: 'Shared via VideoDowload');
+    return shareVideo(filePath, text: 'Shared via VideoDowload');
   }
 
   /// Share to Telegram
   Future<bool> shareToTelegram(String filePath) async {
-    return await shareVideo(filePath, text: 'Shared via VideoDowload');
+    return shareVideo(filePath, text: 'Shared via VideoDowload');
   }
 
   /// Share to Instagram Stories
   Future<bool> shareToInstagramStory(String filePath) async {
     // This requires platform-specific implementation
-    return await shareVideo(filePath);
+    return shareVideo(filePath);
   }
 }
 
@@ -138,16 +138,14 @@ class SocialFeaturesService {
 // ==========================================
 
 class ShareBottomSheet extends StatelessWidget {
+
+  const ShareBottomSheet({
+    required this.filePath, required this.title, super.key,
+    this.thumbnail,
+  });
   final String filePath;
   final String title;
   final String? thumbnail;
-
-  const ShareBottomSheet({
-    super.key,
-    required this.filePath,
-    required this.title,
-    this.thumbnail,
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -253,10 +251,6 @@ class ShareBottomSheet extends StatelessWidget {
 }
 
 class _ShareOption extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
 
   const _ShareOption({
     required this.icon,
@@ -264,6 +258,10 @@ class _ShareOption extends StatelessWidget {
     required this.color,
     required this.onTap,
   });
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -275,9 +273,9 @@ class _ShareOption extends StatelessWidget {
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.2),
+              color: color.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: color.withOpacity(0.3)),
+              border: Border.all(color: color.withValues(alpha: 0.3)),
             ),
             child: Icon(icon, color: color, size: 28),
           ),
@@ -297,14 +295,14 @@ class _ShareOption extends StatelessWidget {
 // ==========================================
 
 class PlaylistService {
+
+  PlaylistService._() {
+    _loadPlaylists();
+  }
   static PlaylistService? _instance;
   static PlaylistService get instance {
     _instance ??= PlaylistService._();
     return _instance!;
-  }
-
-  PlaylistService._() {
-    _loadPlaylists();
   }
 
   final List<Playlist> _playlists = [];
@@ -431,21 +429,19 @@ class PlaylistService {
 // ==========================================
 
 class Playlist {
+
+  const Playlist({
+    required this.id,
+    required this.name,
+    required this.createdAt, required this.updatedAt, this.description,
+    this.videoPaths = const [],
+  });
   final String id;
   final String name;
   final String? description;
   final List<String> videoPaths;
   final DateTime createdAt;
   final DateTime updatedAt;
-
-  const Playlist({
-    required this.id,
-    required this.name,
-    this.description,
-    this.videoPaths = const [],
-    required this.createdAt,
-    required this.updatedAt,
-  });
 
   Playlist copyWith({
     String? name,
@@ -487,14 +483,14 @@ class Playlist {
 // ==========================================
 
 class FavoritesService {
+
+  FavoritesService._() {
+    _loadFavorites();
+  }
   static FavoritesService? _instance;
   static FavoritesService get instance {
     _instance ??= FavoritesService._();
     return _instance!;
-  }
-
-  FavoritesService._() {
-    _loadFavorites();
   }
 
   final Set<String> _favorites = {};

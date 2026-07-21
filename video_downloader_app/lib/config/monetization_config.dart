@@ -1,4 +1,4 @@
-﻿class MonetizationConfig {
+class MonetizationConfig {
   const MonetizationConfig._();
 
   // ==========================================
@@ -53,7 +53,7 @@
   static const int lifetimePriceVND = 599000; // ~\
   
   /// Student discount percentage
-  static const double studentDiscountPercent = 30.0;
+  static const double studentDiscountPercent = 30;
   
   // ==========================================
   // REWARDED AD CONFIGURATION

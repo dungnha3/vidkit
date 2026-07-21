@@ -1,5 +1,5 @@
 import 'package:sqflite/sqflite.dart';
-import '../providers/app_providers.dart';
+import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 
 /// DAO for storing download tasks in SQLite.
 /// Schema v2 adds: native_task_id, file_path, error_message for resume support.
@@ -100,10 +100,10 @@ class DownloadDao {
         orElse: () => DownloadStatus.failed,
       );
       return DownloadTask(
-        id: r['id'] as String,
-        url: r['url'] as String,
-        title: r['title'] as String,
-        progress: (r['progress'] as num).toDouble(),
+        id: r['id']! as String,
+        url: r['url']! as String,
+        title: r['title']! as String,
+        progress: (r['progress']! as num).toDouble(),
         status: status,
         nativeTaskId: r['native_task_id'] as String?,
         filePath: r['file_path'] as String?,
@@ -129,10 +129,10 @@ class DownloadDao {
       orElse: () => DownloadStatus.failed,
     );
     return DownloadTask(
-      id: r['id'] as String,
-      url: r['url'] as String,
-      title: r['title'] as String,
-      progress: (r['progress'] as num).toDouble(),
+      id: r['id']! as String,
+      url: r['url']! as String,
+      title: r['title']! as String,
+      progress: (r['progress']! as num).toDouble(),
       status: status,
       nativeTaskId: r['native_task_id'] as String?,
       filePath: r['file_path'] as String?,

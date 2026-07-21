@@ -1,20 +1,21 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:async';
-import 'dart:convert';
 
 /// History & Bookmarks Sync Service
 /// 
 /// Manages local storage with optional cloud sync capability
 class HistoryBookmarksService {
+
+  HistoryBookmarksService._();
   static HistoryBookmarksService? _instance;
   static HistoryBookmarksService get instance {
     _instance ??= HistoryBookmarksService._();
     return _instance!;
   }
-
-  HistoryBookmarksService._();
 
   // ==========================================
   // STORAGE KEYS
@@ -231,7 +232,7 @@ class HistoryBookmarksService {
         await _saveBookmarks(bookmarks);
       }
       
-      return ImportResult(success: true, error: null);
+      return const ImportResult(success: true);
     } catch (e) {
       return ImportResult(success: false, error: e.toString());
     }
@@ -242,28 +243,13 @@ class HistoryBookmarksService {
 // DATA MODELS
 // ==========================================
 
-class HistoryItem {
-  final String id;
-  final String url;
-  final String title;
-  final String? thumbnail;
-  final String filePath;
-  final int fileSize;
-  final String quality;
-  final DateTime downloadedAt;
-  final Duration duration;
-  final String source; // 'browser', 'clipboard', 'share', 'batch'
+class HistoryItem { // 'browser', 'clipboard', 'share', 'batch'
 
   const HistoryItem({
     required this.id,
     required this.url,
     required this.title,
-    this.thumbnail,
-    required this.filePath,
-    required this.fileSize,
-    required this.quality,
-    required this.downloadedAt,
-    required this.duration,
+    required this.filePath, required this.fileSize, required this.quality, required this.downloadedAt, required this.duration, this.thumbnail,
     this.source = 'browser',
   });
 
@@ -281,6 +267,16 @@ class HistoryItem {
       source: json['source'] ?? 'browser',
     );
   }
+  final String id;
+  final String url;
+  final String title;
+  final String? thumbnail;
+  final String filePath;
+  final int fileSize;
+  final String quality;
+  final DateTime downloadedAt;
+  final Duration duration;
+  final String source;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -336,21 +332,13 @@ class HistoryItem {
 }
 
 class BookmarkItem {
-  final String id;
-  final String url;
-  final String title;
-  final String? thumbnail;
-  final String? folder;
-  final DateTime createdAt;
-  final Map<String, dynamic> metadata;
 
   const BookmarkItem({
     required this.id,
     required this.url,
     required this.title,
-    this.thumbnail,
+    required this.createdAt, this.thumbnail,
     this.folder,
-    required this.createdAt,
     this.metadata = const {},
   });
 
@@ -365,6 +353,13 @@ class BookmarkItem {
       metadata: Map<String, dynamic>.from(json['metadata'] ?? {}),
     );
   }
+  final String id;
+  final String url;
+  final String title;
+  final String? thumbnail;
+  final String? folder;
+  final DateTime createdAt;
+  final Map<String, dynamic> metadata;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -400,10 +395,10 @@ class BookmarkItem {
 
 
 class ImportResult {
-  final bool success;
-  final String? error;
 
   const ImportResult({required this.success, this.error});
+  final bool success;
+  final String? error;
 }
 
 // ==========================================
@@ -415,9 +410,9 @@ final historyBookmarksProvider = Provider<HistoryBookmarksService>((ref) {
 });
 
 final syncHistoryProvider = FutureProvider<List<HistoryItem>>((ref) async {
-  return await ref.watch(historyBookmarksProvider).getHistory();
+  return ref.watch(historyBookmarksProvider).getHistory();
 });
 
 final syncBookmarksProvider = FutureProvider<List<BookmarkItem>>((ref) async {
-  return await ref.watch(historyBookmarksProvider).getBookmarks();
+  return ref.watch(historyBookmarksProvider).getBookmarks();
 });

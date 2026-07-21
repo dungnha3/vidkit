@@ -1,7 +1,8 @@
+import 'dart:async';
+
+import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'dart:async';
-import 'package:battery_plus/battery_plus.dart';
 
 /// NEW: Performance Optimization Service
 /// 
@@ -12,13 +13,13 @@ import 'package:battery_plus/battery_plus.dart';
 /// - Image caching and lazy loading
 /// - Background task optimization
 class PerformanceService with WidgetsBindingObserver {
+
+  PerformanceService._();
   static PerformanceService? _instance;
   static PerformanceService get instance {
     _instance ??= PerformanceService._();
     return _instance!;
   }
-
-  PerformanceService._();
 
   final Battery _battery = Battery();
   
@@ -227,12 +228,10 @@ class PerformanceService with WidgetsBindingObserver {
       case BatteryState.charging:
         debugPrint('\uD83D\uDD0C Device charging, disabling power save');
         disablePowerSaveMode();
-        break;
       case BatteryState.discharging:
         if (_currentBatteryLevel != null && _currentBatteryLevel! < 30) {
           enablePowerSaveMode();
         }
-        break;
       default:
         break;
     }
@@ -365,22 +364,21 @@ class PerformanceService with WidgetsBindingObserver {
 // ==========================================
 
 class LazyLoadImage extends StatefulWidget {
-  final String imageUrl;
-  final double? width;
-  final double? height;
-  final BoxFit fit;
-  final Widget? placeholder;
-  final Widget? errorWidget;
 
   const LazyLoadImage({
-    super.key,
-    required this.imageUrl,
+    required this.imageUrl, super.key,
     this.width,
     this.height,
     this.fit = BoxFit.cover,
     this.placeholder,
     this.errorWidget,
   });
+  final String imageUrl;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final Widget? placeholder;
+  final Widget? errorWidget;
 
   @override
   State<LazyLoadImage> createState() => _LazyLoadImageState();
@@ -450,29 +448,30 @@ class _LazyLoadImageState extends State<LazyLoadImage> {
 
 // Placeholder for VisibilityDetector (needs visibility_detector package)
 class VisibilityDetector extends StatelessWidget {
-  final Key key;
-  final Widget child;
-  final Function(VisibilityInfo) onVisibilityChanged;
 
   const VisibilityDetector({
     required this.key,
     required this.child,
     required this.onVisibilityChanged,
   }) : super(key: key);
+  @override
+  final Key key;
+  final Widget child;
+  final Function(VisibilityInfo) onVisibilityChanged;
 
   @override
   Widget build(BuildContext context) {
     // Simplified version - in production use visibility_detector package
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      onVisibilityChanged(VisibilityInfo(visibleFraction: 1.0));
+      onVisibilityChanged(VisibilityInfo(visibleFraction: 1));
     });
     return child;
   }
 }
 
 class VisibilityInfo {
-  final double visibleFraction;
   VisibilityInfo({required this.visibleFraction});
+  final double visibleFraction;
 }
 
 // ==========================================
@@ -480,9 +479,9 @@ class VisibilityInfo {
 // ==========================================
 
 class PerformanceMonitorWidget extends StatefulWidget {
-  final Widget child;
 
-  const PerformanceMonitorWidget({super.key, required this.child});
+  const PerformanceMonitorWidget({required this.child, super.key});
+  final Widget child;
 
   @override
   State<PerformanceMonitorWidget> createState() => _PerformanceMonitorWidgetState();
@@ -515,22 +514,22 @@ class _PerformanceMonitorWidgetState extends State<PerformanceMonitorWidget> {
         widget.child,
         
         // Debug overlay (only show in debug mode)
-        if (const bool.fromEnvironment('dart.vm.product') == false)
+        if (!const bool.fromEnvironment('dart.vm.product'))
           Positioned(
             top: 40,
             right: 10,
             child: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.7),
+                color: Colors.black.withValues(alpha: 0.7),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     '\uD83D\uDD27 Performance',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,

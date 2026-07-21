@@ -1,7 +1,8 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'dart:io';
-import '../config/app_config.dart';
+import 'package:video_downloader_app/config/app_config.dart';
 
 /// IMPROVED Backend Service with Fallback Mechanism
 /// 
@@ -12,20 +13,20 @@ import '../config/app_config.dart';
 /// - Fallback to alternative extractors
 /// - Better error messages for users
 class BackendService {
+
+  BackendService._() {
+    _dio.interceptors.add(BackendDioInterceptor());
+  }
   static BackendService? _instance;
   static BackendService get instance {
     _instance ??= BackendService._();
     return _instance!;
   }
 
-  BackendService._() {
-    _dio.interceptors.add(BackendDioInterceptor());
-  }
-
   final Dio _dio = Dio(BaseOptions(
     baseUrl: AppConfig.backendBaseUrl,
-    connectTimeout: Duration(seconds: AppConfig.extractTimeout),
-    receiveTimeout: Duration(seconds: AppConfig.extractTimeout),
+    connectTimeout: const Duration(seconds: AppConfig.extractTimeout),
+    receiveTimeout: const Duration(seconds: AppConfig.extractTimeout),
   ));
 
   // Cache for successful extractions
@@ -133,7 +134,7 @@ class BackendService {
     }
 
     // Retry logic with exponential backoff
-    int retries = 0;
+    var retries = 0;
     const maxRetries = 3;
     
     while (retries < maxRetries) {
@@ -150,7 +151,7 @@ class BackendService {
           final taskId = response.data['taskId'];
           return await _pollForResult(taskId);
         }
-      } on DioException catch (e) {
+      } on DioException {
         retries++;
         
         if (retries >= maxRetries) {
@@ -158,7 +159,7 @@ class BackendService {
         }
         
         // Exponential backoff: 1s, 2s, 4s
-        final delaySeconds = (1 << retries);
+        final delaySeconds = 1 << retries;
         debugPrint('Retry $retries/$maxRetries after ${delaySeconds}s');
         await Future.delayed(Duration(seconds: delaySeconds));
       }
@@ -168,7 +169,7 @@ class BackendService {
   }
 
   Future<ExtractResult> _pollForResult(String taskId) async {
-    int attempts = 0;
+    var attempts = 0;
     const maxAttempts = 30; // 30 * 1.5s = 45s max
 
     while (attempts < maxAttempts) {
@@ -284,7 +285,7 @@ class BackendService {
     } else if (e is ExtractionFailedException) {
       switch (e.reason) {
         case ExtractionFailureReason.unsupportedWebsite:
-          return 'This website is not supported yet. We\'re constantly adding new sites!';
+          return "This website is not supported yet. We're constantly adding new sites!";
         case ExtractionFailureReason.videoNotFound:
           return 'No video found on this page. Make sure the video is playing.';
         case ExtractionFailureReason.geoRestricted:
@@ -327,13 +328,7 @@ enum ExtractionFailureReason {
   allStrategiesFailed,
 }
 
-class ExtractResult {
-  final String videoUrl;
-  final String title;
-  final String thumbnail;
-  final String source;
-  final DateTime timestamp;
-  final Map<String, String>? qualities; // Multiple quality options
+class ExtractResult { // Multiple quality options
 
   ExtractResult({
     required this.videoUrl,
@@ -356,6 +351,12 @@ class ExtractResult {
           : null,
     );
   }
+  final String videoUrl;
+  final String title;
+  final String thumbnail;
+  final String source;
+  final DateTime timestamp;
+  final Map<String, String>? qualities;
 }
 
 class BackendUnavailableException implements Exception {
@@ -364,14 +365,14 @@ class BackendUnavailableException implements Exception {
 }
 
 class ExtractionFailedException implements Exception {
-  final String message;
-  final String url;
-  final ExtractionFailureReason reason;
 
   ExtractionFailedException(this.message, {
     required this.url,
     required this.reason,
   });
+  final String message;
+  final String url;
+  final ExtractionFailureReason reason;
 
   @override
   String toString() => 'ExtractionFailedException: $message (url: $url)';

@@ -1,87 +1,46 @@
-# Privacy Policy — Video Downloader
+# Privacy Policy
 
-**Last updated:** July 19, 2026
+**Last Updated:** July 21, 2026
 
-This privacy policy governs your use of the software application **Video Downloader** ("Application", "we", "our") for mobile devices, which was created by the developer. The Application is a media downloader utility featuring a secure local vault, a private browser, and an ad blocker.
+**NLTD Studio** (the "Publisher", "we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our mobile application, **VidShield: Video Downloader & Vault** (the "App").
 
----
+## 1. Information We Collect
 
-## 1. User Account & Registration
+### A. Personal Data
+We **DO NOT** collect or store any personal data (such as your name, email address, or phone number) on our servers. The App operates entirely on your device.
 
-The Application does **NOT** require any user accounts, registrations, or logins. You can use all functions of the Application without providing any email address, username, phone number, or personal credentials.
+### B. Usage Data & Analytics (Firebase)
+To improve the App's performance and user experience, we use **Google Firebase Analytics**. This service may collect anonymous usage data, including:
+- Device information (OS version, device model)
+- App crash reports and performance metrics
+- Interaction data (e.g., features used)
 
----
+### C. Advertising Data (Google AdMob)
+The App uses **Google AdMob** to display advertisements. AdMob may collect and use data (such as your advertising ID) to provide personalized ads. 
+- You can opt out of personalized advertising by visiting your device's settings (e.g., "Opt out of Ads Personalization" on Android).
 
-## 2. Information Collection and Use
+## 2. Permissions We Request
 
-### 2.1. Personally Identifiable Information (PII)
-We do **NOT** collect, store, or transmit any Personally Identifiable Information (PII) such as names, phone numbers, email addresses, or location data. 
+To function properly, the App requests the following permissions on your device:
+- **Storage/Media:** To save downloaded videos to your device and to encrypt/decrypt files in the Private Vault.
+- **Network Access:** To browse websites, detect downloadable media, and download files from the internet.
 
-### 2.2. Locally Stored Data (Offline Only)
-The Application stores the following data locally on your device in a secure SQLite database and device directory. This data **NEVER** leaves your device and is not sent to any developer servers:
-- **Browsing History:** Websites you visit within the Application.
-- **Bookmarks:** Bookmarked URLs for easy access.
-- **Downloaded Media Files:** Stored in your device's local storage.
-- **Secure Vault Files:** Videos added to the vault are protected locally with AES-256 encryption.
+## 3. The Private Vault & Data Security
 
-### 2.3. Analytics & Diagnostics (Anonymized Third-Party SDKs)
-To monitor application stability and improve features, the Application utilizes standard Google Firebase SDKs. These SDKs may collect anonymous technical identifiers (like anonymous installation IDs, device model, and OS version):
-- **Firebase Crashlytics:** Collects anonymized stack traces and crash details to help us debug application errors.
-- **Firebase Analytics:** Collects aggregate, anonymized usage statistics (e.g., button clicks, download triggers, active user counts).
-- **Firebase App Check:** Verifies that requests come from authentic versions of our Application to prevent abuse.
+Our App includes a **Private Vault** feature secured by a PIN code.
+- **Local Encryption:** Files moved to the Private Vault are encrypted locally on your device using AES-256 encryption.
+- **No Cloud Sync:** We do not upload, back up, or transmit your vaulted files or your PIN code to any external servers. If you forget your PIN or lose your device, your vaulted data cannot be recovered by us.
 
-For more details, please refer to the [Google Firebase Privacy & Security Policies](https://firebase.google.com/support/privacy).
+## 4. Third-Party Links & Browser
+The App contains a built-in browser that allows you to surf the web. 
+- We do not track your browsing history on our servers. All history and bookmarks are saved locally on your device.
+- We are not responsible for the privacy practices or the content of third-party websites you visit using our App.
 
----
+## 5. Children's Privacy
+The App is intended for a general audience (12+). We do not knowingly collect personal information from children under the age of 13.
 
-## 3. Advertising
+## 6. Changes to This Privacy Policy
+We may update this Privacy Policy from time to time. Any changes will be reflected with a new "Last Updated" date at the top of this document.
 
-The Application includes third-party advertisements served by **Google AdMob (Google Mobile Ads SDK)**. AdMob may collect and use device identifier information (such as the Advertising ID) to show relevant ads. You can manage your ad personalization settings in your Android device's Google settings menu.
-
-Review Google's practices at: [Google Advertising Policy](https://policies.google.com/technologies/ads).
-
----
-
-## 4. Permissions Required by the Application
-
-To perform its tasks, the Application requests the following system permissions:
-- **INTERNET (`android.permission.INTERNET`):** Required to load websites in the built-in browser and download selected files.
-- **FOREGROUND SERVICE (`android.permission.FOREGROUND_SERVICE`):** Required to run background downloads, preventing the system from interrupting your active tasks when you lock your screen.
-- **POST NOTIFICATIONS (`android.permission.POST_NOTIFICATIONS`):** Required on Android 13+ to display current download progress notifications in the status bar.
-- **READ MEDIA VIDEO (`android.permission.READ_MEDIA_VIDEO`):** Required on Android 13+ to browse and play downloaded videos offline.
-- **READ/WRITE EXTERNAL STORAGE:** Required on older Android versions (12 and below) to save downloaded media files to your device's shared directory.
-
----
-
-## 5. Security & Encryption
-
-We are committed to securing your data. All media downloads in the Application use encrypted HTTPS connections. For vault storage, files are protected using local **AES-256 encryption** with keys secured inside the **Android Keystore**, ensuring that even if someone accesses your device files, they cannot open the vault files without your PIN.
-
----
-
-## 6. Children's Privacy
-
-We do not use the Application to knowingly solicit data from or market to children under the age of 13. If a parent or guardian becomes aware that his or her child has provided us with information without their consent, he or she should contact us immediately.
-
----
-
-## 7. Data Deletion Instructions
-
-Because all of your history, bookmarks, and downloads are stored locally, you have total control over your data:
-- To delete your history or bookmarks: Clear them inside the Application settings.
-- To delete all data completely: Open your device's **Settings > Apps > Video Downloader > Storage** and select **Clear Data** (or uninstall the Application). This will permanently delete all history, configurations, and secure vault files.
-
----
-
-## 8. Compliance (GDPR & CCPA)
-
-The Application is fully compliant with the General Data Protection Regulation (GDPR) and California Consumer Privacy Act (CCPA) because:
-- No personal data is harvested or processed on external developer databases.
-- Users hold 100% ownership and deletion rights over their local storage files.
-
----
-
-## 9. Contact Us
-
-If you have any questions regarding privacy while using the Application, please contact the developer via the official repository link:
-[https://github.com/dungnha3/videodowload](https://github.com/dungnha3/videodowload)
+## 7. Contact Us
+If you have any questions or concerns about this Privacy Policy, please contact us at: **support@nltdstudio.com**.

@@ -48,7 +48,7 @@ class SettingsService {
 
   static Future<bool> hasShownDefaultBrowserPrompt() async {
     final file = await _file('.default_browser_prompt_shown');
-    return await file.exists();
+    return file.exists();
   }
 
   static Future<void> setShownDefaultBrowserPrompt() async {
@@ -118,7 +118,7 @@ class SettingsService {
   static Future<String> getThemeMode() async {
     final file = await _file('.theme_mode');
     if (!await file.exists()) return 'system';
-    return await file.readAsString();
+    return file.readAsString();
   }
 
   static Future<void> setThemeMode(String value) async {

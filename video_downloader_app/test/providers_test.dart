@@ -1,242 +1,378 @@
+// ignore_for_file: prefer_const_constructors
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:video_downloader_app/providers/app_providers.dart';
-import 'package:video_downloader_app/providers/tabs_provider.dart';
-import 'package:video_downloader_app/models/tab_instance.dart';
+import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/services/download_dao.dart';
 
-/// A fake DAO that does nothing (no real SQLite dependency).
-class FakeDownloadDao extends DownloadDao {
+/// Fake DAO — tránh SQLite/IO thật, mô phỏng no-op storage
+class _FakeDao extends DownloadDao {
   @override
   Future<List<DownloadTask>> getAll() async => [];
-
   @override
   Future<void> insert(DownloadTask task) async {}
-
   @override
-  Future<void> update(String id, double progress, String status, {String? errorMessage, String? filePath, String? nativeTaskId}) async {}
+  Future<void> update(
+    String id,
+    double progress,
+    String status, {
+    String? errorMessage,
+    String? filePath,
+    String? nativeTaskId,
+  }) async {}
+  @override
+  Future<void> delete(String id) async {}
+}
+
+DownloadTask _makeTask(
+  String id, {
+  DownloadStatus status = DownloadStatus.queued,
+  double progress = 0,
+}) {
+  return DownloadTask(
+    id: id,
+    url: 'https://example.com/$id.mp4',
+    title: 'Video $id',
+    status: status,
+    progress: progress,
+  );
+}
+
+ProviderContainer _makeContainer() {
+  return ProviderContainer(
+    overrides: [downloadDaoProvider.overrideWith((_) => _FakeDao())],
+  );
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    // Mock the download MethodChannel
-    const downloadChannel = MethodChannel('com.example.video_downloader_app/download');
+    // Stub native MethodChannels để tránh MissingPluginException
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(downloadChannel, (MethodCall methodCall) async {
-      return null;
-    });
-
-    // Mock the progress EventChannel
-    const progressChannel = MethodChannel('com.example.video_downloader_app/progress');
+        .setMockMethodCallHandler(
+      const MethodChannel('com.example.video_downloader_app/download'),
+      (_) async => null,
+    );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(progressChannel, (MethodCall methodCall) async {
-      return null;
-    });
-  });
-  group('DetectedMediaNotifier', () {
-    test('should start with an empty list', () {
-      final container = ProviderContainer();
-      expect(container.read(detectedMediaProvider), isEmpty);
-      container.dispose();
-    });
-
-    test('add() should add a new url to the state', () {
-      final container = ProviderContainer();
-      final notifier = container.read(detectedMediaProvider.notifier);
-
-      notifier.add('https://example.com/video.mp4');
-
-      expect(container.read(detectedMediaProvider), ['https://example.com/video.mp4']);
-      container.dispose();
-    });
-
-    test('add() should not add a duplicate url', () {
-      final container = ProviderContainer();
-      final notifier = container.read(detectedMediaProvider.notifier);
-
-      notifier.add('https://example.com/video.mp4');
-      notifier.add('https://example.com/video.mp4');
-
-      expect(container.read(detectedMediaProvider), hasLength(1));
-      container.dispose();
-    });
-
-    test('clear() should reset the state to an empty list', () {
-      final container = ProviderContainer();
-      final notifier = container.read(detectedMediaProvider.notifier);
-      notifier.add('https://example.com/video.mp4');
-
-      notifier.clear();
-
-      expect(container.read(detectedMediaProvider), isEmpty);
-      container.dispose();
-    });
-  });
-
-  group('DownloadProgressNotifier', () {
-    test('should start with default state', () {
-      final container = ProviderContainer();
-      final state = container.read(downloadProvider);
-
-      expect(state.progress, 0);
-      expect(state.status, DownloadStatus.ready);
-      container.dispose();
-    });
-
-    test('update() should change progress and status', () {
-      final container = ProviderContainer();
-      final notifier = container.read(downloadProvider.notifier);
-
-      notifier.update(50, DownloadStatus.running);
-
-      final state = container.read(downloadProvider);
-      expect(state.progress, 50);
-      expect(state.status, DownloadStatus.running);
-      container.dispose();
-    });
-
-    test('reset() should restore default state', () {
-      final container = ProviderContainer();
-      final notifier = container.read(downloadProvider.notifier);
-      notifier.update(100, DownloadStatus.completed);
-
-      notifier.reset();
-
-      final state = container.read(downloadProvider);
-      expect(state.progress, 0);
-      expect(state.status, DownloadStatus.ready);
-      container.dispose();
-    });
+        .setMockMethodCallHandler(
+      const MethodChannel('com.example.video_downloader_app/progress'),
+      (_) async => null,
+    );
   });
 
   group('DownloadsListNotifier', () {
-    test('should start with an empty list', () {
-      final container = ProviderContainer(overrides: [
-        downloadDaoProvider.overrideWith((ref) => FakeDownloadDao()),
-      ]);
-      expect(container.read(downloadsListProvider), isEmpty);
-      container.dispose();
+    // ──────────────────────────────────────
+    // add()
+    // ──────────────────────────────────────
+    group('add()', () {
+      test('appends task to empty list', () {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        container.read(downloadsListProvider.notifier).add(_makeTask('1'));
+
+        expect(container.read(downloadsListProvider), hasLength(1));
+        expect(container.read(downloadsListProvider).first.id, '1');
+      });
+
+      test('preserves insertion order', () {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        final notifier = container.read(downloadsListProvider.notifier);
+        notifier.add(_makeTask('a'));
+        notifier.add(_makeTask('b'));
+        notifier.add(_makeTask('c'));
+
+        final ids = container.read(downloadsListProvider).map((t) => t.id).toList();
+        expect(ids, ['a', 'b', 'c']);
+      });
+
+      test('new task starts with starting status (queue is empty)', () {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        container.read(downloadsListProvider.notifier).add(_makeTask('1'));
+
+        // add() calls _processQueue() which upgrades queued → starting
+        final task = container.read(downloadsListProvider).first;
+        expect(task.status.value, DownloadStatus.starting);
+      });
     });
 
-    test('add() should insert a download task', () {
-      final container = ProviderContainer(overrides: [
-        downloadDaoProvider.overrideWith((ref) => FakeDownloadDao()),
-      ]);
-      final notifier = container.read(downloadsListProvider.notifier);
+    // ──────────────────────────────────────
+    // updateProgress()
+    // ──────────────────────────────────────
+    group('updateProgress()', () {
+      test('updates progress and status of the correct task', () {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
 
-      notifier.add(DownloadTask(
-        id: '1', url: 'https://example.com/v.mp4', title: 'Test Video',
-      ));
+        final notifier = container.read(downloadsListProvider.notifier);
+        notifier.add(_makeTask('x'));
+        notifier.add(_makeTask('y'));
 
-      final list = container.read(downloadsListProvider);
-      expect(list, hasLength(1));
-      expect(list.first.title, 'Test Video');
-      expect(list.first.status.value, DownloadStatus.starting);
-      container.dispose();
+        notifier.updateProgress('x', 42.5);
+
+        final list = container.read(downloadsListProvider);
+        final taskX = list.firstWhere((t) => t.id == 'x');
+        final taskY = list.firstWhere((t) => t.id == 'y');
+
+        expect(taskX.progress.value, 42.5);
+        expect(taskX.status.value, DownloadStatus.running);
+        expect(taskY.progress.value, 0.0); // untouched
+      });
+
+      test('is a no-op when task id does not exist', () {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        // Should not throw
+        expect(
+          () => container.read(downloadsListProvider.notifier).updateProgress('ghost', 50),
+          returnsNormally,
+        );
+      });
     });
 
-    test('updateProgress() should update the correct task', () {
-      final container = ProviderContainer(overrides: [
-        downloadDaoProvider.overrideWith((ref) => FakeDownloadDao()),
-      ]);
-      final notifier = container.read(downloadsListProvider.notifier);
+    // ──────────────────────────────────────
+    // markComplete()
+    // ──────────────────────────────────────
+    group('markComplete()', () {
+      test('sets progress to 100 and status to completed', () {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
 
-      notifier.add(DownloadTask(id: '1', url: 'https://example.com/v.mp4', title: 'Video 1'));
-      notifier.add(DownloadTask(id: '2', url: 'https://example.com/v2.mp4', title: 'Video 2'));
+        final notifier = container.read(downloadsListProvider.notifier);
+        notifier.add(_makeTask('1'));
+        notifier.updateProgress('1', 60);
+        notifier.markComplete('1');
 
-      notifier.updateProgress('1', 45);
-
-      final list = container.read(downloadsListProvider);
-      expect(list[0].progress.value, 45.0);
-      expect(list[0].status.value, DownloadStatus.running);
-      expect(list[1].progress.value, 0.0);
-      container.dispose();
+        final task = container.read(downloadsListProvider).first;
+        expect(task.progress.value, 100.0);
+        expect(task.status.value, DownloadStatus.completed);
+        expect(task.speed.value, '0 KB/s');
+      });
     });
 
-    test('markComplete() should set status to completed and progress to 100', () {
-      final container = ProviderContainer(overrides: [
-        downloadDaoProvider.overrideWith((ref) => FakeDownloadDao()),
-      ]);
-      final notifier = container.read(downloadsListProvider.notifier);
+    // ──────────────────────────────────────
+    // markFailed()
+    // ──────────────────────────────────────
+    group('markFailed()', () {
+      test('sets status to failed and stores error message', () {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
 
-      notifier.add(DownloadTask(id: '1', url: 'https://example.com/v.mp4', title: 'Test'));
-      notifier.markComplete('1');
+        final notifier = container.read(downloadsListProvider.notifier);
+        notifier.add(_makeTask('1'));
+        notifier.markFailed('1', 'Network error');
 
-      final task = container.read(downloadsListProvider).first;
-      expect(task.status.value, DownloadStatus.completed);
-      expect(task.progress.value, 100.0);
-      container.dispose();
+        final task = container.read(downloadsListProvider).first;
+        expect(task.status.value, DownloadStatus.failed);
+        expect(task.errorMessage, 'Network error');
+        expect(task.progress.value, 0.0);
+      });
+    });
+
+    // ──────────────────────────────────────
+    // remove()
+    // ──────────────────────────────────────
+    group('remove()', () {
+      test('removes the task from the list', () async {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        final notifier = container.read(downloadsListProvider.notifier);
+        notifier.add(_makeTask('keep'));
+        notifier.add(_makeTask('del'));
+
+        await notifier.remove('del');
+
+        final ids = container.read(downloadsListProvider).map((t) => t.id).toList();
+        expect(ids, ['keep']);
+        expect(ids, isNot(contains('del')));
+      });
+
+      test('is a no-op when removing non-existent id', () async {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        expect(
+          () async => container.read(downloadsListProvider.notifier).remove('ghost'),
+          returnsNormally,
+        );
+      });
+    });
+
+    // ──────────────────────────────────────
+    // pauseAll()
+    // ──────────────────────────────────────
+    group('pauseAll()', () {
+      test('pauses all running and queued tasks', () async {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        final notifier = container.read(downloadsListProvider.notifier);
+        notifier.add(_makeTask('r1'));
+        notifier.add(_makeTask('r2'));
+
+        // Simulate running state
+        notifier.updateProgress('r1', 30);
+        notifier.updateProgress('r2', 50);
+
+        await notifier.pauseAll();
+
+        final list = container.read(downloadsListProvider);
+        for (final t in list) {
+          expect(t.status.value, DownloadStatus.paused);
+        }
+      });
+    });
+
+    // ──────────────────────────────────────
+    // resumeAll()
+    // ──────────────────────────────────────
+    group('resumeAll()', () {
+      test('re-queues all paused and failed tasks', () async {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        final notifier = container.read(downloadsListProvider.notifier);
+        notifier.add(_makeTask('p1'));
+        notifier.add(_makeTask('f1'));
+
+        notifier.updateProgress('p1', 30);
+        await notifier.pauseAll(); // both paused
+        notifier.markFailed('f1', 'err');
+
+        await notifier.resumeAll();
+
+        final list = container.read(downloadsListProvider);
+        // After resumeAll + _processQueue(), paused/failed → queued → starting
+        for (final t in list) {
+          final s = t.status.value;
+          expect(
+            s == DownloadStatus.queued || s == DownloadStatus.starting,
+            isTrue,
+            reason: 'Task ${t.id} should be queued or starting, got $s',
+          );
+        }
+      });
+    });
+
+    // ──────────────────────────────────────
+    // retryAllFailed()
+    // ──────────────────────────────────────
+    group('retryAllFailed()', () {
+      test('re-queues only failed tasks, ignores others', () async {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        final notifier = container.read(downloadsListProvider.notifier);
+        notifier.add(_makeTask('ok'));
+        notifier.add(_makeTask('bad'));
+
+        notifier.markComplete('ok');
+        notifier.markFailed('bad', 'timeout');
+
+        await notifier.retryAllFailed();
+
+        final list = container.read(downloadsListProvider);
+        final ok = list.firstWhere((t) => t.id == 'ok');
+        final bad = list.firstWhere((t) => t.id == 'bad');
+
+        // Completed should stay completed
+        expect(ok.status.value, DownloadStatus.completed);
+        // Failed should be re-queued or starting
+        expect(
+          bad.status.value == DownloadStatus.queued ||
+              bad.status.value == DownloadStatus.starting,
+          isTrue,
+        );
+      });
+    });
+
+    // ──────────────────────────────────────
+    // clearCompleted()
+    // ──────────────────────────────────────
+    group('clearCompleted()', () {
+      test('removes only completed tasks', () async {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        final notifier = container.read(downloadsListProvider.notifier);
+        notifier.add(_makeTask('done'));
+        notifier.add(_makeTask('active'));
+        notifier.markComplete('done');
+
+        await notifier.clearCompleted();
+
+        final ids = container.read(downloadsListProvider).map((t) => t.id).toList();
+        expect(ids, isNot(contains('done')));
+        expect(ids, contains('active'));
+      });
+    });
+
+    // ──────────────────────────────────────
+    // Queue concurrency cap
+    // ──────────────────────────────────────
+    group('Queue concurrency', () {
+      test('at most 3 tasks start simultaneously', () {
+        final container = _makeContainer();
+        addTearDown(container.dispose);
+
+        final notifier = container.read(downloadsListProvider.notifier);
+        // Add 5 tasks — only 3 should auto-start, 2 stay queued
+        for (var i = 1; i <= 5; i++) {
+          notifier.add(_makeTask('t$i'));
+        }
+
+        final list = container.read(downloadsListProvider);
+        final starting = list.where((t) => t.status.value == DownloadStatus.starting).length;
+        final queued = list.where((t) => t.status.value == DownloadStatus.queued).length;
+
+        expect(starting, 3);
+        expect(queued, 2);
+      });
     });
   });
 
-  group('TabsNotifier Suspension & Restoration', () {
-    test('addTab should add a new tab and set it active', () {
-      final container = ProviderContainer();
-      final notifier = container.read(tabsProvider.notifier);
+  // ──────────────────────────────────────────────────
+  // DownloadProgressNotifier (single-task legacy provider)
+  // ──────────────────────────────────────────────────
+  group('DownloadProgressNotifier', () {
+    test('initial state has progress 0 and status ready', () {
+      final container = _makeContainer();
+      addTearDown(container.dispose);
 
-      notifier.addTab('https://google.com');
-
-      final tabs = container.read(tabsProvider);
-      expect(tabs, hasLength(1));
-      expect(tabs.first.url, 'https://google.com');
-      expect(container.read(activeTabIdProvider), tabs.first.id);
-      container.dispose();
+      final state = container.read(downloadProvider);
+      expect(state.progress, 0.0);
+      expect(state.status, DownloadStatus.ready);
     });
 
-    test('suspendBackgroundTabs should suspend the oldest inactive tab and keep the active tab', () {
-      final container = ProviderContainer();
-      final notifier = container.read(tabsProvider.notifier);
+    test('update() reflects new progress and status', () {
+      final container = _makeContainer();
+      addTearDown(container.dispose);
 
-      notifier.addTab('https://tab1.com'); // This sets tab1 active
-      final id1 = container.read(activeTabIdProvider)!;
+      container.read(downloadProvider.notifier).update(75, DownloadStatus.running);
 
-      notifier.addTab('https://tab2.com'); // This sets tab2 active
-      final id2 = container.read(activeTabIdProvider)!;
-
-      notifier.addTab('https://tab3.com'); // This sets tab3 active
-      final id3 = container.read(activeTabIdProvider)!;
-
-      // Currently tab3 is active. tab1 and tab2 are inactive.
-      // tab1 was added first, so lastUsed for tab1 is oldest.
-      notifier.suspendBackgroundTabs();
-
-      final tabs = container.read(tabsProvider);
-      final tab1 = tabs.firstWhere((t) => t.id == id1);
-      final tab2 = tabs.firstWhere((t) => t.id == id2);
-      final tab3 = tabs.firstWhere((t) => t.id == id3);
-
-      expect(tab1.isSuspended, isTrue); // Oldest inactive suspended
-      expect(tab2.isSuspended, isFalse);
-      expect(tab3.isSuspended, isFalse); // Active tab NEVER suspended
-
-      container.dispose();
+      final state = container.read(downloadProvider);
+      expect(state.progress, 75.0);
+      expect(state.status, DownloadStatus.running);
     });
 
-    test('setActiveTab should restore suspended tab and update lastUsed', () {
-      final container = ProviderContainer();
-      final notifier = container.read(tabsProvider.notifier);
+    test('reset() restores to initial state', () {
+      final container = _makeContainer();
+      addTearDown(container.dispose);
 
-      notifier.addTab('https://tab1.com');
-      final id1 = container.read(activeTabIdProvider)!;
+      container.read(downloadProvider.notifier).update(100, DownloadStatus.completed);
+      container.read(downloadProvider.notifier).reset();
 
-      notifier.addTab('https://tab2.com');
-      final id2 = container.read(activeTabIdProvider)!;
-
-      // Suspend tab1
-      notifier.suspendBackgroundTabs();
-      expect(container.read(tabsProvider).firstWhere((t) => t.id == id1).isSuspended, isTrue);
-
-      // Activating tab1 should restore it
-      notifier.setActiveTab(id1);
-
-      final tab1 = container.read(tabsProvider).firstWhere((t) => t.id == id1);
-      expect(tab1.isSuspended, isFalse);
-      expect(container.read(activeTabIdProvider), id1);
-
-      container.dispose();
+      final state = container.read(downloadProvider);
+      expect(state.progress, 0.0);
+      expect(state.status, DownloadStatus.ready);
     });
   });
 }

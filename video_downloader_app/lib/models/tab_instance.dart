@@ -1,14 +1,6 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 class TabInstance {
-  final String id;
-  String title;
-  String url;
-  final bool isDesktop;
-  InAppWebViewController? controller;
-  bool isPageLoading;
-  bool isSuspended;
-  DateTime lastUsed;
 
   TabInstance({
     required this.id,
@@ -20,6 +12,14 @@ class TabInstance {
     this.isSuspended = false,
     DateTime? lastUsed,
   }) : lastUsed = lastUsed ?? DateTime.now();
+  final String id;
+  String title;
+  String url;
+  final bool isDesktop;
+  InAppWebViewController? controller;
+  bool isPageLoading;
+  bool isSuspended;
+  DateTime lastUsed;
 
   /// Human-readable title: use page title if set, else domain from URL
   String get displayTitle {

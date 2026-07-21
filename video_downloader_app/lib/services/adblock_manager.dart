@@ -3,18 +3,19 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path_provider/path_provider.dart';
+import 'dart:isolate';
 
 /// Represents a single rule from an ad blocking filter list.
 class AdBlockRule {
-  final String rawRule;
-  final bool isDomain;
-  final bool isException;
-  final String pattern;
 
   AdBlockRule(this.rawRule)
       : isDomain = rawRule.startsWith('||') || rawRule.startsWith('@@||') || (rawRule.startsWith('@@') && rawRule.contains('||')),
         isException = rawRule.startsWith('@@'),
         pattern = _extractPattern(rawRule);
+  final String rawRule;
+  final bool isDomain;
+  final bool isException;
+  final String pattern;
 
   static String _extractPattern(String rule) {
     if (rule.startsWith('@@||')) {
@@ -39,13 +40,83 @@ class AdBlockRule {
   }
 }
 
+// ─── Top-level helpers for compute() isolate ────────────────────────────────
+// Must be top-level (not nested) so Flutter's compute() can find them.
+
+class _ParsedData {
+  _ParsedData(
+    this.allRules,
+    this.cssRules,
+    this.blockedDomains,
+    this.exceptionDomains,
+    this.pathRules,
+    this.exceptionPathRules,
+  );
+  final List<AdBlockRule> allRules;
+  final List<String> cssRules;
+  final Set<String> blockedDomains;
+  final Set<String> exceptionDomains;
+  final List<AdBlockRule> pathRules;
+  final List<AdBlockRule> exceptionPathRules;
+}
+
+_ParsedData _parseRulesInIsolate(String rulesText) {
+  final allRules = <AdBlockRule>[];
+  final cssRules = <String>[];
+  final blockedDomains = <String>{};
+  final exceptionDomains = <String>{};
+  final pathRules = <AdBlockRule>[];
+  final exceptionPathRules = <AdBlockRule>[];
+
+  final lines = rulesText.split('\n');
+  for (final line in lines) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty || trimmed.startsWith('!') || trimmed.startsWith('[')) {
+      continue;
+    }
+
+    if (trimmed.contains('##')) {
+      if (cssRules.length < 1000) cssRules.add(trimmed);
+    } else {
+      final rule = AdBlockRule(trimmed);
+      if (rule.isDomain || rule.isException || rule.pattern.length >= 6) {
+        if (allRules.length < 12000) {
+          allRules.add(rule);
+          if (rule.isDomain) {
+            if (rule.isException) {
+              exceptionDomains.add(rule.pattern);
+            } else {
+              blockedDomains.add(rule.pattern);
+            }
+          } else {
+            if (rule.isException) {
+              exceptionPathRules.add(rule);
+            } else {
+              pathRules.add(rule);
+            }
+          }
+        }
+      }
+    }
+  }
+  return _ParsedData(
+    allRules,
+    cssRules,
+    blockedDomains,
+    exceptionDomains,
+    pathRules,
+    exceptionPathRules,
+  );
+}
+
 /// Manages downloading, parsing, and applying ad blocking rules
 /// in a way inspired by AdGuard.
+
 class AdBlockManager {
-  static final AdBlockManager _instance = AdBlockManager._internal();
   factory AdBlockManager() => _instance;
 
   AdBlockManager._internal();
+  static final AdBlockManager _instance = AdBlockManager._internal();
 
   final Dio _dio = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 10),
@@ -96,49 +167,21 @@ class AdBlockManager {
   Future<void> initialize() async {
     if (_isInitialized) return;
 
-    final List<AdBlockRule> allRules = [];
-    final List<String> cssRules = [];
+    final allRules = <AdBlockRule>[];
+    final cssRules = <String>[];
     
     for (final url in _filterListUrls) {
       try {
         final rulesText = await _downloadFilterList(url);
-        final lines = rulesText.split('\n');
-
-        for (final line in lines) {
-          final trimmed = line.trim();
-          if (trimmed.isEmpty || trimmed.startsWith('!') || trimmed.startsWith('[')) {
-            continue; // Skip comments, headers, etc.
-          }
-          
-          if (trimmed.contains('##')) {
-            // CSS rule for hiding elements (limit to 1000 common rules to prevent page lag)
-            if (cssRules.length < 1000) {
-              cssRules.add(trimmed);
-            }
-          } else {
-            // Network rule for blocking requests
-            final rule = AdBlockRule(trimmed);
-            // Ignore extremely generic path rules like 'ad', 'ads', 'co' which block normal assets/pages
-            if (rule.isDomain || rule.isException || rule.pattern.length >= 6) {
-              if (allRules.length < 12000) {
-                allRules.add(rule);
-                if (rule.isDomain) {
-                  if (rule.isException) {
-                    _exceptionDomains.add(rule.pattern);
-                  } else {
-                    _blockedDomains.add(rule.pattern);
-                  }
-                } else {
-                  if (rule.isException) {
-                    _exceptionPathRules.add(rule);
-                  } else {
-                    _pathRules.add(rule);
-                  }
-                }
-              }
-            }
-          }
-        }
+        // Offload heavy string parsing to a background thread to prevent UI stutter (giật tung đít)
+        final parsed = await compute(_parseRulesInIsolate, rulesText);
+        
+        allRules.addAll(parsed.allRules);
+        cssRules.addAll(parsed.cssRules);
+        _blockedDomains.addAll(parsed.blockedDomains);
+        _exceptionDomains.addAll(parsed.exceptionDomains);
+        _pathRules.addAll(parsed.pathRules);
+        _exceptionPathRules.addAll(parsed.exceptionPathRules);
       } catch (e) {
         // Handle download error
       }
@@ -172,7 +215,7 @@ class AdBlockManager {
     } catch (e) {
       // Fallback to cached version if download fails
       if (await file.exists()) {
-        return await file.readAsString();
+        return file.readAsString();
       }
     }
     
@@ -180,7 +223,7 @@ class AdBlockManager {
   }
 
   String _generateCSS(List<String> rawCssRules) {
-    final Map<String, List<String>> selectors = {};
+    final selectors = <String, List<String>>{};
     for (final rule in rawCssRules) {
       final parts = rule.split('##');
       if (parts.length != 2) continue;
@@ -206,7 +249,7 @@ class AdBlockManager {
   bool shouldBlockRequest(String url) {
     if (!_isInitialized) return false;
 
-    final host = Uri.tryParse(url)?.host?.toLowerCase() ?? '';
+    final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
     if (host.isEmpty) return false;
 
     // 1. Check exception domains first (fast O(1) lookup)
@@ -245,11 +288,11 @@ class AdBlockManager {
       // Escape regex special chars, but convert '*' to '.*'
       final escaped = pattern.split('').map((char) {
         if (char == '*') return '.*';
-        if (const ['.', '+', '?', '^', r'$', '(', ')', '[', ']', '{', '}', '|', '\\'].contains(char)) {
+        if (const ['.', '+', '?', '^', r'$', '(', ')', '[', ']', '{', '}', '|', r'\'].contains(char)) {
           return '\\$char';
         }
         return char;
-      }).join('');
+      }).join();
       
       // Verify regex compiles
       RegExp(escaped);
@@ -296,7 +339,7 @@ class AdBlockManager {
     final blockers = <ContentBlocker>[];
 
     // WebView content blocker limit: ~50k rules. Keep some headroom.
-    const int maxNetworkRules = 49_000;
+    const maxNetworkRules = 49_000;
 
     final networkRules = _rules.where((r) => !r.isException && r.pattern.isNotEmpty).take(maxNetworkRules);
     final exceptionRules = _rules.where((r) => r.isException && r.pattern.isNotEmpty);
@@ -306,7 +349,7 @@ class AdBlockManager {
       String filter;
       if (rule.isDomain) {
         // Match host name boundaries to prevent matching text in paths
-        filter = '^https?://([a-zA-Z0-9-]+\\.)*' + RegExp.escape(rule.pattern) + '(:[0-9]+)?/.*';
+        filter = '^https?://([a-zA-Z0-9-]+\\.)*${RegExp.escape(rule.pattern)}(:[0-9]+)?/.*';
       } else {
         if (rule.pattern.length < 6) continue;
         filter = _makeSafeUrlFilter(rule.pattern);
@@ -324,7 +367,7 @@ class AdBlockManager {
     for (final rule in exceptionRules) {
       String filter;
       if (rule.isDomain) {
-        filter = '^https?://([a-zA-Z0-9-]+\\.)*' + RegExp.escape(rule.pattern) + '(:[0-9]+)?/.*';
+        filter = '^https?://([a-zA-Z0-9-]+\\.)*${RegExp.escape(rule.pattern)}(:[0-9]+)?/.*';
       } else {
         if (rule.pattern.length < 6) continue;
         filter = _makeSafeUrlFilter(rule.pattern);

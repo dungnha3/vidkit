@@ -1,0 +1,92 @@
+name: PR Checks (VGV Standard)
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.19.0"
+  JAVA_VERSION: "17"
+  NODE_VERSION: "22"
+
+jobs:
+  backend-checks:
+    name: Backend Strict Checks
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: 📚 Git Checkout
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: 📦 Install Dependencies
+        run: npm ci
+
+      - name: 🕵️ Type Check
+        run: npx tsc --noEmit
+
+      - name: 🧪 Run Tests
+        run: npm test
+
+  flutter-checks:
+    name: Flutter Strict Checks
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: video_downloader_app
+
+    steps:
+      - name: 📚 Git Checkout
+        uses: actions/checkout@v4
+
+      - name: ☕ Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: 🐦 Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: 'stable'
+          cache: true
+
+      - name: 📦 Install Dependencies
+        run: flutter pub get
+
+      - name: ⚙️ Generate Code (build_runner)
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: ✨ Check Formatting (Strict)
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: 🕵️ Analyze (Strict)
+        run: flutter analyze --fatal-infos --fatal-warnings
+
+      - name: 🧪 Run Tests (Strict)
+        run: flutter test --coverage
+        # VGV standard: NO continue-on-error. If tests fail, CI fails.
+
+      - name: 📊 Upload Coverage to Codecov
+        uses: codecov/codecov-action@v4
+        if: always()
+        with:
+          files: ./video_downloader_app/coverage/lcov.info
+          flags: unittests
+          fail_ci_if_error: false

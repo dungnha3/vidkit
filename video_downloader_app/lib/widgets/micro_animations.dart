@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 /// Continuous gentle pulse — used to draw attention to the download FAB.
 class PulseAnimation extends StatefulWidget {
+
+  const PulseAnimation({required this.child, super.key, this.maxScale = 1.06});
   final Widget child;
   final double maxScale;
-
-  const PulseAnimation({super.key, required this.child, this.maxScale = 1.06});
 
   @override
   State<PulseAnimation> createState() => _PulseAnimationState();
@@ -18,7 +18,7 @@ class _PulseAnimationState extends State<PulseAnimation>
     duration: const Duration(milliseconds: 900),
   )..repeat(reverse: true);
 
-  late final Animation<double> _scale = Tween<double>(begin: 1.0, end: widget.maxScale)
+  late final Animation<double> _scale = Tween<double>(begin: 1, end: widget.maxScale)
       .animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
   @override
@@ -35,10 +35,10 @@ class _PulseAnimationState extends State<PulseAnimation>
 
 /// Scales down slightly while pressed — tactile feedback for taps.
 class TapScale extends StatefulWidget {
+
+  const TapScale({required this.child, super.key, this.onTap});
   final Widget child;
   final VoidCallback? onTap;
-
-  const TapScale({super.key, required this.child, this.onTap});
 
   @override
   State<TapScale> createState() => _TapScaleState();
@@ -65,14 +65,14 @@ class _TapScaleState extends State<TapScale> {
 
 /// Checkmark that pops in with an elastic bounce — download complete feedback.
 class BouncyCheckmark extends StatefulWidget {
-  final double size;
-  final Color color;
 
   const BouncyCheckmark({
     super.key,
     this.size = 24,
     this.color = const Color(0xFF22C55E),
   });
+  final double size;
+  final Color color;
 
   @override
   State<BouncyCheckmark> createState() => _BouncyCheckmarkState();
@@ -105,16 +105,15 @@ class _BouncyCheckmarkState extends State<BouncyCheckmark>
 
 /// Skeleton shimmer placeholder shown while lists are loading.
 class ShimmerBox extends StatefulWidget {
+
+  const ShimmerBox({
+    required this.height, super.key,
+    this.width = double.infinity,
+    this.borderRadius = const BorderRadius.all(Radius.circular(8)),
+  });
   final double width;
   final double height;
   final BorderRadius borderRadius;
-
-  const ShimmerBox({
-    super.key,
-    this.width = double.infinity,
-    required this.height,
-    this.borderRadius = const BorderRadius.all(Radius.circular(8)),
-  });
 
   @override
   State<ShimmerBox> createState() => _ShimmerBoxState();
