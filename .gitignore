@@ -1,60 +1,57 @@
-# === Generated / Build ===
-node_modules/
-dist/
-video_downloader_app/build/
-
-# === IDE ===
-.idea/
-*.iml
-*.swp
-*.swo
-
-# === OS ===
-.DS_Store
-Thumbs.db
-Desktop.ini
-
-# === Env ===
-.env
-.env.*
-!.env.example
-
-# === Logs ===
-*.log
-
-# === Flutter / Dart ===
+# === Flutter & Dart Build Output ===
 .dart_tool/
 .pub-cache/
 .pub/
+.flutter-plugins
 .flutter-plugins-dependencies
-**/doc/api/
-**/ios/Flutter/.last_build_id
+.packages
+build/
+video_downloader_app/build/
+video_downloader_app/.dart_tool/
 
-# === Android build cache ===
+# === Android Build Output & Secrets ===
 **/android/.gradle/
+**/android/app/build/
 **/android/build/
 **/android/local.properties
+**/android/key.properties
+*.keystore
+*.jks
 
-# === iOS ===
+# === iOS & macOS Build Output ===
 **/ios/Pods/
 **/ios/build/
 **/ios/Flutter/Flutter.framework
 **/ios/Flutter/Flutter.podspec
-
-# === macOS ===
+**/ios/Runner.xcworkspace/
+**/ios/.symlinks/
 **/macos/Pods/
 **/macos/build/
 
-# === Linux ===
-**/linux/flutter/ephemeral/
+# === IDE & System Files ===
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.swp
+*.swo
+*.py
+devtools_options.yaml
+.DS_Store
+Thumbs.db
+Desktop.ini
 
-# === Coverage ===
+# === Environment & Secrets ===
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# === Test & Coverage ===
 coverage/
-video_downloader_app/coverage/
+**/coverage/
 
-# === Temp ===
-tmp/
-.artifacts/
-playwright-report/
-test-results/
-e2e/
+# === Code Review Graph Database ===
+.code-review-graph/
