@@ -113,7 +113,7 @@ abstract class AppLocalizations {
   /// No description provided for @navBrowser.
   ///
   /// In vi, this message translates to:
-  /// **'Trình duyệt'**
+  /// **'Trang chủ'**
   String get navBrowser;
 
   /// No description provided for @navDownloads.
@@ -385,6 +385,282 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Khôi phục'**
   String get actionRestore;
+
+  /// No description provided for @onboardingNext.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục'**
+  String get onboardingNext;
+
+  /// No description provided for @onboardingSkip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ qua'**
+  String get onboardingSkip;
+
+  /// No description provided for @onboardingTermsAgree.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tôi đồng ý với '**
+  String get onboardingTermsAgree;
+
+  /// No description provided for @onboardingTerms.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điều khoản dịch vụ'**
+  String get onboardingTerms;
+
+  /// No description provided for @onboardingPrivacy.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chính sách bảo mật'**
+  String get onboardingPrivacy;
+
+  /// No description provided for @onboardingAgreePrompt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng đồng ý với Điều khoản Dịch vụ để tiếp tục'**
+  String get onboardingAgreePrompt;
+
+  /// No description provided for @onboardingStartTrial.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng thử Pro 3 ngày miễn phí'**
+  String get onboardingStartTrial;
+
+  /// No description provided for @onboardingContinueFree.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục với bản Free'**
+  String get onboardingContinueFree;
+
+  /// No description provided for @onboardingTrialActive.
+  ///
+  /// In vi, this message translates to:
+  /// **'🎉 Đã kích hoạt 3 ngày dùng thử Pro! Tận hưởng trọn vẹn mọi tính năng cao cấp.'**
+  String get onboardingTrialActive;
+
+  /// No description provided for @onboardingFreeVsProTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn gói dịch vụ của bạn'**
+  String get onboardingFreeVsProTitle;
+
+  /// No description provided for @onboardingFeatureNoAds.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không quảng cáo'**
+  String get onboardingFeatureNoAds;
+
+  /// No description provided for @onboardingFeature4K.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải video 4K/HD'**
+  String get onboardingFeature4K;
+
+  /// No description provided for @onboardingFeatureVault.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thư mục bảo mật'**
+  String get onboardingFeatureVault;
+
+  /// No description provided for @onboardingFeatureTabs.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số Tab không giới hạn'**
+  String get onboardingFeatureTabs;
+
+  /// No description provided for @onboardingFeatureFree.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản Free'**
+  String get onboardingFeatureFree;
+
+  /// No description provided for @onboardingFeaturePro.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản Pro'**
+  String get onboardingFeaturePro;
+
+  /// No description provided for @onboardingFeatureAdUnlock.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem QC mở 24h'**
+  String get onboardingFeatureAdUnlock;
+
+  /// No description provided for @onboardingFeatureUnlimited.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không giới hạn'**
+  String get onboardingFeatureUnlimited;
+
+  /// No description provided for @onboardingFeatureLimit3.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tối đa 3 tab'**
+  String get onboardingFeatureLimit3;
+
+  /// No description provided for @onboardingFeatureStandard.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chất lượng thường'**
+  String get onboardingFeatureStandard;
+
+  /// No description provided for @slide1Title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Duyệt web thông minh'**
+  String get slide1Title;
+
+  /// No description provided for @slide1Desc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm kiếm và lướt các trang web yêu thích với trình duyệt tích hợp an toàn.'**
+  String get slide1Desc;
+
+  /// No description provided for @slide2Title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự động bắt link video'**
+  String get slide2Title;
+
+  /// No description provided for @slide2Desc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ cần phát video, ứng dụng sẽ tự động dò tìm liên kết tải xuống lập tức.'**
+  String get slide2Desc;
+
+  /// No description provided for @slide3Title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải chất lượng cao & Bảo mật'**
+  String get slide3Title;
+
+  /// No description provided for @slide3Desc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự chọn chất lượng tải xuống và lưu trữ mã hóa riêng tư trong Thư mục bảo mật.'**
+  String get slide3Desc;
+
+  /// No description provided for @splashSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'DUYỆT · LƯU · SẮP XẾP'**
+  String get splashSubtitle;
+
+  /// No description provided for @tabSuspendedTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tab đã tạm dừng để tiết kiệm bộ nhớ'**
+  String get tabSuspendedTitle;
+
+  /// No description provided for @tabSuspendedDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chạm để tự động tải lại trang'**
+  String get tabSuspendedDesc;
+
+  /// No description provided for @tabReloadAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải lại trang'**
+  String get tabReloadAction;
+
+  /// No description provided for @feedbackTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phản hồi'**
+  String get feedbackTitle;
+
+  /// No description provided for @feedbackSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cảm ơn phản hồi của bạn! Chúng tôi sẽ xem xét và cải tiến sớm nhất.'**
+  String get feedbackSuccess;
+
+  /// No description provided for @downloadsProTip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mẹo: Nâng cấp Pro để tăng tốc tải video nhanh gấp 8 lần!'**
+  String get downloadsProTip;
+
+  /// No description provided for @downloadsEmptyDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các video bạn tải từ trình duyệt sẽ xuất hiện và được quản lý tại đây.'**
+  String get downloadsEmptyDesc;
+
+  /// No description provided for @downloadsActive.
+  ///
+  /// In vi, this message translates to:
+  /// **'ĐANG TẢI'**
+  String get downloadsActive;
+
+  /// No description provided for @downloadsDoneTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'HOÀN TẤT'**
+  String get downloadsDoneTitle;
+
+  /// No description provided for @downloadsWaitingMax.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ... (Tải tối đa 3 video cùng lúc)'**
+  String get downloadsWaitingMax;
+
+  /// No description provided for @downloadsStarting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang bắt đầu...'**
+  String get downloadsStarting;
+
+  /// No description provided for @downloadsSpeedPrefix.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tốc độ: '**
+  String get downloadsSpeedPrefix;
+
+  /// No description provided for @legalNoYtTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không hỗ trợ tải từ YouTube'**
+  String get legalNoYtTitle;
+
+  /// No description provided for @legalNoYtDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Do điều khoản dịch vụ của Google và chính sách của Play Store, ứng dụng không hỗ trợ tải video từ YouTube.'**
+  String get legalNoYtDesc;
+
+  /// No description provided for @legalGotIt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tôi đã hiểu'**
+  String get legalGotIt;
+
+  /// No description provided for @legalCopyrightTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận Bản quyền'**
+  String get legalCopyrightTitle;
+
+  /// No description provided for @legalCopyrightDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tôi cam kết chỉ tải các nội dung mà tôi có quyền sử dụng hoặc được phép tải xuống.'**
+  String get legalCopyrightDesc;
+
+  /// No description provided for @legalDecline.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ chối'**
+  String get legalDecline;
+
+  /// No description provided for @legalAgree.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đồng ý'**
+  String get legalAgree;
 }
 
 class _AppLocalizationsDelegate

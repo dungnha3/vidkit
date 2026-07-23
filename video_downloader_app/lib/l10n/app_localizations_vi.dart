@@ -12,7 +12,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appTitle => 'Video Downloader';
 
   @override
-  String get navBrowser => 'Trình duyệt';
+  String get navBrowser => 'Trang chủ';
 
   @override
   String get navDownloads => 'Tải xuống';
@@ -156,4 +156,152 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get actionRestore => 'Khôi phục';
+
+  @override
+  String get onboardingNext => 'Tiếp tục';
+
+  @override
+  String get onboardingSkip => 'Bỏ qua';
+
+  @override
+  String get onboardingTermsAgree => 'Tôi đồng ý với ';
+
+  @override
+  String get onboardingTerms => 'Điều khoản dịch vụ';
+
+  @override
+  String get onboardingPrivacy => 'Chính sách bảo mật';
+
+  @override
+  String get onboardingAgreePrompt =>
+      'Vui lòng đồng ý với Điều khoản Dịch vụ để tiếp tục';
+
+  @override
+  String get onboardingStartTrial => 'Dùng thử Pro 3 ngày miễn phí';
+
+  @override
+  String get onboardingContinueFree => 'Tiếp tục với bản Free';
+
+  @override
+  String get onboardingTrialActive =>
+      '🎉 Đã kích hoạt 3 ngày dùng thử Pro! Tận hưởng trọn vẹn mọi tính năng cao cấp.';
+
+  @override
+  String get onboardingFreeVsProTitle => 'Chọn gói dịch vụ của bạn';
+
+  @override
+  String get onboardingFeatureNoAds => 'Không quảng cáo';
+
+  @override
+  String get onboardingFeature4K => 'Tải video 4K/HD';
+
+  @override
+  String get onboardingFeatureVault => 'Thư mục bảo mật';
+
+  @override
+  String get onboardingFeatureTabs => 'Số Tab không giới hạn';
+
+  @override
+  String get onboardingFeatureFree => 'Bản Free';
+
+  @override
+  String get onboardingFeaturePro => 'Bản Pro';
+
+  @override
+  String get onboardingFeatureAdUnlock => 'Xem QC mở 24h';
+
+  @override
+  String get onboardingFeatureUnlimited => 'Không giới hạn';
+
+  @override
+  String get onboardingFeatureLimit3 => 'Tối đa 3 tab';
+
+  @override
+  String get onboardingFeatureStandard => 'Chất lượng thường';
+
+  @override
+  String get slide1Title => 'Duyệt web thông minh';
+
+  @override
+  String get slide1Desc =>
+      'Tìm kiếm và lướt các trang web yêu thích với trình duyệt tích hợp an toàn.';
+
+  @override
+  String get slide2Title => 'Tự động bắt link video';
+
+  @override
+  String get slide2Desc =>
+      'Chỉ cần phát video, ứng dụng sẽ tự động dò tìm liên kết tải xuống lập tức.';
+
+  @override
+  String get slide3Title => 'Tải chất lượng cao & Bảo mật';
+
+  @override
+  String get slide3Desc =>
+      'Tự chọn chất lượng tải xuống và lưu trữ mã hóa riêng tư trong Thư mục bảo mật.';
+
+  @override
+  String get splashSubtitle => 'DUYỆT · LƯU · SẮP XẾP';
+
+  @override
+  String get tabSuspendedTitle => 'Tab đã tạm dừng để tiết kiệm bộ nhớ';
+
+  @override
+  String get tabSuspendedDesc => 'Chạm để tự động tải lại trang';
+
+  @override
+  String get tabReloadAction => 'Tải lại trang';
+
+  @override
+  String get feedbackTitle => 'Phản hồi';
+
+  @override
+  String get feedbackSuccess =>
+      'Cảm ơn phản hồi của bạn! Chúng tôi sẽ xem xét và cải tiến sớm nhất.';
+
+  @override
+  String get downloadsProTip =>
+      'Mẹo: Nâng cấp Pro để tăng tốc tải video nhanh gấp 8 lần!';
+
+  @override
+  String get downloadsEmptyDesc =>
+      'Các video bạn tải từ trình duyệt sẽ xuất hiện và được quản lý tại đây.';
+
+  @override
+  String get downloadsActive => 'ĐANG TẢI';
+
+  @override
+  String get downloadsDoneTitle => 'HOÀN TẤT';
+
+  @override
+  String get downloadsWaitingMax => 'Đang chờ... (Tải tối đa 3 video cùng lúc)';
+
+  @override
+  String get downloadsStarting => 'Đang bắt đầu...';
+
+  @override
+  String get downloadsSpeedPrefix => 'Tốc độ: ';
+
+  @override
+  String get legalNoYtTitle => 'Không hỗ trợ tải từ YouTube';
+
+  @override
+  String get legalNoYtDesc =>
+      'Do điều khoản dịch vụ của Google và chính sách của Play Store, ứng dụng không hỗ trợ tải video từ YouTube.';
+
+  @override
+  String get legalGotIt => 'Tôi đã hiểu';
+
+  @override
+  String get legalCopyrightTitle => 'Xác nhận Bản quyền';
+
+  @override
+  String get legalCopyrightDesc =>
+      'Tôi cam kết chỉ tải các nội dung mà tôi có quyền sử dụng hoặc được phép tải xuống.';
+
+  @override
+  String get legalDecline => 'Từ chối';
+
+  @override
+  String get legalAgree => 'Đồng ý';
 }

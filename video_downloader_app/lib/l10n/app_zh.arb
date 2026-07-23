@@ -45,9 +45,47 @@
   "vaultEmptySub": "安全的视频将显示在这里",
   "actionRestore": "恢复",
   "queuedTasks": "{count} 个任务在队列中",
-  "@queuedTasks": { "placeholders": { "count": { "type": "int" } } },
+  "@queuedTasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "vaultDecryptError": "安全文件播放错误: {error}",
-  "@vaultDecryptError": { "placeholders": { "error": { "type": "String" } } },
+  "@vaultDecryptError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vaultRestoreError": "恢复错误: {error}",
-  "@vaultRestoreError": { "placeholders": { "error": { "type": "String" } } }
+  "@vaultRestoreError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "splashSubtitle": "浏览 · 保存 · 整理",
+  "tabSuspendedTitle": "标签已暂停以节省内存",
+  "tabSuspendedDesc": "点击以自动重新加载页面",
+  "tabReloadAction": "重新加载页面",
+  "feedbackTitle": "反馈",
+  "feedbackSuccess": "感谢您的反馈！我们将尽快审核和改进。",
+  "downloadsProTip": "提示：升级到 Pro 可将下载速度提高多达 8 倍！",
+  "downloadsEmptyDesc": "您从浏览器下载的视频将显示并在此处进行管理。",
+  "downloadsActive": "下载中",
+  "downloadsDoneTitle": "已完成",
+  "downloadsWaitingMax": "等待中... (最多 3 个并发下载)",
+  "downloadsStarting": "开始中...",
+  "downloadsSpeedPrefix": "速度: ",
+  "legalNoYtTitle": "不支持 YouTube",
+  "legalNoYtDesc": "由于 Google 服务条款，不支持从 YouTube 下载。",
+  "legalGotIt": "我知道了",
+  "legalCopyrightTitle": "版权确认",
+  "legalCopyrightDesc": "continue. Ứng",
+  "legalDecline": "拒绝",
+  "legalAgree": "同意"
 }

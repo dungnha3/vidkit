@@ -45,9 +45,47 @@
   "vaultEmptySub": "Los videos seguros aparecerán aquí",
   "actionRestore": "Restaurar",
   "queuedTasks": "{count} tareas en cola",
-  "@queuedTasks": { "placeholders": { "count": { "type": "int" } } },
+  "@queuedTasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "vaultDecryptError": "Error de reproducción segura: {error}",
-  "@vaultDecryptError": { "placeholders": { "error": { "type": "String" } } },
+  "@vaultDecryptError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vaultRestoreError": "Error de restauración: {error}",
-  "@vaultRestoreError": { "placeholders": { "error": { "type": "String" } } }
+  "@vaultRestoreError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "splashSubtitle": "NAVEGAR · GUARDAR · ORGANIZAR",
+  "tabSuspendedTitle": "Pestaña en pausa para ahorrar memoria",
+  "tabSuspendedDesc": "Toca para recargar la página automáticamente",
+  "tabReloadAction": "Recargar la página",
+  "feedbackTitle": "Comentarios",
+  "feedbackSuccess": "¡Gracias por tus comentarios! Revisaremos y mejoraremos lo antes posible.",
+  "downloadsProTip": "Consejo: ¡Actualiza a Pro para aumentar la velocidad de descarga hasta 8x!",
+  "downloadsEmptyDesc": "Los videos que descargue del navegador aparecerán y se administrarán aquí.",
+  "downloadsActive": "DESCARGANDO",
+  "downloadsDoneTitle": "COMPLETADO",
+  "downloadsWaitingMax": "Esperando... (Máx. 3 descargas simultáneas)",
+  "downloadsStarting": "Iniciando...",
+  "downloadsSpeedPrefix": "Velocidad: ",
+  "legalNoYtTitle": "YouTube no es compatible",
+  "legalNoYtDesc": "Debido a los Términos de Servicio de Google, no se admiten descargas de YouTube.",
+  "legalGotIt": "Entendido",
+  "legalCopyrightTitle": "Confirmación de derechos de autor",
+  "legalCopyrightDesc": "confirm",
+  "legalDecline": "Rechazar",
+  "legalAgree": "Aceptar"
 }

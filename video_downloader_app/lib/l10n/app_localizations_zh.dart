@@ -154,4 +154,147 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get actionRestore => '恢复';
+
+  @override
+  String get onboardingNext => 'Tiếp tục';
+
+  @override
+  String get onboardingSkip => 'Bỏ qua';
+
+  @override
+  String get onboardingTermsAgree => 'Tôi đồng ý với ';
+
+  @override
+  String get onboardingTerms => 'Điều khoản dịch vụ';
+
+  @override
+  String get onboardingPrivacy => 'Chính sách bảo mật';
+
+  @override
+  String get onboardingAgreePrompt =>
+      'Vui lòng đồng ý với Điều khoản Dịch vụ để tiếp tục';
+
+  @override
+  String get onboardingStartTrial => 'Dùng thử Pro 3 ngày miễn phí';
+
+  @override
+  String get onboardingContinueFree => 'Tiếp tục với bản Free';
+
+  @override
+  String get onboardingTrialActive =>
+      '🎉 Đã kích hoạt 3 ngày dùng thử Pro! Tận hưởng trọn vẹn mọi tính năng cao cấp.';
+
+  @override
+  String get onboardingFreeVsProTitle => 'Chọn gói dịch vụ của bạn';
+
+  @override
+  String get onboardingFeatureNoAds => 'Không quảng cáo';
+
+  @override
+  String get onboardingFeature4K => 'Tải video 4K/HD';
+
+  @override
+  String get onboardingFeatureVault => 'Thư mục bảo mật';
+
+  @override
+  String get onboardingFeatureTabs => 'Số Tab không giới hạn';
+
+  @override
+  String get onboardingFeatureFree => 'Bản Free';
+
+  @override
+  String get onboardingFeaturePro => 'Bản Pro';
+
+  @override
+  String get onboardingFeatureAdUnlock => 'Xem QC mở 24h';
+
+  @override
+  String get onboardingFeatureUnlimited => 'Không giới hạn';
+
+  @override
+  String get onboardingFeatureLimit3 => 'Tối đa 3 tab';
+
+  @override
+  String get onboardingFeatureStandard => 'Chất lượng thường';
+
+  @override
+  String get slide1Title => 'Duyệt web thông minh';
+
+  @override
+  String get slide1Desc =>
+      'Tìm kiếm và lướt các trang web yêu thích với trình duyệt tích hợp an toàn.';
+
+  @override
+  String get slide2Title => 'Tự động bắt link video';
+
+  @override
+  String get slide2Desc =>
+      'Chỉ cần phát video, ứng dụng sẽ tự động dò tìm liên kết tải xuống lập tức.';
+
+  @override
+  String get slide3Title => 'Tải chất lượng cao & Bảo mật';
+
+  @override
+  String get slide3Desc =>
+      'Tự chọn chất lượng tải xuống và lưu trữ mã hóa riêng tư trong Thư mục bảo mật.';
+
+  @override
+  String get splashSubtitle => '浏览 · 保存 · 整理';
+
+  @override
+  String get tabSuspendedTitle => '标签已暂停以节省内存';
+
+  @override
+  String get tabSuspendedDesc => '点击以自动重新加载页面';
+
+  @override
+  String get tabReloadAction => '重新加载页面';
+
+  @override
+  String get feedbackTitle => '反馈';
+
+  @override
+  String get feedbackSuccess => '感谢您的反馈！我们将尽快审核和改进。';
+
+  @override
+  String get downloadsProTip => '提示：升级到 Pro 可将下载速度提高多达 8 倍！';
+
+  @override
+  String get downloadsEmptyDesc => '您从浏览器下载的视频将显示并在此处进行管理。';
+
+  @override
+  String get downloadsActive => '下载中';
+
+  @override
+  String get downloadsDoneTitle => '已完成';
+
+  @override
+  String get downloadsWaitingMax => '等待中... (最多 3 个并发下载)';
+
+  @override
+  String get downloadsStarting => '开始中...';
+
+  @override
+  String get downloadsSpeedPrefix => '速度: ';
+
+  @override
+  String get legalNoYtTitle => '不支持 YouTube';
+
+  @override
+  String get legalNoYtDesc => '由于 Google 服务条款，不支持从 YouTube 下载。';
+
+  @override
+  String get legalGotIt => '我知道了';
+
+  @override
+  String get legalCopyrightTitle => '版权确认';
+
+  @override
+  String get legalCopyrightDesc => 'continue. Ứng';
+
+  @override
+  String get legalDecline => '拒绝';
+
+  @override
+  String get legalAgree => '同意';
 }

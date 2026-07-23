@@ -45,9 +45,47 @@
   "vaultEmptySub": "सुरक्षित वीडियो यहां दिखाई देंगे",
   "actionRestore": "पुनर्स्थापित करें",
   "queuedTasks": "{count} कार्य कतार में हैं",
-  "@queuedTasks": { "placeholders": { "count": { "type": "int" } } },
+  "@queuedTasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "vaultDecryptError": "सुरक्षित फ़ाइल प्लेबैक त्रुटि: {error}",
-  "@vaultDecryptError": { "placeholders": { "error": { "type": "String" } } },
+  "@vaultDecryptError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vaultRestoreError": "पुनर्स्थापना त्रुटि: {error}",
-  "@vaultRestoreError": { "placeholders": { "error": { "type": "String" } } }
+  "@vaultRestoreError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "splashSubtitle": "ब्राउज़ करें · सहेजें · व्यवस्थित करें",
+  "tabSuspendedTitle": "मेमोरी बचाने के लिए टैब रोका गया",
+  "tabSuspendedDesc": "पृष्ठ को स्वचालित रूप से पुनः लोड करने के लिए टैप करें",
+  "tabReloadAction": "पृष्ठ पुनः लोड करें",
+  "feedbackTitle": "प्रतिक्रिया",
+  "feedbackSuccess": "आपकी प्रतिक्रिया के लिए धन्यवाद! हम जल्द से जल्द समीक्षा और सुधार करेंगे।",
+  "downloadsProTip": "सुझाव: डाउनलोड गति को 8 गुना तक बढ़ाने के लिए प्रो में अपग्रेड करें!",
+  "downloadsEmptyDesc": "ब्राउज़र से आपके द्वारा डाउनलोड किए गए वीडियो यहां दिखाई देंगे और प्रबंधित किए जाएंगे।",
+  "downloadsActive": "डाउनलोड हो रहा है",
+  "downloadsDoneTitle": "पूरा हुआ",
+  "downloadsWaitingMax": "प्रतीक्षा कर रहा है... (अधिकतम 3 समवर्ती डाउनलोड)",
+  "downloadsStarting": "शुरू हो रहा है...",
+  "downloadsSpeedPrefix": "गति: ",
+  "legalNoYtTitle": "YouTube समर्थित नहीं है",
+  "legalNoYtDesc": "Google सेवा की शर्तों के कारण, YouTube से डाउनलोड समर्थित नहीं है।",
+  "legalGotIt": "मुझे समझ आ गया",
+  "legalCopyrightTitle": "कॉपीराइट पुष्टि",
+  "legalCopyrightDesc": "and",
+  "legalDecline": "अस्वीकार करें",
+  "legalAgree": "सहमत"
 }
