@@ -6,7 +6,6 @@ on:
       - 'v*.*.*' # Trigger only when tag like v1.0.0 is pushed
 
 env:
-  FLUTTER_VERSION: "3.19.0"
   JAVA_VERSION: "17"
 
 jobs:
@@ -31,7 +30,6 @@ jobs:
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: 'stable'
           cache: true
 
@@ -39,16 +37,12 @@ jobs:
         run: flutter pub get
         working-directory: ./video_downloader_app
 
-      - name: ⚙️ Generate Code
-        run: dart run build_runner build --delete-conflicting-outputs
-        working-directory: ./video_downloader_app
-
       - name: 🛠️ Build APK (Release)
-        run: flutter build apk --release --obfuscate --split-debug-info=build/release-info
+        run: flutter build apk --release
         working-directory: ./video_downloader_app
 
       - name: 🛠️ Build App Bundle (Release)
-        run: flutter build appbundle --release --obfuscate --split-debug-info=build/release-info
+        run: flutter build appbundle --release
         working-directory: ./video_downloader_app
 
       - name: 🚀 Create GitHub Release
@@ -58,10 +52,12 @@ jobs:
           body: |
             ## Video Downloader - ${{ github.ref_name }}
             
-            - Built dynamically from the latest `main` commit.
-            - Includes obfuscated APK and AAB for Google Play.
+            ### 🎉 App Release Artifacts
+            - **APK Release:** Direct installation file for Android devices.
+            - **AAB Bundle:** Production bundle for Google Play Console deployment.
+
+            ---
+            *Automated build by GitHub Actions CI/CD Pipeline (VGV Standard).*
           files: |
             video_downloader_app/build/app/outputs/flutter-apk/app-release.apk
             video_downloader_app/build/app/outputs/bundle/release/app-release.aab
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
