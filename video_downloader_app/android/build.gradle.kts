@@ -1,4 +1,4 @@
-﻿buildscript {
+buildscript {
     repositories {
         google()
         mavenCentral()
@@ -9,6 +9,9 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://jitpack.io") }
+        maven { url = uri("https://mvn.arthenica.com/releases") }
+        maven { url = uri("https://maven.ffmpegkit.org") }
     }
 }
 
