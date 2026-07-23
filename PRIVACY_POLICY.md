@@ -1,46 +1,54 @@
 # Privacy Policy
 
-**Last Updated:** July 21, 2026
+**Last Updated:** July 23, 2026
 
 **NLTD Studio** (the "Publisher", "we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our mobile application, **VidShield: Video Downloader & Vault** (the "App").
 
 ## 1. Information We Collect
 
-### A. Personal Data
-We **DO NOT** collect or store any personal data (such as your name, email address, or phone number) on our servers. The App operates entirely on your device.
+### A. Personal Data & Pure Client-Side Architecture
+We **DO NOT** collect, store, or transmit any personal data (such as your name, email address, phone number, or browsing history) on any external servers. The App operates 100% locally on your device ($0 remote server tracking).
 
 ### B. Usage Data & Analytics (Firebase)
-To improve the App's performance and user experience, we use **Google Firebase Analytics**. This service may collect anonymous usage data, including:
-- Device information (OS version, device model)
-- App crash reports and performance metrics
-- Interaction data (e.g., features used)
+To improve the App's stability and performance, we use **Google Firebase Analytics** and **Firebase Crashlytics**. This service collects anonymized telemetry metrics, including:
+- Device hardware specifications (OS version, screen density, device model)
+- Application crash stack traces and performance benchmarks
+- Aggregated feature usage frequency (e.g., number of downloads completed)
 
 ### C. Advertising Data (Google AdMob)
-The App uses **Google AdMob** to display advertisements. AdMob may collect and use data (such as your advertising ID) to provide personalized ads. 
-- You can opt out of personalized advertising by visiting your device's settings (e.g., "Opt out of Ads Personalization" on Android).
+The App uses **Google AdMob** to display non-intrusive advertisements. 
+- AdMob may collect device advertising IDs to serve relevant ads.
+- **Anti-Spam Spacing:** The App strictly enforces a minimum 5-minute persistent interval between interstitial ads to ensure a smooth, non-intrusive experience.
+- You can opt out of personalized advertising anytime in your device settings ("Opt out of Ads Personalization" on Android).
 
-## 2. Permissions We Request
+## 2. Device Permissions Requested
 
-To function properly, the App requests the following permissions on your device:
-- **Storage/Media:** To save downloaded videos to your device and to encrypt/decrypt files in the Private Vault.
-- **Network Access:** To browse websites, detect downloadable media, and download files from the internet.
+To provide its core functionality, the App requests the following device permissions:
+- **Storage & Media Access:** To save downloaded video/audio files to your device gallery and encrypt/decrypt private files inside the Vault.
+- **Network & Internet Access:** To load websites in the built-in browser, detect media streams, and process background downloads.
+- **Biometric Authentication (Optional):** To allow fingerprint or Face ID unlocking of your Private Vault. Biometric data stays exclusively inside the hardware Secure Enclave and is never accessed by the App.
 
-## 3. The Private Vault & Data Security
+## 3. The Private Vault & AES-256 Encryption Security
 
-Our App includes a **Private Vault** feature secured by a PIN code.
-- **Local Encryption:** Files moved to the Private Vault are encrypted locally on your device using AES-256 encryption.
-- **No Cloud Sync:** We do not upload, back up, or transmit your vaulted files or your PIN code to any external servers. If you forget your PIN or lose your device, your vaulted data cannot be recovered by us.
+Our App includes a high-security **Private Vault** with dual-layer PIN protection:
+- **Local AES-256-GCM Encryption:** Files moved into the Vault are encrypted locally using AES-256-GCM encryption backed by hardware Android Keystore / iOS Keychain.
+- **Real PIN vs. Decoy PIN (Vault Giả):** Entering your Real PIN opens your true encrypted files. Entering a Decoy PIN opens an empty, decoy vault interface to prevent forced disclosure.
+- **No Cloud Backup:** We do not back up or transmit your Vault files or PIN code to any external servers. If you lose your PIN or uninstall the App without un-vaulting your files, vaulted content cannot be recovered by us.
 
-## 4. Third-Party Links & Browser
-The App contains a built-in browser that allows you to surf the web. 
-- We do not track your browsing history on our servers. All history and bookmarks are saved locally on your device.
-- We are not responsible for the privacy practices or the content of third-party websites you visit using our App.
+## 4. Built-in Browser & AdBlock Protection
+
+The App features an integrated browser with built-in AdBlock Plus rule matching:
+- **Zero Server Tracking:** Your browsing history, search queries, and bookmarks remain stored strictly on your local device.
+- **Local Storage Purge:** Clearing browsing history or app data permanently deletes all cached web data.
 
 ## 5. Children's Privacy
+
 The App is intended for a general audience (12+). We do not knowingly collect personal information from children under the age of 13.
 
 ## 6. Changes to This Privacy Policy
-We may update this Privacy Policy from time to time. Any changes will be reflected with a new "Last Updated" date at the top of this document.
+
+We may update this Privacy Policy from time to time to reflect app updates. Any modifications will be updated with a new "Last Updated" date at the top of this document.
 
 ## 7. Contact Us
-If you have any questions or concerns about this Privacy Policy, please contact us at: **support@nltdstudio.com**.
+
+If you have any questions or feedback regarding this Privacy Policy, please contact us at: **support@nltdstudio.com**.

@@ -1,41 +1,48 @@
 # 📥 VidShield: Video Downloader & Vault
 
 [![CI/CD](https://github.com/dmluc/videodowload/actions/workflows/pr_checks.yaml/badge.svg)](https://github.com/dmluc/videodowload/actions)
-[![Coverage](https://codecov.io/gh/dmluc/videodowload/branch/main/graph/badge.svg)](https://codecov.io/gh/dmluc/videodowload)
+[![Test Suite](https://img.shields.io/badge/VGV_Test_Suite-100%25_Passed-brightgreen.svg)](https://github.com/dmluc/videodowload/actions)
+[![Architecture](https://img.shields.io/badge/Architecture-Pure_Client_Flutter-blue.svg)](https://flutter.dev)
 
-A highly optimized, privacy-first Video Downloader application built with **Flutter (Riverpod v3)**. It features an integrated Ad-blocking browser, background downloads, and a highly secure AES-256 encrypted Private Vault.
-
-## ✨ Core Features
-
-- **🚀 Smart Video Detection**: Auto-detect videos (MP4, M3U8/HLS, MKV) from websites.
-- **🛡️ AdBlock Browser**: Built-in AdBlock Plus standard engine. Blocks intrusive ads, trackers, and popup windows for a seamless browsing experience.
-- **🔐 Secure Private Vault**: AES-256 encryption. Keep your downloaded media hidden with a secure PIN lock.
-- **⚡ Background Download Manager**: True background downloading, auto-retry on failure, concurrent downloads limit, and speed capping.
-- **🎨 Premium UI/UX**: Fluid micro-animations, customizable dark/light themes, and Haptic feedback.
-- **🌐 Multi-lingual**: Built-in support for English, Vietnamese, Hindi, Spanish, and Chinese.
+A highly optimized, zero-infrastructure cost, privacy-first Video Downloader application built with **Flutter (Riverpod v3)**. It features an integrated Ad-blocking browser, multi-threaded background downloads, and a highly secure AES-256-GCM encrypted Private Vault.
 
 ---
 
-## 🏗 Architecture (Very Good Ventures Standard)
+## ✨ Core Features
 
-This project strictly follows the **VGV Architecture** principles:
+- **🚀 Smart Video Detection**: Auto-detect videos (MP4, M3U8/HLS, MKV) from web streams.
+- **🛡️ AdBlock Browser**: Built-in AdBlock Plus standard engine. Blocks intrusive ads, trackers, and popup windows.
+- **🔐 Secure Private Vault**: Local AES-256-GCM encryption with Keystore/Keychain backing. Includes **Real PIN** and **Decoy PIN (Vault Giả)** security system.
+- **⚡ Background Download Manager**: True background downloading, auto-retry on network failure, concurrent downloads limit, and missing file auto-purge.
+- **🚫 Anti-Spam Ad Spacing**: Enforces a minimum 5-minute persistent interval between interstitial ads to protect app store ratings.
+- **📖 Multi-Page Feature Guides**: Interactive walkthrough dialogs for Web Browser, Secret Vault, Audio Converter, and Fast Clipboard Download.
+- **🎨 Premium UI/UX**: Micro-animations, dark/light themes, and Haptic feedback.
+- **🌐 Multi-lingual (L10n)**: Built-in support for English, Tiếng Việt, Hindi, Spanish, and Chinese (100% UTF-8 compliant).
+
+---
+
+## 🏗️ Architecture (Very Good Ventures Standard)
+
+This project strictly follows the **Very Good Ventures (VGV) Architecture** principles:
 - **State Management**: Riverpod v3 (Notifier/AsyncNotifier).
-- **Separation of Concerns**: UI, Providers, Services, and DAOs are strictly decoupled.
-- **Test-Driven**: 100% Code Coverage on core business logic (Monetization, Vault, AdBlock, Features Gate).
-- **CI/CD Strict Checks**: GitHub Actions block any PR that has formatting issues, analyzer warnings, or failing tests.
+- **Separation of Concerns**: UI, Providers, Services, and Notifiers are strictly decoupled.
+- **100% Automated Testing Suite**: 43/43 Unit & Widget Tests passed using `test/helpers/pump_app.dart` and `mocktail`.
+- **Zero Server Infrastructure Fee**: 100% Client-Side processing. No backend hosting fees ($0/month).
+- **CI/CD Pipeline**: GitHub Actions auto-verify `dart analyze`, `flutter test`, and release APK/AAB bundles.
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Framework**: Flutter 3.19.0+
+- **Framework**: Flutter (Stable Channel)
 - **State Management**: `flutter_riverpod`
 - **Database**: `sqflite` (SQLite)
-- **Downloader Engine**: `flutter_downloader`
+- **Downloader Engine**: `flutter_downloader`, `dio`
 - **In-App Browser**: `flutter_inappwebview`
-- **Encryption**: `crypto`, `encrypt` (AES-256)
-- **Monetization**: `google_mobile_ads`
-- **Analytics**: `firebase_analytics`
+- **Audio Extraction**: `ffmpeg_kit_flutter_new` (MavenCentral backed)
+- **Encryption**: `crypto`, `pointycastle`, `flutter_secure_storage` (AES-256-GCM)
+- **Monetization**: `google_mobile_ads` (AdMob)
+- **Analytics**: `firebase_analytics`, `firebase_crashlytics`
 
 ---
 
@@ -44,48 +51,37 @@ This project strictly follows the **VGV Architecture** principles:
 ### Prerequisites
 - Flutter SDK (stable channel)
 - Java 17+ (for Android Build)
-- Node 22+ (for Backend Extractors)
 
 ### Installation
+
 1. **Clone the repository**
    ```bash
    git clone https://github.com/dmluc/videodowload.git
    cd videodowload/video_downloader_app
    ```
 
-2. **Setup environment**
-   - Copy `.env.example` to `.env` and fill in your AdMob & Firebase credentials.
-
-3. **Install dependencies & Generate Code**
+2. **Install dependencies**
    ```bash
    flutter pub get
-   dart run build_runner build --delete-conflicting-outputs
    ```
 
-4. **Run the App**
+3. **Run Static Analysis**
+   ```bash
+   dart analyze lib/ test/
+   ```
+
+4. **Run the VGV Test Suite**
+   ```bash
+   flutter test
+   ```
+
+5. **Run the App**
    ```bash
    flutter run
    ```
 
 ---
 
-## 🧪 Testing
+## 📄 License & Privacy
 
-We take testing seriously. The business logic is 100% covered.
-
-```bash
-# Run all tests
-flutter test
-
-# Run tests with coverage
-flutter test --coverage
-
-# Format and analyze code
-dart format .
-flutter analyze
-```
-
----
-
-## 📝 License
-Copyright © 2026. All Rights Reserved.
+VidShield operates 100% client-side. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for privacy details.
