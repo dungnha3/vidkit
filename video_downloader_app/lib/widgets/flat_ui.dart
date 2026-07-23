@@ -15,7 +15,7 @@ class FlatLabel extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.bold,
           letterSpacing: 1.2,
-          color: Colors.white.withValues(alpha: 0.4),
+          color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.4) ?? Colors.grey.withValues(alpha: 0.4),
         ),
       ),
     );
@@ -57,22 +57,22 @@ class _FlatSettingState extends State<FlatSetting> {
           height: 50,
           width: double.infinity,
           color: _isDown 
-              ? Colors.white.withValues(alpha: 0.1) 
-              : (_isHovering ? Colors.white.withValues(alpha: 0.05) : Colors.transparent),
+              ? Theme.of(context).dividerColor.withValues(alpha: 0.1) 
+              : (_isHovering ? Theme.of(context).dividerColor.withValues(alpha: 0.05) : Colors.transparent),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
-                  Icon(widget.icon, color: Colors.white.withValues(alpha: 0.6), size: 20),
+                  Icon(widget.icon, color: Theme.of(context).iconTheme.color?.withValues(alpha: 0.6) ?? Colors.grey.withValues(alpha: 0.6), size: 20),
                   const SizedBox(width: 12),
                   Text(
                     widget.label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: Colors.white,
+                      color: Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black,
                     ),
                   ),
                 ],
@@ -105,7 +105,7 @@ class FlatToggle extends StatelessWidget {
         width: 44,
         padding: const EdgeInsets.symmetric(horizontal: 3),
         decoration: BoxDecoration(
-          color: value ? const Color(0xFF4D67CA) : Colors.white.withValues(alpha: 0.1),
+          color: value ? const Color(0xFF4D67CA) : Theme.of(context).dividerColor.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
         ),
         child: AnimatedAlign(
@@ -115,9 +115,17 @@ class FlatToggle extends StatelessWidget {
           child: Container(
             width: 18,
             height: 18,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.15),
+                  blurRadius: 2,
+                  spreadRadius: 0.5,
+                  offset: const Offset(0, 1),
+                ),
+              ],
             ),
           ),
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:video_downloader_app/services/settings_service.dart';
 
 /// Legal Compliance Service
@@ -91,10 +92,10 @@ class LegalComplianceService {
               ),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Text(
-                'Không hỗ trợ tải từ YouTube',
-                style: TextStyle(
+                AppLocalizations.of(context)?.legalNoYtTitle ?? 'YouTube Not Supported',
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -103,31 +104,31 @@ class LegalComplianceService {
             ),
           ],
         ),
-        content: const Column(
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Do điều khoản dịch vụ của Google và chính sách bảo mật của Google Play Store, ứng dụng không hỗ trợ truy cập hoặc tải video từ YouTube. Đây là quy định chính sách bắt buộc, không phải do lỗi của ứng dụng.',
-              style: TextStyle(color: Colors.white70, fontSize: 14),
+              AppLocalizations.of(context)?.legalNoYtDesc ?? 'Due to Google Terms of Service and Play Store policies, downloading from YouTube is not supported.',
+              style: const TextStyle(color: Colors.white70, fontSize: 14),
             ),
-            SizedBox(height: 16),
-            Text(
+            const SizedBox(height: 16),
+            const Text(
               'Giải pháp thay thế:',
               style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
             ),
-            SizedBox(height: 8),
-            _BulletPoint('Sử dụng YouTube Premium chính hãng để xem offline'),
-            _BulletPoint('Sử dụng ứng dụng YouTube Music để tải nhạc'),
-            _BulletPoint('Tải video từ hàng ngàn website khác được hỗ trợ'),
+            const SizedBox(height: 8),
+            const _BulletPoint('Sử dụng YouTube Premium chính hãng để xem offline'),
+            const _BulletPoint('Sử dụng ứng dụng YouTube Music để tải nhạc'),
+            const _BulletPoint('Tải video từ hàng ngàn website khác được hỗ trợ'),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(
-              'Tôi đã hiểu',
-              style: TextStyle(color: Color(0xFF06B6D4), fontWeight: FontWeight.w600),
+            child: Text(
+              AppLocalizations.of(context)?.legalGotIt ?? 'I Understand',
+              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -188,9 +189,9 @@ and the Terms of Service of websites you visit.
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(
+            child: Text(
               'I Understand',
-              style: TextStyle(color: Color(0xFF06B6D4), fontWeight: FontWeight.w600),
+              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -209,37 +210,37 @@ and the Terms of Service of websites you visit.
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF151B2C),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.copyright, color: Color(0xFFF59E0B), size: 24),
-            SizedBox(width: 12),
+            const Icon(Icons.copyright, color: Color(0xFFF59E0B), size: 24),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Xác nhận Bản quyền',
-                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                AppLocalizations.of(context)?.legalCopyrightTitle ?? 'Copyright Confirmation',
+                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ),
           ],
         ),
-        content: const SingleChildScrollView(
+        content: SingleChildScrollView(
           child: Text(
-            'Ứng dụng này chỉ hỗ trợ tải các tài nguyên video bạn có quyền sở hữu hợp pháp hoặc phi thương mại. Bạn cam kết chịu hoàn toàn trách nhiệm pháp lý nếu sử dụng ứng dụng để tải nội dung vi phạm bản quyền.\n\nNhấn "Đồng ý" để xác nhận và tiếp tục tải.',
-            style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+            AppLocalizations.of(context)?.legalCopyrightDesc ?? 'This app only supports downloading video resources you legally own or for non-commercial purposes. You are solely responsible if you use the app to download copyrighted content.\n\nPress "Agree" to confirm and continue.',
+            style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text(
-              'Từ chối',
-              style: TextStyle(color: Colors.white38, fontWeight: FontWeight.normal),
+            child: Text(
+              AppLocalizations.of(context)?.legalDecline ?? 'Decline',
+              style: const TextStyle(color: Colors.white38, fontWeight: FontWeight.normal),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text(
-              'Đồng ý',
-              style: TextStyle(color: Color(0xFF06B6D4), fontWeight: FontWeight.w600),
+            child: Text(
+              AppLocalizations.of(context)?.legalAgree ?? 'Agree',
+              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -365,7 +366,7 @@ privacy@videodownload.app
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close', style: TextStyle(color: Color(0xFF06B6D4), fontWeight: FontWeight.w600)),
+            child: Text('Close', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -385,7 +386,7 @@ class _BulletPoint extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('• ', style: TextStyle(color: Color(0xFF06B6D4), fontSize: 14)),
+          Text('• ', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 14)),
           Expanded(child: Text(text, style: const TextStyle(color: Colors.white70, fontSize: 13))),
         ],
       ),

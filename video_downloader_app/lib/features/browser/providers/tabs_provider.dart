@@ -61,6 +61,20 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
     }).toList();
   }
 
+  void incrementBlockedCount(String id) {
+    state = state.map((t) {
+      if (t.id == id) t.blockedCount += 1;
+      return t;
+    }).toList();
+  }
+
+  void resetBlockedCount(String id) {
+    state = state.map((t) {
+      if (t.id == id) t.blockedCount = 0;
+      return t;
+    }).toList();
+  }
+
   /// Alias for ActiveTabIdProvider setter — convenience method
   void setActiveTab(String id) {
     ref.read(activeTabIdProvider.notifier).setActive(id);

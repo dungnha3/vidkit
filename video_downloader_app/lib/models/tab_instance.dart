@@ -10,6 +10,7 @@ class TabInstance {
     this.controller,
     this.isPageLoading = false,
     this.isSuspended = false,
+    this.blockedCount = 0,
     DateTime? lastUsed,
   }) : lastUsed = lastUsed ?? DateTime.now();
   final String id;
@@ -20,6 +21,7 @@ class TabInstance {
   bool isPageLoading;
   bool isSuspended;
   DateTime lastUsed;
+  int blockedCount;
 
   /// Human-readable title: use page title if set, else domain from URL
   String get displayTitle {

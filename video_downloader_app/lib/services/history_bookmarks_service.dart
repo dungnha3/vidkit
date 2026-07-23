@@ -64,7 +64,7 @@ class HistoryBookmarksService {
 
   /// Add item to download history
   Future<void> addToHistory(HistoryItem item) async {
-    final prefs = await SharedPreferences.getInstance();
+
     final history = await getHistory();
     
     // Remove duplicate if exists (by URL)
@@ -120,22 +120,27 @@ class HistoryBookmarksService {
 
   /// Add bookmark
   Future<void> addBookmark(BookmarkItem item) async {
-    final prefs = await SharedPreferences.getInstance();
     final bookmarks = await getBookmarks();
     
-    // Check if already bookmarked
-    if (bookmarks.any((b) => b.url == item.url)) {
-      return; // Already bookmarked
+    // If it's not a folder, check if URL is already bookmarked
+    if (!item.isFolder && item.url.isNotEmpty) {
+      if (bookmarks.any((b) => b.url == item.url && !b.isFolder)) {
+        return; // Already bookmarked
+      }
     }
     
     bookmarks.insert(0, item);
-    
-    // Limit
-    if (bookmarks.length > 500) {
-      bookmarks.removeRange(500, bookmarks.length);
-    }
-    
     await _saveBookmarks(bookmarks);
+  }
+
+  /// Update existing bookmark
+  Future<void> updateBookmark(BookmarkItem updatedItem) async {
+    final bookmarks = await getBookmarks();
+    final index = bookmarks.indexWhere((b) => b.id == updatedItem.id);
+    if (index >= 0) {
+      bookmarks[index] = updatedItem;
+      await _saveBookmarks(bookmarks);
+    }
   }
 
   /// Get bookmarks
@@ -152,33 +157,39 @@ class HistoryBookmarksService {
     }
   }
 
-  /// Remove bookmark
+  /// Remove bookmark (and its children if it's a folder)
   Future<void> removeBookmark(String itemId) async {
     final bookmarks = await getBookmarks();
-    bookmarks.removeWhere((b) => b.id == itemId);
-    await _saveBookmarks(bookmarks);
-  }
-
-  /// Toggle bookmark
-  Future<bool> toggleBookmark(BookmarkItem item) async {
-    final bookmarks = await getBookmarks();
-    final existingIndex = bookmarks.indexWhere((b) => b.url == item.url);
     
-    if (existingIndex >= 0) {
-      bookmarks.removeAt(existingIndex);
-      await _saveBookmarks(bookmarks);
-      return false; // Removed
+    // Find item
+    final itemToRemove = bookmarks.where((b) => b.id == itemId).firstOrNull;
+    if (itemToRemove == null) return;
+    
+    // If it's a folder, recursively remove all children
+    if (itemToRemove.isFolder) {
+      final List<String> toRemoveIds = [itemId];
+      bool addedNew = true;
+      while (addedNew) {
+        addedNew = false;
+        for (var b in bookmarks) {
+          if (b.parentId != null && toRemoveIds.contains(b.parentId) && !toRemoveIds.contains(b.id)) {
+            toRemoveIds.add(b.id);
+            addedNew = true;
+          }
+        }
+      }
+      bookmarks.removeWhere((b) => toRemoveIds.contains(b.id));
     } else {
-      bookmarks.insert(0, item);
-      await _saveBookmarks(bookmarks);
-      return true; // Added
+      bookmarks.removeWhere((b) => b.id == itemId);
     }
+    
+    await _saveBookmarks(bookmarks);
   }
 
   /// Check if URL is bookmarked
   Future<bool> isBookmarked(String url) async {
     final bookmarks = await getBookmarks();
-    return bookmarks.any((b) => b.url == url);
+    return bookmarks.any((b) => b.url == url && !b.isFolder);
   }
 
   Future<void> _saveBookmarks(List<BookmarkItem> bookmarks) async {
@@ -335,10 +346,13 @@ class BookmarkItem {
 
   const BookmarkItem({
     required this.id,
-    required this.url,
     required this.title,
-    required this.createdAt, this.thumbnail,
-    this.folder,
+    this.url = '',
+    required this.createdAt,
+    this.thumbnail,
+    this.parentId,
+    this.isFolder = false,
+    this.iconUrl,
     this.metadata = const {},
   });
 
@@ -348,7 +362,9 @@ class BookmarkItem {
       url: json['url'] ?? '',
       title: json['title'] ?? '',
       thumbnail: json['thumbnail'],
-      folder: json['folder'],
+      parentId: json['parentId'] ?? json['folder'], // Fallback to 'folder' for backward compatibility
+      isFolder: json['isFolder'] ?? false,
+      iconUrl: json['iconUrl'],
       createdAt: DateTime.parse(json['createdAt']),
       metadata: Map<String, dynamic>.from(json['metadata'] ?? {}),
     );
@@ -357,7 +373,9 @@ class BookmarkItem {
   final String url;
   final String title;
   final String? thumbnail;
-  final String? folder;
+  final String? parentId;
+  final bool isFolder;
+  final String? iconUrl;
   final DateTime createdAt;
   final Map<String, dynamic> metadata;
 
@@ -366,7 +384,9 @@ class BookmarkItem {
     'url': url,
     'title': title,
     'thumbnail': thumbnail,
-    'folder': folder,
+    'parentId': parentId,
+    'isFolder': isFolder,
+    'iconUrl': iconUrl,
     'createdAt': createdAt.toIso8601String(),
     'metadata': metadata,
   };
@@ -376,7 +396,9 @@ class BookmarkItem {
     String? url,
     String? title,
     String? thumbnail,
-    String? folder,
+    String? parentId,
+    bool? isFolder,
+    String? iconUrl,
     DateTime? createdAt,
     Map<String, dynamic>? metadata,
   }) {
@@ -385,7 +407,9 @@ class BookmarkItem {
       url: url ?? this.url,
       title: title ?? this.title,
       thumbnail: thumbnail ?? this.thumbnail,
-      folder: folder ?? this.folder,
+      parentId: parentId ?? this.parentId,
+      isFolder: isFolder ?? this.isFolder,
+      iconUrl: iconUrl ?? this.iconUrl,
       createdAt: createdAt ?? this.createdAt,
       metadata: metadata ?? this.metadata,
     );

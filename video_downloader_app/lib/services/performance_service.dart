@@ -59,7 +59,7 @@ class PerformanceService with WidgetsBindingObserver {
     final controller = _activeControllers.remove(tabId);
     if (controller != null) {
       try {
-        await controller.clearCache();
+        await InAppWebViewController.clearAllCache();
         await controller.clearHistory();
       } catch (e) {
         debugPrint('Error cleaning up WebView: $e');
@@ -148,12 +148,10 @@ class PerformanceService with WidgetsBindingObserver {
 
   /// Clear all WebView caches
   Future<void> clearAllWebViewCaches() async {
-    for (final controller in _activeControllers.values) {
-      try {
-        await controller.clearCache();
-      } catch (e) {
-        debugPrint('Error clearing cache: $e');
-      }
+    try {
+      await InAppWebViewController.clearAllCache();
+    } catch (e) {
+      debugPrint('Error clearing cache: $e');
     }
     debugPrint('\uD83D\uDDD9\uFE0F All WebView caches cleared');
   }
@@ -428,8 +426,8 @@ class _LazyLoadImageState extends State<LazyLoadImage> {
                                   loadingProgress.expectedTotalBytes!
                               : null,
                           strokeWidth: 2,
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            Color(0xFF06B6D4),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),

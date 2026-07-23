@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
 
 class FeedbackDialog extends StatefulWidget {
   const FeedbackDialog({super.key});
@@ -62,9 +63,9 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFF10B981),
-            content: const Text(
-              'Cảm ơn phản hồi của bạn! Chúng tôi sẽ xem xét và cải tiến sớm nhất.',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            content: Text(
+              AppLocalizations.of(context)?.feedbackSuccess ?? 'Thank you for your feedback! We will review and improve as soon as possible.',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
             ),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -85,19 +86,19 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF06B6D4).withValues(alpha: 0.2),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.chat_bubble_outline,
-              color: Color(0xFF06B6D4),
+              color: Theme.of(context).colorScheme.primary,
               size: 24,
             ),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Phản hồi',
+              AppLocalizations.of(context)?.feedbackTitle ?? 'Feedback',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -130,7 +131,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
                     style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   value: _selectedOptions[opt],
-                  activeColor: const Color(0xFF06B6D4),
+                  activeColor: Theme.of(context).colorScheme.primary,
                   controlAffinity: ListTileControlAffinity.leading,
                   onChanged: (val) {
                     setState(() {
@@ -178,8 +179,8 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
         ElevatedButton(
           onPressed: (_isValid && !_isSubmitting) ? _submit : null,
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF06B6D4),
-            disabledBackgroundColor: const Color(0xFF06B6D4).withValues(alpha: 0.2),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            disabledBackgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),

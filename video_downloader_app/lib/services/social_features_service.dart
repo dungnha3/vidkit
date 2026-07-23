@@ -23,6 +23,47 @@ class SocialFeaturesService {
   }
 
   // ==========================================
+  // REVIEW & RATING PROMPT
+  // ==========================================
+
+  Future<void> recordSuccessfulDownloadAndPromptReview(BuildContext context) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final count = (prefs.getInt('successful_download_count') ?? 0) + 1;
+      await prefs.setInt('successful_download_count', count);
+
+      final hasPrompted = prefs.getBool('has_prompted_review') ?? false;
+      if (count >= 5 && !hasPrompted && context.mounted) {
+        await prefs.setBool('has_prompted_review', true);
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text('🌟 Bạn thấy ứng dụng thế nào?', style: TextStyle(fontWeight: FontWeight.bold)),
+            content: const Text('Nếu ứng dụng giúp bạn tải video thuận tiện, hãy dành 5 giây để đánh giá 5 sao cho chúng tôi nhé!'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Để sau', style: TextStyle(color: Colors.grey)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF00B074),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('ĐÁNH GIÁ 5 SAO', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error recording download count for review: $e');
+    }
+  }
+
+  // ==========================================
   // SHARE VIDEO
   // ==========================================
 
@@ -207,7 +248,7 @@ class ShareBottomSheet extends StatelessWidget {
               _ShareOption(
                 icon: Icons.share,
                 label: 'Share',
-                color: const Color(0xFF06B6D4),
+                color: Theme.of(context).colorScheme.primary,
                 onTap: () {
                   Navigator.pop(context);
                   SocialFeaturesService.instance.shareVideo(filePath);

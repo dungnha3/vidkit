@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:video_downloader_app/services/backend_api.dart';
 
 class ClipboardService {
   ClipboardService._();
@@ -29,9 +28,9 @@ class ClipboardService {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.link, color: Color(0xFF06B6D4), size: 20),
+                  Icon(Icons.link, color: Theme.of(context).colorScheme.primary, size: 20),
                   SizedBox(width: 8),
                   Text(
                     'Video link detected!',
@@ -64,7 +63,7 @@ class ClipboardService {
                   ),
                   onPressed: () {
                     Navigator.of(ctx).pop();
-                    BackendApiService().extract(url);
+                    Navigator.pushNamed(context, '/paste-download', arguments: url);
                   },
                   child: const Text('Download this video', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),

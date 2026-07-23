@@ -1,21 +1,28 @@
+import 'package:video_downloader_app/widgets/no_ads_button.dart';
 import 'dart:io';
 
+import 'package:video_downloader_app/features/downloads/device_media_screen.dart';
+import 'package:video_downloader_app/features/player/playlist_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:video_downloader_app/services/ad_service.dart';
+import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:video_downloader_app/features/downloads/file_detail_screen.dart';
+
 import 'package:video_downloader_app/features/player/player_screen.dart';
 import 'package:video_downloader_app/features/security/vault_screen.dart';
 import 'package:video_downloader_app/features/security/fake_vault_screen.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/services/audio_extractor.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
+import 'package:video_downloader_app/services/performance_service.dart';
 import 'package:video_downloader_app/services/social_features_service.dart';
 import 'package:video_downloader_app/services/thumbnail_service.dart';
 import 'package:video_downloader_app/services/vault_security_service.dart';
 import 'package:video_downloader_app/services/vault_service.dart';
-import 'package:video_downloader_app/widgets/micro_animations.dart';
+
 
 class FilesScreen extends ConsumerStatefulWidget {
   const FilesScreen({super.key});
@@ -29,12 +36,45 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   Map<String, String> _thumbnails = {};
   bool _loading = false;
   bool _hasVaultPin = false;
+  String _filterType = 'all'; 
+
+  BannerAd? _bannerAd;
+  bool _isBannerAdLoaded = false;
+  late final AdService _adService;
 
   @override
   void initState() {
     super.initState();
     _loadFiles();
     _checkVaultPin();
+    _adService = ref.read(adServiceProvider);
+    _loadBannerAd();
+  }
+
+  void _loadBannerAd() {
+    final subscription = ref.read(subscriptionProvider);
+    if (!FeatureGate.showBannerAds(subscription)) return;
+
+    _adService.loadBannerAd(
+      adSize: AdSize.banner,
+      onAdLoaded: (ad) {
+        if (mounted) {
+          setState(() {
+            _bannerAd = ad as BannerAd;
+            _isBannerAdLoaded = true;
+          });
+        }
+      },
+      onAdFailedToLoad: (ad, error) {
+        ad.dispose();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _bannerAd?.dispose();
+    super.dispose();
   }
 
   Future<void> _checkVaultPin() async {
@@ -58,7 +98,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         });
         return;
       }
-      final all = appDir.listSync().where((e) => e is File && e.statSync().size > 0).toList();
+      final all = appDir
+          .listSync()
+          .where((e) => e is File && e.existsSync() && e.statSync().size > 0)
+          .toList();
       all.sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
 
       final thumbs = <String, String>{};
@@ -447,8 +490,24 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     );
   }
 
+  bool _isVideo(File f) {
+    final ext = f.path.split('.').last.toLowerCase();
+    return ['mp4', 'mkv', 'avi', 'mov', 'flv', 'wmv', 'webm', 'm4v'].contains(ext);
+  }
+  
+  bool _isAudio(File f) {
+    final ext = f.path.split('.').last.toLowerCase();
+    return ['mp3', 'm4a', 'wav', 'aac', 'flac', 'ogg', 'wma'].contains(ext);
+  }
+  
   @override
   Widget build(BuildContext context) {
+    final filteredFiles = _files.where((file) {
+      if (file is! File) return false;
+      if (_filterType == 'video') return _isVideo(file);
+      if (_filterType == 'audio') return _isAudio(file);
+      return true;
+    }).toList();
     return Scaffold(
       backgroundColor: const Color(0xFF0B0F19),
       body: SafeArea(
@@ -484,17 +543,100 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(12),
+                      PopupMenuButton<String>(
+                        icon: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.filter_list, color: Colors.white60, size: 20),
                         ),
-                        child: const Icon(Icons.search, color: Colors.white60, size: 20),
+                        color: const Color(0xFF1E293B),
+                        offset: const Offset(0, 48),
+                        onSelected: (value) {
+                          setState(() {
+                            _filterType = value;
+                          });
+                        },
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: 'all',
+                            child: Text('Tất cả', style: TextStyle(color: Colors.white)),
+                          ),
+                          const PopupMenuItem(
+                            value: 'video',
+                            child: Text('Video', style: TextStyle(color: Colors.white)),
+                          ),
+                          const PopupMenuItem(
+                            value: 'audio',
+                            child: Text('Âm thanh (MP3)', style: TextStyle(color: Colors.white)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 8),
+                      PopupMenuButton<String>(
+                        icon: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.menu, color: Colors.white60, size: 20),
+                        ),
+                        color: const Color(0xFF1E293B),
+                        offset: const Offset(0, 48),
+                        onSelected: (value) {
+                          if (value == 'device_media') {
+                            Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => const DeviceMediaScreen(),
+                            ));
+                          } else if (value == 'playlists') {
+                            Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => const PlaylistScreen(),
+                            ));
+                          } else if (value == 'settings') {
+                            Navigator.pushNamed(context, '/settings');
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: 'playlists',
+                            child: Row(
+                              children: [
+                                Icon(Icons.queue_music, color: Colors.white70, size: 20),
+                                SizedBox(width: 12),
+                                Text('Danh sách phát', style: TextStyle(color: Colors.white)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'device_media',
+                            child: Row(
+                              children: [
+                                Icon(Icons.perm_media, color: Colors.white70, size: 20),
+                                SizedBox(width: 12),
+                                Text('Video trên thiết bị', style: TextStyle(color: Colors.white)),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'settings',
+                            child: Row(
+                              children: [
+                                Icon(Icons.settings, color: Colors.white70, size: 20),
+                                SizedBox(width: 12),
+                                Text('Cài đặt', style: TextStyle(color: Colors.white)),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
+                  const NoAdsButton(),
                 ],
               ),
             ),
@@ -503,7 +645,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator(color: Color(0xFFA9BBFF)))
-                  : _files.isEmpty
+                  : filteredFiles.isEmpty
                       ? Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -513,41 +655,100 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                               const Text('Chưa có tệp tin video nào',
                                 style: TextStyle(color: Colors.white60, fontSize: 16, fontWeight: FontWeight.w500)),
                               const SizedBox(height: 24),
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFA9BBFF).withValues(alpha: 0.1),
-                                  foregroundColor: const Color(0xFFA9BBFF),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                                  elevation: 0,
-                                ),
-                                onPressed: _loadFiles,
-                                icon: const Icon(Icons.refresh, size: 18),
-                                label: const Text('Làm mới'),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF00B074),
+                                      foregroundColor: Colors.white,
+                                      shape: const StadiumBorder(),
+                                      elevation: 2,
+                                    ),
+                                    onPressed: () {
+                                      Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                                    },
+                                    icon: const Icon(Icons.public, size: 18),
+                                    label: const Text('Duyệt Web & Tải Video Ngay', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  IconButton(
+                                    onPressed: _loadFiles,
+                                    icon: const Icon(Icons.refresh, color: Colors.white60),
+                                    tooltip: 'Làm mới',
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         )
-                      : SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (_files.length >= 2) ...[
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                                  child: Text(
-                                    'THÊM GẦN ĐÂY',
-                                    style: TextStyle(
-                                      color: Colors.white38,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
+                      : ListView.builder(
+                          padding: const EdgeInsets.only(bottom: 100),
+                          itemCount: filteredFiles.length,
+                          itemBuilder: (context, index) {
+                            final file = filteredFiles[index] as File;
+                            final filename = file.uri.pathSegments.last;
+                            final size = file.existsSync() ? _formatSize(file.lengthSync()) : '0 B';
+                            final isVideo = _isVideo(file);
+                            final isAudio = _isAudio(file);
+                            final thumbnail = _thumbnails[file.path];
+
+                            return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                              leading: Container(
+                                width: 50,
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1E293B),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                              ],
-                            ],
-                          ),
+                                child: thumbnail != null
+                                    ? ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: LazyLoadImage(
+                                          imageUrl: thumbnail,
+                                          fit: BoxFit.cover,
+                                          placeholder: Container(color: Colors.white10),
+                                        ),
+                                      )
+                                    : Icon(
+                                        isVideo ? Icons.video_library : (isAudio ? Icons.music_note : Icons.insert_drive_file),
+                                        color: Colors.white54,
+                                      ),
+                              ),
+                              title: Text(
+                                filename,
+                                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                size,
+                                style: const TextStyle(color: Colors.white54, fontSize: 12),
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.more_vert, color: Colors.white54),
+                                onPressed: () => _showFileDetailBottomSheet(context, file, thumbnail),
+                              ),
+                              onTap: () {
+                                if (isVideo || isAudio) {
+                                  Navigator.pushNamed(context, '/player', arguments: {'filePath': file.path, 'title': filename});
+                                } else {
+                                  _showFileDetailBottomSheet(context, file, thumbnail);
+                                }
+                              },
+                            );
+                          },
                         ),
             ),
+            // Banner Ads
+            if (FeatureGate.showAds(ref.watch(subscriptionProvider)) && _isBannerAdLoaded && _bannerAd != null)
+              Container(
+                alignment: Alignment.center,
+                width: _bannerAd!.size.width.toDouble(),
+                height: _bannerAd!.size.height.toDouble(),
+                child: AdWidget(ad: _bannerAd!),
+              ),
           ],
         ),
       ),

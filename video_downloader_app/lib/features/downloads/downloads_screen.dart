@@ -1,3 +1,4 @@
+import 'package:video_downloader_app/widgets/no_ads_button.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
+
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/player/player_screen.dart';
 import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
@@ -14,8 +15,10 @@ import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/services/clipboard_service.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
 import 'package:video_downloader_app/services/vault_service.dart';
-import 'package:video_downloader_app/widgets/micro_animations.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
+
+
+enum DownloadFilter { all, video, audio }
 
 class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
@@ -25,7 +28,10 @@ class DownloadsScreen extends ConsumerStatefulWidget {
 }
 
 class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
+
   BannerAd? _bannerAd;
+  DownloadFilter _filterType = DownloadFilter.all;
+
   bool _isBannerAdLoaded = false;
   late final AdService _adService;
 
@@ -82,20 +88,23 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     final subscription = ref.watch(subscriptionProvider);
     final showAds = FeatureGate.showAds(subscription);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onSurfaceColor = isDark ? Colors.white : Colors.black87;
+    final onSurfaceColor = Theme.of(context).colorScheme.primary;
 
     // IMPROVED: Separate downloads by status
-    final running = downloads.where((d) => 
-      d.status.value == DownloadStatus.running || 
-      d.status.value == DownloadStatus.starting
-    ).length;
+
+    // Apply filter
+    final filteredDownloads = downloads.where((d) {
+      if (_filterType == DownloadFilter.all) return true;
+      final isAudio = d.url.toLowerCase().contains('.mp3') || (d.filePath ?? "").toLowerCase().endsWith('.mp3');
+      if (_filterType == DownloadFilter.audio) return isAudio;
+      if (_filterType == DownloadFilter.video) return !isAudio;
+      return true;
+    }).toList();
+
     final queued = downloads.where((d) => d.status.value == DownloadStatus.queued).length;
 
     // Check active states for Resume All / Pause All
-    final hasPausedOrFailed = downloads.any((d) =>
-      d.status.value == DownloadStatus.paused ||
-      d.status.value == DownloadStatus.failed
-    );
+
     final hasRunning = downloads.any((d) =>
       d.status.value == DownloadStatus.running ||
       d.status.value == DownloadStatus.starting ||
@@ -112,16 +121,52 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         backgroundColor: Theme.of(context).appBarTheme.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         actions: [
-          TextButton(
-            onPressed: () => ref.read(tabIndexProvider.notifier).setIndex(0),
-            child: Text(
-              AppLocalizations.of(context)!.navBrowser,
-              style: TextStyle(
-                color: Color(0xFFA9BBFF),
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
+          const NoAdsButton(),
+          PopupMenuButton<DownloadFilter>(
+            icon: Icon(Icons.filter_list, color: onSurfaceColor),
+            onSelected: (filter) {
+              setState(() {
+                _filterType = filter;
+              });
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: DownloadFilter.all,
+                child: Text('Tất cả'),
               ),
-            ),
+              const PopupMenuItem(
+                value: DownloadFilter.video,
+                child: Text('Video'),
+              ),
+              const PopupMenuItem(
+                value: DownloadFilter.audio,
+                child: Text('Âm thanh (MP3)'),
+              ),
+            ],
+          ),
+          IconButton(
+            icon: Icon(Icons.menu, color: onSurfaceColor),
+            onPressed: () {
+              // Show menu
+              showModalBottomSheet(
+                context: context,
+                builder: (context) => SafeArea(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.settings),
+                        title: const Text('Cài đặt'),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.pushNamed(context, '/settings');
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(width: 8),
         ],
@@ -171,9 +216,49 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
             ),
           ),
 
+          if (!subscription.isPro && hasRunning)
+            Container(
+              margin: const EdgeInsets.only(left: 20, right: 20, bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF2C3E50), Color(0xFF3498DB)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.electric_bolt_rounded, color: Color(0xFFF59E0B), size: 24),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      AppLocalizations.of(context)?.downloadsProTip ?? 'Tip: Upgrade to Pro to boost download speed up to 8x!',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pushNamed(context, '/subscription'),
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                      minimumSize: const Size(0, 32),
+                    ),
+                    child: const Text('Xem ngay', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
+
           // Main list container
           Expanded(
-            child: downloads.isEmpty
+            child: filteredDownloads.isEmpty
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -205,12 +290,12 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 40),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 40),
                           child: Text(
-                            'Các video bạn tải từ trình duyệt sẽ xuất hiện và được quản lý tại đây.',
+                            AppLocalizations.of(context)?.downloadsEmptyDesc ?? 'Videos you download from the browser will appear and be managed here.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: Color(0xFF717182),
                               fontSize: 12,
                               height: 1.4,
@@ -227,11 +312,12 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       
                       final listItems = <dynamic>[];
                       if (activeDownloads.isNotEmpty) {
-                        listItems.add({'title': 'ĐANG TẢI', 'count': activeDownloads.length});
+                        listItems.add({'title': AppLocalizations.of(context)?.downloadsActive ?? 'DOWNLOADING', 'count': activeDownloads.length});
                         listItems.addAll(activeDownloads);
                       }
                       if (completedDownloads.isNotEmpty) {
-                        listItems.add({'title': 'HOÀN TẤT', 'count': completedDownloads.length});
+                        if (listItems.isNotEmpty) listItems.add('DIVIDER');
+                        listItems.add({'title': AppLocalizations.of(context)?.downloadsDoneTitle ?? 'COMPLETED', 'count': completedDownloads.length});
                         listItems.addAll(completedDownloads);
                       }
 
@@ -293,7 +379,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
             Text(
               title,
               style: TextStyle(
-                color: isDark ? Colors.white : Colors.black87,
+                color: Theme.of(context).colorScheme.primary,
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
@@ -357,24 +443,24 @@ class _DownloadItem extends ConsumerWidget {
   final DownloadTask task;
   
   // IMPROVED: Helper to get icon, color, and text based on status
-  Widget _buildStatusIcon(DownloadStatus status) {
+  Widget _buildStatusIcon(BuildContext context, DownloadStatus status) {
     switch (status) {
       case DownloadStatus.queued:
         return const Icon(Icons.schedule, color: Color(0xFFF59E0B), size: 24);
       case DownloadStatus.starting:
-        return const SizedBox(
+        return SizedBox(
           width: 24,
           height: 24,
-          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF06B6D4)),
+          child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
         );
       case DownloadStatus.running:
-        return const SizedBox(
+        return SizedBox(
           width: 24,
           height: 24,
-          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF06B6D4)),
+          child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
         );
       case DownloadStatus.completed:
-        return const BouncyCheckmark();
+        return const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 24);
       case DownloadStatus.failed:
         return const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 24);
       case DownloadStatus.paused:
@@ -384,22 +470,60 @@ class _DownloadItem extends ConsumerWidget {
     }
   }
 
-  String _getStatusText(DownloadStatus status, double progress, String speed) {
+  Widget _buildStatusWidget(BuildContext context, DownloadStatus status, double progress, String speed, bool isQueued) {
     switch (status) {
       case DownloadStatus.queued:
-        return 'Đang chờ... (Tải tối đa 3 video cùng lúc)';
       case DownloadStatus.starting:
-        return 'Đang bắt đầu...';
+        if (isQueued) {
+          return Text(AppLocalizations.of(context)?.downloadsWaitingMax ?? 'Waiting... (Max 3 concurrent downloads)', style: const TextStyle(fontSize: 11, color: Color(0xFFF59E0B)));
+        } else {
+          return Text(AppLocalizations.of(context)?.downloadsStarting ?? 'Starting...', style: const TextStyle(fontSize: 11, color: Color(0xFFA8B0BA)));
+        }
       case DownloadStatus.running:
-        return 'Tốc độ: $speed';
+        String speedStr = speed;
+        String etaStr = '';
+        if (speed.contains(' • ')) {
+          final parts = speed.split(' • ');
+          speedStr = parts[0];
+          if (parts.length > 1) etaStr = parts[1];
+        }
+
+        Widget speedWidget;
+        if (speedStr.contains('+')) {
+          final sParts = speedStr.split('+');
+          speedWidget = RichText(
+            text: TextSpan(
+              style: const TextStyle(fontSize: 11, color: Color(0xFFA8B0BA), fontFamily: 'Manrope'),
+              children: [
+                const TextSpan(text: 'Tốc độ: '),
+                TextSpan(text: sParts[0].trim(), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                const TextSpan(text: ' + ', style: TextStyle(color: Color(0xFFF59E0B), fontWeight: FontWeight.bold)),
+                TextSpan(text: sParts[1].trim(), style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFF59E0B))),
+              ]
+            )
+          );
+        } else {
+          speedWidget = Text('Tốc độ: $speedStr', style: const TextStyle(fontSize: 11, color: Color(0xFFA8B0BA)));
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            speedWidget,
+            if (etaStr.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(etaStr, style: const TextStyle(fontSize: 10, color: Color(0xFF10B981), fontWeight: FontWeight.bold)),
+            ]
+          ],
+        );
       case DownloadStatus.completed:
-        return 'Hoàn thành';
+        return const Text('Hoàn thành', style: TextStyle(fontSize: 11, color: Color(0xFFA8B0BA)));
       case DownloadStatus.failed:
-        return 'Lỗi: $speed'; // speed field contains error message
+        return Text('Lỗi: $speed', style: const TextStyle(fontSize: 11, color: Color(0xFFEF4444)));
       case DownloadStatus.paused:
-        return 'Đã tạm dừng (${progress.toStringAsFixed(0)}%)';
+        return Text('Đã tạm dừng (${progress.toStringAsFixed(0)}%)', style: const TextStyle(fontSize: 11, color: Color(0xFFA8B0BA)));
       default:
-        return 'Đang chờ...';
+        return const Text('Đang chờ...', style: TextStyle(fontSize: 11, color: Color(0xFFA8B0BA)));
     }
   }
 
@@ -494,7 +618,7 @@ class _DownloadItem extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 12, color: const Color(0xFF06B6D4)),
+            Icon(icon, size: 12, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 4),
             Text(label, style: TextStyle(fontSize: 10, color: isDark ? Colors.white70 : Colors.black87)),
           ],
@@ -505,6 +629,7 @@ class _DownloadItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final subscription = ref.watch(subscriptionProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
     return Dismissible(
@@ -554,7 +679,7 @@ class _DownloadItem extends ConsumerWidget {
                       color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.transparent,
                     ),
                   ),
-                  child: const Icon(Icons.movie, color: Color(0xFF06B6D4), size: 28),
+                  child: Icon(Icons.movie, color: Theme.of(context).colorScheme.primary, size: 28),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -565,7 +690,7 @@ class _DownloadItem extends ConsumerWidget {
                         task.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: isDark ? Colors.white : Colors.black87),
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Theme.of(context).colorScheme.primary),
                       ),
                       const SizedBox(height: 8),
                       ValueListenableBuilder<double>(
@@ -575,13 +700,26 @@ class _DownloadItem extends ConsumerWidget {
                              crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               if (!isQueued)
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: progress / 100,
-                                    backgroundColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF3F4F6),
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      isCompleted ? const Color(0xFF22C55E) : const Color(0xFF06B6D4),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: isCompleted 
+                                          ? const Color(0xFF22C55E).withValues(alpha: 0.4) 
+                                          : Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+                                        blurRadius: 8,
+                                        spreadRadius: 1,
+                                      ),
+                                    ],
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: LinearProgressIndicator(
+                                      value: progress / 100,
+                                      backgroundColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF3F4F6),
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        isCompleted ? const Color(0xFF22C55E) : Theme.of(context).colorScheme.primary,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -592,13 +730,35 @@ class _DownloadItem extends ConsumerWidget {
                                   return Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        _getStatusText(status, progress, speed),
-                                        style: TextStyle(
-                                          fontSize: 11, 
-                                          color: isQueued ? const Color(0xFFF59E0B) : const Color(0xFFA8B0BA),
+                                      _buildStatusWidget(context, status, progress, speed, isQueued),
+
+                                      if (status == DownloadStatus.running && !subscription.isPro) ...[
+                                        const SizedBox(height: 8),
+                                        GestureDetector(
+                                          onTap: () {
+                                            Navigator.pushNamed(context, '/subscription');
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                                              border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(Icons.bolt, color: Color(0xFFF59E0B), size: 14),
+                                                const SizedBox(width: 4),
+                                                const Text(
+                                                  'Tăng tốc x8 với PRO',
+                                                  style: TextStyle(color: Color(0xFFF59E0B), fontSize: 10, fontWeight: FontWeight.bold),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                       if (isCompleted) ...[
                                         const SizedBox(height: 8),
                                         Row(
@@ -664,7 +824,7 @@ class _DownloadItem extends ConsumerWidget {
                 const SizedBox(width: 12),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
-                  child: _buildStatusIcon(status),
+                  child: _buildStatusIcon(context, status),
                 ),
               ],
             ),

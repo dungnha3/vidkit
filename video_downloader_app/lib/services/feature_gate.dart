@@ -26,16 +26,8 @@ class FeatureGate {
   // ==========================================
   
   static bool canUseVault(SubscriptionState s) {
-    // Pro users get permanent access
-    if (s.isPro) return true;
-    
-    // Free trial users get access
-    if (s.isInFreeTrial) return true;
-    
-    // Rewarded ad users get 24h access
-    if (s.hasRewardedUnlock && !s.isRewardedUnlockExpired) return true;
-    
-    return false;
+    // Thư mục bảo mật hoàn toàn miễn phí vì đối thủ cũng cho miễn phí!
+    return true;
   }
 
   // ==========================================
@@ -69,7 +61,7 @@ class FeatureGate {
     if (s.isPro) return 8; // Fast download
     if (s.isInFreeTrial) return 8; // Fast during trial
     if (s.hasRewardedUnlock && !s.isRewardedUnlockExpired) return 4; // Medium with rewarded
-    return 2; // Slow but acceptable for Free (improved from 1)
+    return 1; // 1 thread for Free (so Pro is 8x faster)
   }
 
   static String maxQuality(SubscriptionState s) {
@@ -208,8 +200,9 @@ class FeatureGate {
     
     switch (feature) {
       case 'vault':
+        return !canUseVault(s);
       case 'batch':
-        return !canUseVault(s) || !canUseBatchGrab(s);
+        return !canUseBatchGrab(s);
       case '4k':
         return maxQuality(s) != '4K';
       case 'unlimited_tabs':

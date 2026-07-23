@@ -41,7 +41,7 @@ class _BatchDownloadSheetState extends State<BatchDownloadSheet> {
   Color _colorFor(MediaType type) {
     switch (type) {
       case MediaType.video:
-        return const Color(0xFF06B6D4);
+        return Theme.of(context).colorScheme.primary;
       case MediaType.audio:
         return const Color(0xFF22C55E);
       case MediaType.image:

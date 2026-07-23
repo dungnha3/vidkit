@@ -65,7 +65,7 @@ class FakeVaultScreen extends StatelessWidget {
                   color: isLight ? const Color(0xFFF3F4F6) : const Color(0xFF0F172A),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.play_circle_fill, color: Color(0xFF06B6D4), size: 28),
+                child: Icon(Icons.play_circle_fill, color: Theme.of(context).colorScheme.primary, size: 28),
               ),
               title: Text(file.title,
                   style: TextStyle(color: onSurfaceColor, fontSize: 14, fontWeight: FontWeight.bold)),

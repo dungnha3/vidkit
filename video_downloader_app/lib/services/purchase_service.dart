@@ -75,5 +75,17 @@ class PurchaseService {
       return false;
     }
   }
+
+  Future<bool> restorePurchases() async {
+    try {
+      final customerInfo = await Purchases.restorePurchases();
+      final isPro = customerInfo.entitlements.active.containsKey('pro_access');
+      _ref.read(subscriptionProvider.notifier).setPro(isPro);
+      return isPro;
+    } on PlatformException catch (e) {
+      print('Restore failed: ${e.message}');
+      return false;
+    }
+  }
 }
 

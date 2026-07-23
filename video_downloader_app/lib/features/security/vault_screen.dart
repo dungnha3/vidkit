@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_downloader_app/features/player/player_screen.dart';
+import 'package:video_downloader_app/features/security/vault_settings_screen.dart';
 import 'package:video_downloader_app/services/vault_security_service.dart';
 import 'package:video_downloader_app/services/vault_service.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/widgets/video_thumbnail_widget.dart';
 
 class VaultScreen extends StatefulWidget {
   const VaultScreen({super.key});
@@ -22,14 +24,6 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver, 
   void initState() {
     super.initState();
     _loadVaultFiles();
-  }
-
-  @override
-  void _promptReAuthentication() {
-    if (mounted) {
-      // Pop back to the Files screen, locking the vault
-      Navigator.of(context).pop();
-    }
   }
 
   Future<void> _loadVaultFiles() async {
@@ -170,6 +164,16 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver, 
         backgroundColor: const Color(0xFF151B2C),
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const VaultSettingsScreen()),
+              );
+            },
+          ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF3B30)))
@@ -211,14 +215,9 @@ class _VaultScreenState extends State<VaultScreen> with WidgetsBindingObserver, 
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF151B2C),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.security, color: Color(0xFFFF3B30)),
+                          VideoThumbnailWidget(
+                            videoPath: file.path,
+                            isAudio: false, // assuming all vault items are videos for simplicity, or we can parse extension
                           ),
                           const SizedBox(width: 16),
                           Expanded(

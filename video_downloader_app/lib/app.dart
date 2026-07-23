@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_downloader_app/core/providers/theme_provider.dart';
+import 'package:video_downloader_app/features/browser/providers/browser_settings_provider.dart';
 import 'package:video_downloader_app/core/providers/locale_provider.dart';
 import 'package:video_downloader_app/features/browser/bookmarks_screen.dart';
 import 'package:video_downloader_app/features/browser/browser_screen.dart';
@@ -26,7 +26,6 @@ import 'package:video_downloader_app/features/onboarding/splash_screen.dart';
 import 'package:video_downloader_app/features/player/player_screen.dart';
 import 'package:video_downloader_app/features/security/vault_screen.dart';
 import 'package:video_downloader_app/features/settings/help_screen.dart';
-import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/features/settings/settings_screen.dart';
 import 'package:video_downloader_app/features/settings/subscription_screen.dart';
@@ -49,21 +48,43 @@ class MyApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       themeMode: themeMode,
       theme: ThemeData.light().copyWith(
-        primaryColor: const Color(0xFF4F46E5),
-        scaffoldBackgroundColor: const Color(0xFFE7EBF2),
+        primaryColor: const Color(0xFF101A31), // Logo Navy Blue
+        scaffoldBackgroundColor: const Color(0xFFF6F8FF), // Logo Light Blue
         colorScheme: const ColorScheme.light().copyWith(
-          primary: const Color(0xFF4F46E5),
-          secondary: const Color(0xFF06B6D4),
+          primary: const Color(0xFF101A31),
+          secondary: const Color(0xFF101A31), // Logo Navy Blue
           surface: Colors.white,
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            elevation: 8,
+            shadowColor: const Color(0xFF101A31).withValues(alpha: 0.5),
+          ),
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          elevation: 12,
+          focusElevation: 12,
+          hoverElevation: 12,
         ),
       ),
       darkTheme: ThemeData.dark().copyWith(
-        primaryColor: const Color(0xFFA9BBFF),
-        scaffoldBackgroundColor: const Color(0xFF090D14),
+        primaryColor: const Color(0xFF101A31),
+        scaffoldBackgroundColor: const Color(0xFF0B0F19), // Deep dark navy
         colorScheme: const ColorScheme.dark().copyWith(
-          primary: const Color(0xFFA9BBFF),
-          secondary: const Color(0xFF06B6D4),
-          surface: const Color(0xFF101722),
+          primary: const Color(0xFFF6F8FF), // Light color for dark mode contrast
+          secondary: const Color(0xFF3B82F6),
+          surface: const Color(0xFF151B2C), // Darker surface
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            elevation: 8,
+            shadowColor: const Color(0xFFF6F8FF).withValues(alpha: 0.5),
+          ),
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          elevation: 12,
+          focusElevation: 12,
+          hoverElevation: 12,
         ),
       ),
       home: const SplashScreenWidget(),
@@ -83,6 +104,21 @@ class MyApp extends ConsumerWidget {
             builder: (context) => PasteAndDownloadScreen(initialUrl: sharedUrl),
           );
         }
+        if (settings.name == '/player') {
+          final args = settings.arguments as Map<String, dynamic>? ?? {};
+          final filePath = args['filePath'] as String?;
+          final title = args['title'] as String? ?? 'Player';
+          final playlistPaths = args['playlistPaths'] as List<String>?;
+          final initialIndex = args['initialIndex'] as int? ?? 0;
+          return MaterialPageRoute(
+            builder: (context) => PlayerScreen(
+              filePath: filePath,
+              playlistPaths: playlistPaths,
+              initialIndex: initialIndex,
+              title: title,
+            ),
+          );
+        }
         return null;
       },
     );
@@ -96,7 +132,6 @@ class MainShell extends ConsumerStatefulWidget {
   ConsumerState<MainShell> createState() => _MainShellState();
 }
 
-// FIXED: Add WidgetsBindingObserver to listen for app lifecycle changes
 class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserver {
   StreamSubscription? _intentDataStreamSubscription;
   final _navKeys = [
@@ -176,13 +211,13 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFF1E293B),
-          content: Text('Phát hiện liên kết trong bộ nhớ tạm: $domain', style: const TextStyle(color: Colors.white)),
+          content: Text('PhÃ¡t hiá»‡n liÃªn káº¿t trong bá»™ nhá»› táº¡m: $domain', style: const TextStyle(color: Colors.white)),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           margin: const EdgeInsets.all(12),
           action: SnackBarAction(
-            label: 'MỞ',
-            textColor: const Color(0xFF06B6D4),
+            label: 'Má»ž',
+            textColor: Theme.of(context).colorScheme.primary,
             onPressed: () {
               // Navigate to browser tab and load URL
               ref.read(tabIndexProvider.notifier).setIndex(0);
@@ -408,7 +443,7 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
                     children: [
                       _buildNavItem(
                         index: 0,
-                        icon: Icons.public,
+                        icon: Icons.home,
                         label: AppLocalizations.of(context)!.navBrowser,
                         isSelected: tabIndex == 0,
                         badgeCount: detectedCount,
@@ -425,13 +460,6 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
                         icon: Icons.folder,
                         label: AppLocalizations.of(context)!.navVault,
                         isSelected: tabIndex == 2,
-                        badgeCount: 0,
-                      ),
-                      _buildNavItem(
-                        index: 3,
-                        icon: Icons.settings,
-                        label: AppLocalizations.of(context)!.navSettings,
-                        isSelected: tabIndex == 3,
                         badgeCount: 0,
                       ),
                     ],
@@ -451,8 +479,8 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
 
     final additionalCount = _completedTasksQueue.length - 1;
     final displayText = additionalCount > 0
-        ? 'Đã tải xong: ${task.title}\nvà +$additionalCount video khác'
-        : 'Đã tải xong: ${task.title}';
+        ? 'ÄÃ£ táº£i xong: ${task.title}\nvÃ  +$additionalCount video khÃ¡c'
+        : 'ÄÃ£ táº£i xong: ${task.title}';
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -487,7 +515,7 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
               children: [
                 _buildNotificationButton(
                   icon: Icons.play_arrow,
-                  label: 'Phát',
+                  label: 'PhÃ¡t',
                   onTap: () {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
                     _completedTasksQueue.clear();
@@ -507,7 +535,7 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
                 const SizedBox(width: 8),
                 _buildNotificationButton(
                   icon: Icons.share,
-                  label: 'Chia sẻ',
+                  label: 'Chia sáº»',
                   onTap: () {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
                     _completedTasksQueue.clear();
@@ -519,7 +547,7 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
                 const SizedBox(width: 8),
                 _buildNotificationButton(
                   icon: Icons.lock,
-                  label: 'Bảo mật',
+                  label: 'Báº£o máº­t',
                   onTap: () async {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
                     final subscription = ref.read(subscriptionProvider);
@@ -534,19 +562,19 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
                               builder: (ctx) => AlertDialog(
                                 backgroundColor: const Color(0xFF1E293B),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                title: const Text('Di chuyển vào Vault', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                title: const Text('Di chuyá»ƒn vÃ o Vault', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                                 content: const Text(
-                                  'Di chuyển vào Vault sẽ mã hóa video và xóa bản công khai khỏi Files.',
+                                  'Di chuyá»ƒn vÃ o Vault sáº½ mÃ£ hÃ³a video vÃ  xÃ³a báº£n cÃ´ng khai khá»i Files.',
                                   style: TextStyle(color: Colors.white70),
                                 ),
                                 actions: [
                                   TextButton(
                                     onPressed: () => Navigator.pop(ctx),
-                                    child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
+                                    child: const Text('Há»§y', style: TextStyle(color: Colors.white54)),
                                   ),
                                   ElevatedButton(
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF06B6D4),
+                                      backgroundColor: Theme.of(context).colorScheme.primary,
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
                                     onPressed: () {
@@ -554,21 +582,21 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
                                       _completedTasksQueue.clear();
                                       _moveFileToVaultDirectly(context, file);
                                     },
-                                    child: const Text('Di chuyển', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                                    child: const Text('Di chuyá»ƒn', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
                                   ),
                                 ],
                               ),
                             );
                           } else {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Vui lòng vào Cài đặt để thiết lập mã PIN cho Thư mục bảo mật trước.')),
+                              const SnackBar(content: Text('Vui lÃ²ng vÃ o CÃ i Ä‘áº·t Ä‘á»ƒ thiáº¿t láº­p mÃ£ PIN cho ThÆ° má»¥c báº£o máº­t trÆ°á»›c.')),
                             );
                           }
                         }
                       }
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Tính năng bảo mật Vault yêu cầu kích hoạt VIP/Pro.')),
+                        const SnackBar(content: Text('TÃ­nh nÄƒng báº£o máº­t Vault yÃªu cáº§u kÃ­ch hoáº¡t VIP/Pro.')),
                       );
                     }
                   },
@@ -599,7 +627,7 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: const Color(0xFF06B6D4)),
+            Icon(icon, size: 14, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 6),
             Text(
               label,
@@ -619,11 +647,11 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
     try {
       await VaultService.moveToVault(file);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã di chuyển video vào Thư mục bảo mật thành công!')),
+        const SnackBar(content: Text('ÄÃ£ di chuyá»ƒn video vÃ o ThÆ° má»¥c báº£o máº­t thÃ nh cÃ´ng!')),
       );
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Không thể mã hóa file: $e')),
+        SnackBar(content: Text('KhÃ´ng thá»ƒ mÃ£ hÃ³a file: $e')),
       );
     }
   }

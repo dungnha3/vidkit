@@ -7,21 +7,32 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
 
-class PlayerScreen extends StatefulWidget {
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_downloader_app/features/player/providers/player_provider.dart';
+
+class PlayerScreen extends ConsumerStatefulWidget {
 
   const PlayerScreen({
-    required this.filePath, super.key,
+    super.key,
+    this.filePath,
+    this.playlistPaths,
+    this.initialIndex = 0,
     this.title = 'Player',
-  });
-  final String filePath;
+    this.httpHeaders,
+  }) : assert(filePath != null || playlistPaths != null);
+
+  final String? filePath;
+  final List<String>? playlistPaths;
+  final int initialIndex;
   final String title;
+  final Map<String, String>? httpHeaders;
 
   @override
-  State<PlayerScreen> createState() => _PlayerScreenState();
+  ConsumerState<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
-  late final Player _player;
+class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBindingObserver {
+  late Player _player;
   late final VideoController _controller;
   static const _pipChannel = MethodChannel('com.example.video_downloader_app/pip');
 
@@ -42,15 +53,19 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   // PiP support
   bool _pipSupported = false;
-  final bool _isInPipMode = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _player = Player();
+    _player = ref.read(playerProvider);
     _controller = VideoController(_player);
-    _player.open(Media(widget.filePath));
+    if (widget.playlistPaths != null && widget.playlistPaths!.isNotEmpty) {
+      final medias = widget.playlistPaths!.map((path) => Media(path, httpHeaders: widget.httpHeaders)).toList();
+      _player.open(Playlist(medias, index: widget.initialIndex));
+    } else if (widget.filePath != null) {
+      _player.open(Media(widget.filePath!, httpHeaders: widget.httpHeaders));
+    }
     _player.play();
     _initVolume();
     _checkPipSupport();
@@ -115,7 +130,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     WidgetsBinding.instance.removeObserver(this);
     _hideOverlayTimer?.cancel();
     _hideControlsTimer?.cancel();
-    _player.dispose();
+    // Do not dispose the global player, let the provider handle it or keep it alive for background playback
     super.dispose();
   }
 
@@ -288,24 +303,49 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         stream: _player.stream.playing,
                         builder: (context, snapshot) {
                           final isPlaying = snapshot.data ?? true;
-                          return GestureDetector(
-                            onTap: () {
-                              _player.playOrPause();
-                              _startHideControlsTimer();
-                            },
-                            child: Container(
-                              width: 80,
-                              height: 80,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                shape: BoxShape.circle,
+                          return Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (widget.playlistPaths != null)
+                                IconButton(
+                                  icon: const Icon(Icons.skip_previous, color: Colors.white, size: 32),
+                                  onPressed: () {
+                                    _player.previous();
+                                    _startHideControlsTimer();
+                                  },
+                                ),
+                              if (widget.playlistPaths != null)
+                                const SizedBox(width: 24),
+                              GestureDetector(
+                                onTap: () {
+                                  _player.playOrPause();
+                                  _startHideControlsTimer();
+                                },
+                                child: Container(
+                                  width: 80,
+                                  height: 80,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    isPlaying ? Icons.pause : Icons.play_arrow,
+                                    color: Colors.white,
+                                    size: 40,
+                                  ),
+                                ),
                               ),
-                              child: Icon(
-                                isPlaying ? Icons.pause : Icons.play_arrow,
-                                color: Colors.white,
-                                size: 40,
-                              ),
-                            ),
+                              if (widget.playlistPaths != null)
+                                const SizedBox(width: 24),
+                              if (widget.playlistPaths != null)
+                                IconButton(
+                                  icon: const Icon(Icons.skip_next, color: Colors.white, size: 32),
+                                  onPressed: () {
+                                    _player.next();
+                                    _startHideControlsTimer();
+                                  },
+                                ),
+                            ],
                           );
                         },
                       ),

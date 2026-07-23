@@ -1,25 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_downloader_app/services/history_bookmarks_service.dart';
 
-class Bookmark {
-
-  Bookmark({required this.title, required this.url, DateTime? addedAt})
-      : addedAt = addedAt ?? DateTime.now();
-  final String title;
-  final String url;
-  final DateTime addedAt;
-}
-
-class BookmarksNotifier extends Notifier<List<Bookmark>> {
+class BookmarksNotifier extends AsyncNotifier<List<BookmarkItem>> {
   @override
-  List<Bookmark> build() => [];
-
-  void add(String title, String url) {
-    state = [...state, Bookmark(title: title, url: url)];
+  Future<List<BookmarkItem>> build() async {
+    return await HistoryBookmarksService.instance.getBookmarks();
   }
 
-  void remove(String url) {
-    state = state.where((b) => b.url != url).toList();
+  Future<void> addBookmark(BookmarkItem item) async {
+    await HistoryBookmarksService.instance.addBookmark(item);
+    state = AsyncValue.data(await HistoryBookmarksService.instance.getBookmarks());
+  }
+
+  Future<void> removeBookmark(String id) async {
+    await HistoryBookmarksService.instance.removeBookmark(id);
+    state = AsyncValue.data(await HistoryBookmarksService.instance.getBookmarks());
+  }
+
+  Future<void> updateBookmark(BookmarkItem item) async {
+    await HistoryBookmarksService.instance.updateBookmark(item);
+    state = AsyncValue.data(await HistoryBookmarksService.instance.getBookmarks());
   }
 }
 
-final bookmarksProvider = NotifierProvider<BookmarksNotifier, List<Bookmark>>(BookmarksNotifier.new);
+final bookmarksProvider = AsyncNotifierProvider<BookmarksNotifier, List<BookmarkItem>>(BookmarksNotifier.new);

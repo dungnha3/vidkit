@@ -24,7 +24,7 @@ class MonetizationConfig {
   // ==========================================
   
   /// Free trial duration in days
-  static const int freeTrialDays = 7;
+  static const int freeTrialDays = 3;
   
   /// Enable free trial for new users
   static const bool enableFreeTrial = true;

@@ -45,6 +45,7 @@ class AdService {
 
   Future<void> initialize() async {
     if (_isInitialized) return;
+    await _loadLastInterstitialTime();
 
     // Load ad unit IDs from environment
     final envConfig = EnvConfig.instance;
@@ -143,11 +144,11 @@ class AdService {
       return false;
     }
 
-    // Check time since last shown
+    // Check time since last shown (minimum 5 minutes interval)
     if (_lastInterstitialShown != null) {
       final timeSinceLastAd = DateTime.now().difference(_lastInterstitialShown!);
-      if (timeSinceLastAd.inMilliseconds < MonetizationConfig.minInterstitialGapMs) {
-        debugPrint('Too soon to show interstitial (${timeSinceLastAd.inMinutes} minutes since last)');
+      if (timeSinceLastAd.inMinutes < 5) {
+        debugPrint('Too soon to show interstitial (${5 - timeSinceLastAd.inMinutes} minutes remaining)');
         return false;
       }
     }
@@ -195,6 +196,7 @@ class AdService {
       },
     );
   }
+
 
   /// Show interstitial ad if conditions are met.
   /// [subscription] is required — ads are never shown to Pro or trial users.
@@ -361,7 +363,3 @@ class AdService {
   }
 }
 
-/// Provider for Ad Service
-class AdServiceProvider {
-  static AdService get instance => AdService.instance;
-}

@@ -1,20 +1,18 @@
+import 'package:video_downloader_app/services/notification_service.dart';
+import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
-import 'dart:ui';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_downloader/flutter_downloader.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:video_downloader_app/core/providers/theme_provider.dart';
-import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
-import 'package:video_downloader_app/services/adblock_manager.dart';
+import 'package:video_downloader_app/features/downloads/services/download_engine.dart';
 import 'package:video_downloader_app/services/download_dao.dart';
 import 'package:video_downloader_app/services/settings_service.dart';
+import 'package:video_downloader_app/services/review_service.dart';
+import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
+import 'package:video_downloader_app/services/audio_extractor.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 enum DownloadStatus {
   ready,
@@ -23,7 +21,8 @@ enum DownloadStatus {
   completed,
   failed,
   paused,
-  queued, // NEW: Waiting in queue
+  queued, // Waiting in queue
+  converting, // NEW: Converting to MP3
 }
 
 class DownloadState {
@@ -66,6 +65,8 @@ class DownloadTask {  // last error (set on failure)
     this.nativeTaskId,
     this.filePath,
     this.errorMessage,
+    this.isAudioOnly = false,
+    this.audioBitrate = '128k',
   })  : progress = ValueNotifier(progress),
         status = ValueNotifier(status),
         speed = ValueNotifier(speed);
@@ -80,6 +81,8 @@ class DownloadTask {  // last error (set on failure)
   String? nativeTaskId;  // flutter_downloader task ID
   String? filePath;      // local saved path (set on completion)
   String? errorMessage;
+  final bool isAudioOnly;
+  final String audioBitrate;
 }
 
 final downloadDaoProvider = Provider<DownloadDao>((ref) => DownloadDao());
@@ -88,148 +91,21 @@ final downloadsListProvider =
     NotifierProvider<DownloadsListNotifier, List<DownloadTask>>(
         DownloadsListNotifier.new);
 
-/// Port name used by flutter_downloader's isolate to send progress back to UI isolate.
-const _kDownloadPortName = 'downloader_send_port';
+
 
 class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   DownloadDao get _dao => ref.read(downloadDaoProvider);
 
   static const int _maxConcurrentDownloads = 3;
-
-  // Receive port that listens for progress from flutter_downloader isolate
-  final ReceivePort _port = ReceivePort();
   
-  final Map<String, int> _totalSizes = {}; // Maps nativeTaskId -> total bytes
-  final Map<String, DateTime> _lastTimes = {}; // Maps nativeTaskId -> last callback time
-  final Map<String, double> _lastProgresses = {}; // Maps nativeTaskId -> last progress pct
+  final MultiThreadDownloadEngine _engine = MultiThreadDownloadEngine();
 
   @override
   List<DownloadTask> build() {
     if (!kIsWeb) {
-      _registerDownloaderPort();
       _loadFromDb();
-      ref.onDispose(_cleanup);
     }
     return [];
-  }
-
-  // ==========================================
-  // FLUTTER_DOWNLOADER SETUP
-  // ==========================================
-
-  void _registerDownloaderPort() {
-    if (kIsWeb) return; // native isolate API not available on web
-    // Remove any stale registration from a previous run
-    IsolateNameServer.removePortNameMapping(_kDownloadPortName);
-    IsolateNameServer.registerPortWithName(_port.sendPort, _kDownloadPortName);
-
-    _port.listen((dynamic data) {
-      if (data is List && data.length == 3) {
-        final nativeTaskId = data[0] as String;
-        final statusRaw = data[1] as int;
-        final progress = data[2] as int;
-        _onDownloaderCallback(nativeTaskId, statusRaw, progress);
-      }
-    });
-
-    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
-      try {
-        FlutterDownloader.registerCallback(downloadCallback);
-      } catch (e) {
-        debugPrint('Failed to register download callback (expected in tests): $e');
-      }
-    }
-  }
-
-  /// Top-level / static callback required by flutter_downloader (runs in isolate).
-  /// Sends data back to main isolate via IsolateNameServer.
-  @pragma('vm:entry-point')
-  static void downloadCallback(String id, int status, int progress) {
-    final send = IsolateNameServer.lookupPortByName(_kDownloadPortName);
-    send?.send([id, status, progress]);
-  }
-
-  void _onDownloaderCallback(String nativeTaskId, int statusRaw, int progress) {
-    // Find our DownloadTask by native task ID
-    final task = state.firstWhereOrNull((t) => t.nativeTaskId == nativeTaskId);
-    if (task == null) return;
-
-    final dlStatus = DownloadTaskStatus.fromInt(statusRaw);
-
-    if (dlStatus == DownloadTaskStatus.running) {
-      final pct = progress.toDouble();
-      task.progress.value = pct;
-      task.status.value = DownloadStatus.running;
-      
-      // Calculate download speed
-      final now = DateTime.now();
-      final lastTime = _lastTimes[nativeTaskId];
-      final lastPct = _lastProgresses[nativeTaskId] ?? 0.0;
-      final totalSize = _totalSizes[nativeTaskId];
-      
-      _lastTimes[nativeTaskId] = now;
-      _lastProgresses[nativeTaskId] = pct;
-      
-      if (lastTime != null) {
-        final elapsedMs = now.difference(lastTime).inMilliseconds;
-        if (elapsedMs > 500) { // Calculate speed at most every 500ms
-          final deltaPct = pct - lastPct;
-          if (deltaPct > 0) {
-            if (totalSize != null) {
-              final bytesDownloaded = (deltaPct / 100.0) * totalSize;
-              final bytesPerSec = (bytesDownloaded / elapsedMs) * 1000.0;
-              
-              // Format speed in MB/s or KB/s
-              String speedText;
-              if (bytesPerSec >= 1024 * 1024) {
-                speedText = '${(bytesPerSec / (1024 * 1024)).toStringAsFixed(1)} MB/s';
-              } else if (bytesPerSec >= 1024) {
-                speedText = '${(bytesPerSec / 1024).toStringAsFixed(0)} KB/s';
-              } else {
-                speedText = '${bytesPerSec.toStringAsFixed(0)} B/s';
-              }
-              task.speed.value = speedText;
-            } else {
-              // Estimate speed based on percentage increase per second
-              final pctPerSec = (deltaPct / elapsedMs) * 1000.0;
-              task.speed.value = '${pctPerSec.toStringAsFixed(1)}%/s';
-            }
-          }
-        }
-      } else {
-        task.speed.value = 'Đang tải...';
-      }
-      
-      _dao.update(task.id, pct, 'running', nativeTaskId: nativeTaskId);
-    } else if (dlStatus == DownloadTaskStatus.complete) {
-      task.progress.value = 100;
-      task.status.value = DownloadStatus.completed;
-      task.speed.value = '0 KB/s';
-      _dao.update(task.id, 100, 'completed', nativeTaskId: nativeTaskId);
-      _processQueue();
-    } else if (dlStatus == DownloadTaskStatus.failed) {
-      task.progress.value = 0;
-      task.status.value = DownloadStatus.failed;
-      task.speed.value = 'Download failed';
-      task.errorMessage = 'flutter_downloader reported failure';
-      _dao.update(task.id, 0, 'failed',
-          nativeTaskId: nativeTaskId,
-          errorMessage: task.errorMessage);
-      _processQueue();
-    } else if (dlStatus == DownloadTaskStatus.paused) {
-      task.status.value = DownloadStatus.paused;
-      _dao.update(task.id, task.progress.value, 'paused',
-          nativeTaskId: nativeTaskId);
-    } else if (dlStatus == DownloadTaskStatus.canceled) {
-      task.status.value = DownloadStatus.failed;
-      _dao.update(task.id, 0, 'failed', nativeTaskId: nativeTaskId);
-      _processQueue();
-    }
-  }
-
-  void _cleanup() {
-    IsolateNameServer.removePortNameMapping(_kDownloadPortName);
-    _port.close();
   }
 
   // ==========================================
@@ -247,46 +123,16 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       return;
     }
 
-    try {
-      final nativeTasks = await FlutterDownloader.loadTasks();
-      if (!ref.mounted) return;
-      if (nativeTasks != null && nativeTasks.isNotEmpty) {
-        final nativeMap = {for (final t in nativeTasks) t.taskId: t};
-        for (final task in dbTasks) {
-          if (task.nativeTaskId != null) {
-            final nt = nativeMap[task.nativeTaskId!];
-            if (nt != null) {
-              // Sync status from native downloader
-              if (nt.status == DownloadTaskStatus.complete) {
-                task.status.value = DownloadStatus.completed;
-                task.progress.value = 100;
-              } else if (nt.status == DownloadTaskStatus.running) {
-                task.status.value = DownloadStatus.running;
-                task.progress.value = nt.progress.toDouble();
-              } else if (nt.status == DownloadTaskStatus.paused) {
-                task.status.value = DownloadStatus.paused;
-                task.progress.value = nt.progress.toDouble();
-              } else if (nt.status == DownloadTaskStatus.failed) {
-                task.status.value = DownloadStatus.failed;
-              } else if (nt.status == DownloadTaskStatus.enqueued) {
-                task.status.value = DownloadStatus.queued;
-              }
-            } else {
-              // Task no longer exists in native background, mark as failed/paused
-              if (task.status.value == DownloadStatus.running || 
-                  task.status.value == DownloadStatus.starting) {
-                task.status.value = DownloadStatus.failed;
-                task.errorMessage = 'Bị gián đoạn do khởi động lại';
-              }
-            }
-          }
-        }
+    // Đặt lại các task đang chạy dở về paused hoặc failed vì engine nội bộ
+    for (final task in dbTasks) {
+      if (task.status.value == DownloadStatus.running || 
+          task.status.value == DownloadStatus.starting) {
+        task.status.value = DownloadStatus.failed;
+        task.errorMessage = 'Bị gián đoạn do khởi động lại app';
+        _dao.update(task.id, task.progress.value, 'failed', errorMessage: task.errorMessage);
       }
-    } catch (e) {
-      debugPrint('Sync native tasks error: $e');
     }
 
-    if (!ref.mounted) return;
     state = dbTasks;
     _processQueue();
   }
@@ -299,6 +145,26 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     state = [...state, task];
     _dao.insert(task);
     _processQueue();
+  }
+
+
+  void _updateNotification() {
+    final isNotificationEnabled = ref.read(persistentNotificationEnabledProvider);
+    if (!isNotificationEnabled) {
+      NotificationService().cancelPersistentNotification();
+      return;
+    }
+    
+    final active = state.where((t) => t.status.value == DownloadStatus.running || t.status.value == DownloadStatus.starting || t.status.value == DownloadStatus.converting).toList();
+    if (active.isEmpty) {
+      NotificationService().cancelPersistentNotification();
+    } else {
+      final activeTitles = active.map((t) {
+        if (t.status.value == DownloadStatus.converting) return ' (Đang xử lý)';
+        return ' (%)';
+      }).toList();
+      NotificationService().showPersistentNotification(activeDownloads: activeTitles);
+    }
   }
 
   void _processQueue() {
@@ -325,50 +191,128 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       task.status.value = DownloadStatus.starting;
       return;
     }
+    
     try {
       final dir = await _downloadDirectory();
-      final wifiOnly = ref.read(wifiOnlyDownloadProvider);
       if (!ref.mounted) return;
-      final nativeTaskId = await FlutterDownloader.enqueue(
+
+      task.status.value = DownloadStatus.starting;
+      task.filePath = '${dir.path}/${_sanitizeFilename(task.title)}';
+      await _dao.update(task.id, 0, 'starting');
+      
+      final subscription = ref.read(subscriptionProvider);
+      final isPro = subscription.isPro; 
+      final maxThreads = isPro ? 8 : 2; // Đỉnh cao công nghệ x8 Boost cho PRO
+
+      // Gọi Engine mới tải đa luồng
+      
+        if (!await FlutterForegroundTask.isRunningService) {
+          FlutterForegroundTask.startService(
+            notificationTitle: 'Đang tải xuống video',
+            notificationText: task.url.split('/').last,
+            callback: startCallback,
+          );
+        } else {
+          FlutterForegroundTask.updateService(
+            notificationTitle: 'Đang tải xuống video',
+            notificationText: task.url.split('/').last,
+          );
+        }
+
+        _engine.startDownload(
+
+        taskId: task.id,
         url: task.url,
-        savedDir: dir.path,
-        fileName: _sanitizeFilename(task.title),
-        requiresStorageNotLow: false,
-        allowCellular: !wifiOnly,
-      );
-      if (!ref.mounted) return;
-
-      if (nativeTaskId != null) {
-        task.nativeTaskId = nativeTaskId;
-        task.status.value = DownloadStatus.starting;
-        await _dao.update(task.id, 0, 'starting', nativeTaskId: nativeTaskId);
-        
-        // Fetch content-length of the file in background for accurate speed calculation
-        unawaited(() async {
-          try {
-            final dio = Dio();
-            final response = await dio.head(task.url);
-            final contentLength = int.tryParse(response.headers.value('content-length') ?? '');
-            if (contentLength != null && contentLength > 0) {
-              _totalSizes[nativeTaskId] = contentLength;
+        savePath: task.filePath!,
+        maxThreads: maxThreads,
+        onProgress: (status) {
+          if (!ref.mounted) return;
+          
+          if (status.isFailed) {
+            task.status.value = DownloadStatus.failed;
+            task.errorMessage = status.error ?? 'Gián đoạn kết nối mạng';
+            task.speed.value = 'Gián đoạn - Bấm thử lại';
+            _dao.update(task.id, task.progress.value, 'failed', errorMessage: task.errorMessage);
+            if (ref.read(persistentNotificationEnabledProvider)) {
+              NotificationService().showCompletionNotification(
+                'Tải xuống bị gián đoạn',
+                'Tệp "${task.title}" chưa hoàn tất. Bấm để thử lại.',
+              );
             }
-          } catch (e, st) { debugPrint('Swallowed error in ${e.runtimeType}: $e\n$st'); }
-        }());
-
-        if (!ref.mounted) return;
-        debugPrint('DownloadEngine: enqueued ${task.url} → nativeId=$nativeTaskId');
-      } else {
-        throw Exception('FlutterDownloader.enqueue returned null');
-      }
+            _processQueue();
+          } else if (status.isCompleted) {
+            _handleDownloadCompletion(task);
+          } else {
+            task.status.value = DownloadStatus.running;
+            task.progress.value = status.progress;
+            
+            // Format UI tốc độ
+            if (status.boostSpeed.isNotEmpty) {
+              task.speed.value = '${status.baseSpeed} ${status.boostSpeed} • ${status.eta}';
+            } else {
+              task.speed.value = '${status.baseSpeed} • ${status.eta}';
+            }
+            
+            _dao.update(task.id, status.progress, 'running');
+          }
+        },
+      );
     } catch (e) {
       debugPrint('DownloadEngine: failed to start ${task.url}: $e');
       task.status.value = DownloadStatus.failed;
       task.errorMessage = e.toString();
       if (!ref.mounted) return;
       await _dao.update(task.id, 0, 'failed', errorMessage: task.errorMessage);
-      if (!ref.mounted) return;
       _processQueue();
     }
+  }
+
+  Future<void> _handleDownloadCompletion(DownloadTask task) async {
+    if (task.isAudioOnly && task.filePath != null) {
+      task.status.value = DownloadStatus.converting;
+      task.speed.value = 'Đang chuyển đổi sang MP3...';
+      _dao.update(task.id, 0, 'converting');
+
+      final newPath = await AudioExtractor.extract(
+        task.filePath!, 
+        format: 'mp3',
+        bitrate: task.audioBitrate,
+        onProgress: (percent) {
+          if (!ref.mounted) return;
+          task.progress.value = percent.toDouble();
+          task.speed.value = 'Đang chuyển đổi sang MP3 ($percent%)...';
+          _dao.update(task.id, percent.toDouble(), 'converting');
+        },
+      );
+      
+      if (!ref.mounted) return;
+
+      if (newPath != null) {
+        // Xóa file cũ
+        final oldFile = File(task.filePath!);
+        if (await oldFile.exists()) {
+          await oldFile.delete();
+        }
+        task.filePath = newPath;
+      } else {
+        // Fallback: Just keep the original file if extraction fails but mark as completed
+        debugPrint('MP3 conversion failed for ${task.id}');
+      }
+    }
+
+    task.progress.value = 100;
+    task.status.value = DownloadStatus.completed;
+      if (ref.read(persistentNotificationEnabledProvider)) {
+        NotificationService().showCompletionNotification('Hoàn tất tải xuống', task.title);
+      }
+      _updateNotification();
+    task.speed.value = 'Đã hoàn tất';
+    _dao.update(task.id, 100, 'completed');
+    
+    // Gọi tính năng Review tự động (xin 5 sao khi người dùng vui vẻ nhất)
+    ReviewService.requestReviewIfNeeded();
+    
+    _processQueue();
   }
 
   Future<Directory> _downloadDirectory() async {
@@ -409,6 +353,10 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     if (task == null) return;
     task.progress.value = 100;
     task.status.value = DownloadStatus.completed;
+      if (ref.read(persistentNotificationEnabledProvider)) {
+        NotificationService().showCompletionNotification('Hoàn tất tải xuống', task.title);
+      }
+      _updateNotification();
     task.speed.value = '0 KB/s';
     _dao.update(id, 100, 'completed');
     _processQueue();
@@ -428,9 +376,8 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   Future<void> pause(String id) async {
     final task = state.firstWhereOrNull((t) => t.id == id);
     if (task == null) return;
-    if (task.nativeTaskId != null && !Platform.environment.containsKey('FLUTTER_TEST')) {
-      await FlutterDownloader.pause(taskId: task.nativeTaskId!);
-    }
+    
+    _engine.cancel(id); // Hủy download hiện tại
     task.status.value = DownloadStatus.paused;
     _dao.update(id, task.progress.value, 'paused');
     _processQueue();
@@ -446,27 +393,16 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       return;
     }
 
-    if (task.nativeTaskId != null) {
-      // flutter_downloader resume returns a new task ID
-      final newNativeId = await FlutterDownloader.resume(taskId: task.nativeTaskId!);
-      if (newNativeId != null) {
-        task.nativeTaskId = newNativeId;
-        task.status.value = DownloadStatus.starting;
-        await _dao.update(id, task.progress.value, 'starting',
-            nativeTaskId: newNativeId);
-        return;
-      }
-    }
-    // Fallback: re-enqueue from scratch
+    // Với engine mới, do chưa hỗ trợ resume (lưu trạng thái bytes), ta enqueue lại từ đầu
     task.status.value = DownloadStatus.queued;
-    task.nativeTaskId = null;
+    task.progress.value = 0;
     _processQueue();
   }
 
   Future<void> remove(String id) async {
     final task = state.firstWhereOrNull((t) => t.id == id);
-    if (task != null && task.nativeTaskId != null && !Platform.environment.containsKey('FLUTTER_TEST')) {
-      await FlutterDownloader.cancel(taskId: task.nativeTaskId!);
+    if (task != null && !Platform.environment.containsKey('FLUTTER_TEST')) {
+      _engine.cancel(id);
     }
     state = state.where((t) => t.id != id).toList();
     _dao.delete(id);
@@ -479,10 +415,8 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       if (s == DownloadStatus.running ||
           s == DownloadStatus.starting ||
           s == DownloadStatus.queued) {
-        if (task.nativeTaskId != null && !Platform.environment.containsKey('FLUTTER_TEST')) {
-          try {
-            await FlutterDownloader.pause(taskId: task.nativeTaskId!);
-          } catch (e, st) { debugPrint('Swallowed error in ${e.runtimeType}: $e\n$st'); }
+        if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+          _engine.cancel(task.id);
         }
         task.status.value = DownloadStatus.paused;
         _dao.update(task.id, task.progress.value, 'paused');
@@ -532,3 +466,29 @@ final activeDownloadsCountProvider = Provider<int>((ref) {
   final list = ref.watch(downloadsListProvider);
   return list.where((t) => t.status.value == DownloadStatus.running || t.status.value == DownloadStatus.starting).length;
 });
+
+
+@pragma('vm:entry-point')
+void startCallback() {
+  FlutterForegroundTask.setTaskHandler(MyTaskHandler());
+}
+
+class MyTaskHandler extends TaskHandler {
+  @override
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {}
+
+  @override
+  void onRepeatEvent(DateTime timestamp) {}
+
+  @override
+  Future<void> onDestroy(DateTime timestamp, bool isServiceKill) async {}
+
+  @override
+  void onReceiveData(Object data) {}
+
+  @override
+  void onNotificationButtonPressed(String id) {}
+
+  @override
+  void onNotificationPressed() => FlutterForegroundTask.launchApp();
+}

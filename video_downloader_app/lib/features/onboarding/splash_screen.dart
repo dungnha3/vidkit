@@ -2,14 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:video_downloader_app/core/providers/theme_provider.dart';
-import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
-import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
+import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
 import 'package:video_downloader_app/app.dart';
 import 'package:video_downloader_app/features/onboarding/onboarding_screen.dart';
-import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
-import 'package:video_downloader_app/main.dart'; // Để chuyển hướng sang MainShell
 import 'package:video_downloader_app/widgets/app_logo.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 class SplashScreenWidget extends ConsumerStatefulWidget {
   const SplashScreenWidget({super.key});
@@ -33,6 +32,10 @@ class _SplashScreenWidgetState extends ConsumerState<SplashScreenWidget> with Si
   }
 
   Future<void> _navigateToNext() async {
+    // Xin quyền thông báo (cho chạy ngầm và tải nền)
+    await FlutterForegroundTask.requestNotificationPermission();
+    await Permission.notification.request();
+
     // Đợi hiệu ứng thanh tiến trình chạy xong
     await Future.delayed(const Duration(milliseconds: 1800));
     if (!mounted) return;
@@ -58,72 +61,40 @@ class _SplashScreenWidgetState extends ConsumerState<SplashScreenWidget> with Si
 
   @override
   Widget build(BuildContext context) {
+    final bgColor = Theme.of(context).scaffoldBackgroundColor;
+    final textColor = Theme.of(context).colorScheme.primary;
+    final subtitleColor = Theme.of(context).colorScheme.primary.withValues(alpha: 0.7);
+    final progressColor = Theme.of(context).colorScheme.primary;
+    final progressBgColor = Theme.of(context).colorScheme.primary.withValues(alpha: 0.2);
+
     return Scaffold(
-      backgroundColor: const Color(0xFF101722),
+      backgroundColor: bgColor,
       body: Stack(
         children: [
-          // Background Gradients
-          Positioned(
-            top: -100,
-            left: -100,
-            child: Container(
-              width: 400,
-              height: 400,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFF4D67CA).withValues(alpha: 0.22),
-                    Colors.transparent,
-                  ],
-                  stops: const [0.0, 1.0],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -50,
-            right: -100,
-            child: Container(
-              width: 350,
-              height: 350,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFF5D9A95).withValues(alpha: 0.16),
-                    Colors.transparent,
-                  ],
-                  stops: const [0.0, 1.0],
-                ),
-              ),
-            ),
-          ),
-          
           // Main Content
-          const Center(
+          Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Logo with shadow
-                AppLogo(),
-                SizedBox(height: 28),
+                // Logo
+                const AppLogo(),
+                const SizedBox(height: 28),
                 Text(
-                  'VideoDowload',
+                  AppLocalizations.of(context)?.appTitle ?? 'Video Downloader',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: textColor,
                     fontSize: 27,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                     letterSpacing: -1,
                   ),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Text(
-                  'BROWSE · SAVE · ORGANIZE',
+                  AppLocalizations.of(context)?.splashSubtitle ?? 'BROWSE · SAVE · ORGANIZE',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: subtitleColor,
                     fontSize: 11,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                     letterSpacing: 1.5,
                   ),
                 ),
@@ -141,7 +112,7 @@ class _SplashScreenWidgetState extends ConsumerState<SplashScreenWidget> with Si
                 width: 112,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
+                  color: progressBgColor,
                   borderRadius: BorderRadius.circular(2),
                 ),
                 clipBehavior: Clip.hardEdge,
@@ -153,7 +124,7 @@ class _SplashScreenWidgetState extends ConsumerState<SplashScreenWidget> with Si
                       widthFactor: _progressController.value,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: const Color(0xFFA9BBFF),
+                          color: progressColor,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),

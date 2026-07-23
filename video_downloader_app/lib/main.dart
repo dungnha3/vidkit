@@ -13,11 +13,13 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_downloader_app/app.dart';
 import 'package:video_downloader_app/config/env_config.dart';
-import 'package:video_downloader_app/core/providers/theme_provider.dart';
+import 'package:video_downloader_app/features/browser/providers/adblock_provider.dart';
 import 'package:video_downloader_app/firebase_options.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/services/vault_security_service.dart';
+import 'package:video_downloader_app/services/notification_service.dart';
 import 'package:workmanager/workmanager.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 @pragma('vm:entry-point')
 void callbackDispatcher() {
@@ -73,7 +75,28 @@ Future<void> main() async {
 
   try {
     if (!kIsWeb) MediaKit.ensureInitialized();
-    await Firebase.initializeApp(
+    
+    FlutterForegroundTask.init(
+      androidNotificationOptions: AndroidNotificationOptions(
+        channelId: 'video_download_foreground',
+        channelName: 'Background Download',
+        channelDescription: 'Keeps download active in the background',
+        channelImportance: NotificationChannelImportance.LOW,
+        priority: NotificationPriority.LOW,
+      ),
+      iosNotificationOptions: const IOSNotificationOptions(
+        showNotification: true,
+        playSound: false,
+      ),
+      foregroundTaskOptions: ForegroundTaskOptions(
+        eventAction: ForegroundTaskEventAction.repeat(5000),
+        autoRunOnBoot: false,
+        allowWakeLock: true,
+        allowWifiLock: true,
+      ),
+    );
+
+      await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
 
@@ -106,6 +129,8 @@ Future<void> main() async {
     }));
 
     // Initialize flutter_downloader (must be before runApp, native only)
+    await NotificationService().initialize();
+    await NotificationService().requestPermissions();
     await FlutterDownloader.initialize(
       debug: kDebugMode,
     );

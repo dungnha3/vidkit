@@ -3,7 +3,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path_provider/path_provider.dart';
-import 'dart:isolate';
 
 /// Represents a single rule from an ad blocking filter list.
 class AdBlockRule {
@@ -127,6 +126,7 @@ class AdBlockManager {
   final Set<String> _exceptionDomains = {};
   final List<AdBlockRule> _pathRules = [];
   final List<AdBlockRule> _exceptionPathRules = [];
+  List<ContentBlocker>? _cachedContentBlockers;
   String _cssRules = '';
   bool _isInitialized = false;
 
@@ -190,6 +190,7 @@ class AdBlockManager {
     _rules = allRules;
     _cssRules = _generateCSS(cssRules);
     _isInitialized = true;
+    _cachedContentBlockers = getContentBlockers();
   }
 
   Future<String> _downloadFilterList(String url) async {
@@ -264,16 +265,7 @@ class AdBlockManager {
       if (host.endsWith('.$block')) return true;
     }
 
-    // 3. Check path exceptions
-    for (final rule in _exceptionPathRules) {
-      if (url.contains(rule.pattern)) return false;
-    }
-
-    // 4. Check path blocks
-    for (final rule in _pathRules) {
-      if (url.contains(rule.pattern)) return true;
-    }
-
+    // Skip path rules loops in Dart to prevent lag. Native ContentBlockers handle path-based rules.
     return false;
   }
   
@@ -335,6 +327,7 @@ class AdBlockManager {
   
   List<ContentBlocker> getContentBlockers() {
     if (!_isInitialized) return [];
+    if (_cachedContentBlockers != null) return _cachedContentBlockers!;
 
     final blockers = <ContentBlocker>[];
 

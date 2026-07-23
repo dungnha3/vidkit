@@ -4,20 +4,23 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:video_downloader_app/core/providers/theme_provider.dart';
-import 'package:video_downloader_app/features/browser/providers/bookmarks_provider.dart';
+import 'package:video_downloader_app/features/browser/providers/adblock_provider.dart';
+import 'package:video_downloader_app/features/browser/widgets/running_downloads_progress_bar.dart';
 import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/features/browser/providers/tabs_provider.dart';
-import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
-import 'package:video_downloader_app/services/ad_service.dart';
-import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
+import 'package:video_downloader_app/features/browser/providers/bookmarks_provider.dart';
+import 'package:video_downloader_app/features/browser/providers/history_provider.dart';
+import 'package:video_downloader_app/services/history_bookmarks_service.dart';
+import 'package:video_downloader_app/services/suggestion_service.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/features/downloads/widgets/quality_picker_sheet.dart';
+
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/models/tab_instance.dart';
-import 'package:video_downloader_app/services/battery_optimization_service.dart';
-import 'package:video_downloader_app/services/clipboard_service.dart';
-import 'package:video_downloader_app/services/feature_gate.dart';
 import 'package:video_downloader_app/services/legal_compliance_service.dart';
-import 'package:video_downloader_app/services/suggestion_service.dart';
+import 'package:video_downloader_app/models/extract_format.dart';
+import 'package:video_downloader_app/services/feature_gate.dart';
 
 bool _isAdBlockDisabledForHost(String host, List<String> disabledDomains) {
   host = host.toLowerCase().trim();
@@ -132,21 +135,21 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             children: [
               const Icon(Icons.circle_outlined, size: 64, color: Colors.white24),
               const SizedBox(height: 16),
-              const Text(
-                'Tab đã tạm dừng để tiết kiệm bộ nhớ',
-                style: TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.bold),
+              Text(
+                AppLocalizations.of(context)?.tabSuspendedTitle ?? 'Tab paused to save memory',
+                style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Chạm để tự động tải lại trang',
-                style: TextStyle(color: Colors.white38, fontSize: 13),
+              Text(
+                AppLocalizations.of(context)?.tabSuspendedDesc ?? 'Tap to automatically reload page',
+                style: const TextStyle(color: Colors.white38, fontSize: 13),
               ),
               const SizedBox(height: 24),
               ElevatedButton.icon(
                 icon: const Icon(Icons.refresh, color: Colors.black, size: 18),
-                label: const Text('Tải lại trang', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                label: Text(AppLocalizations.of(context)?.tabReloadAction ?? 'Reload page', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF06B6D4),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -190,6 +193,9 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             mediaPlaybackRequiresUserGesture: false,
             supportMultipleWindows: !isPopupBlockActiveForPage,
             javaScriptCanOpenWindowsAutomatically: !isPopupBlockActiveForPage,
+            transparentBackground: false,
+            cacheEnabled: true,
+            hardwareAcceleration: true,
           ),
           onWebViewCreated: (controller) {
             ref.read(tabsProvider.notifier).updateController(widget.tabId, controller);
@@ -222,6 +228,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             _progress.value = 0;
             ref.read(tabsProvider.notifier).updateUrl(widget.tabId, url.toString());
             ref.read(tabsProvider.notifier).setLoading(widget.tabId, true);
+            ref.read(tabsProvider.notifier).resetBlockedCount(widget.tabId);
             
             // CHECK: Block YouTube and restricted domains
             if (url != null && _legalService.shouldBlockNavigation(url.toString())) {
@@ -294,6 +301,9 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             if (title != null && title.isNotEmpty) {
               ref.read(tabsProvider.notifier).updateTitle(widget.tabId, title);
             }
+            if (url != null) {
+              ref.read(historyProvider.notifier).add(title ?? '', url.toString());
+            }
           },
           onProgressChanged: (controller, progress) {
             _progress.value = progress / 100;
@@ -332,7 +342,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                 return LinearProgressIndicator(
                   value: progress,
                   backgroundColor: Colors.transparent,
-                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF06B6D4)),
+                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                 );
               },
             );
@@ -376,6 +386,10 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
         final adBlockManager = ref.read(adBlockManagerProvider);
         if (adBlockManager.shouldBlockRequest(url)) {
           debugPrint('🚫 AdBlock blocked: $url');
+          // Increment blocked count silently
+          Future.microtask(() {
+            ref.read(tabsProvider.notifier).incrementBlockedCount(widget.tabId);
+          });
           return WebResourceResponse(
             contentType: 'text/plain',
             data: Uint8List.fromList([]),
@@ -459,21 +473,13 @@ class BrowserScreen extends ConsumerStatefulWidget {
 class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
   bool _isEditingUrl = false;
-  final LegalComplianceService _legalService = LegalComplianceService.instance;
   
   final TextEditingController _urlController = TextEditingController();
   final SuggestionService _suggestionService = SuggestionService();
   List<String> _suggestions = [];
   Timer? _debounceTimer;
 
-  final List<QuickShortcut> _shortcuts = [
-    QuickShortcut(title: 'Facebook', url: 'https://m.facebook.com', iconType: 'facebook'),
-    QuickShortcut(title: 'TikTok', url: 'https://www.tiktok.com', iconType: 'tiktok'),
-    QuickShortcut(title: 'Instagram', url: 'https://www.instagram.com', iconType: 'instagram'),
-    QuickShortcut(title: 'Vimeo', url: 'https://vimeo.com', iconType: 'vimeo'),
-    QuickShortcut(title: 'Twitter / X', url: 'https://x.com', iconType: 'x'),
-    QuickShortcut(title: 'Pinterest', url: 'https://www.pinterest.com', iconType: 'pinterest'),
-  ];
+
 
   @override
   void initState() {
@@ -546,15 +552,14 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
         : tabs.firstOrNull;
 
     final detectedMedia = ref.watch(detectedMediaProvider);
-    final recentSitesEnabled = ref.watch(recentSitesEnabledProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0B0F19),
       body: SafeArea(
         child: Column(
           children: [
-            // Address Bar
-            _buildAddressBar(activeTab),
+            // Address Bar & Header
+            _buildAddressBar(activeTab, tabs),
             
             // Tab Bar
             if (canMultiTab && tabs.length > 1)
@@ -584,118 +589,49 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
         ),
       ),
       // Floating download button when video(s) detected (matching competitor's layout)
-      floatingActionButton: detectedMedia.isNotEmpty
-          ? Container(
-              margin: const EdgeInsets.only(bottom: 82, left: 16, right: 16),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF101722),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFFA9BBFF).withValues(alpha: 0.2),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.3),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
+      floatingActionButton: Builder(
+        builder: (context) {
+          // Unused variables removed for clean FAB design
+          
+          return detectedMedia.isNotEmpty
+              ? GestureDetector(
+                  onTap: _showDownloadOptions,
+                  child: Container(
+                    width: 60,
+                    height: 60,
+                    margin: const EdgeInsets.only(bottom: 24, right: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1B2230),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.movie_creation_outlined,
-                      color: Color(0xFFA9BBFF),
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Đã phát hiện ${detectedMedia.length} video',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          '1080p • MP4 • Sẵn sàng tải xuống',
-                          style: TextStyle(
-                            color: Color(0xFF717182),
-                            fontSize: 10,
-                          ),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+                          blurRadius: 16,
+                          spreadRadius: 2,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
-                  ),
-                  GestureDetector(
-                    onTap: _showDownloadOptions,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFA9BBFF),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text(
-                        'Tải',
-                        style: TextStyle(
-                          color: Color(0xFF090D14),
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
+                    child: ClipOval(
+                      child: SvgPicture.asset(
+                        'assets/icon.svg',
+                        width: 60,
+                        height: 60,
+                        fit: BoxFit.cover,
                       ),
                     ),
                   ),
-                ],
-              ),
-            )
-          : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-    );
-  }
-
-  Widget _buildTopNavIcon(IconData icon, bool isEnabled, VoidCallback onPressed) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: isEnabled ? onPressed : null,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1B2230),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.06),
-            ),
-          ),
-          child: Icon(
-            icon,
-            color: isEnabled ? Colors.white : Colors.white24,
-            size: 18,
-          ),
-        ),
+                )
+              : const SizedBox.shrink();
+        }
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 
-  Widget _buildAddressBar(TabInstance? activeTab) {
-    final isStartPage = activeTab == null || activeTab.url == 'homepage' || activeTab.url.isEmpty;
-    final activeDownloads = ref.watch(activeDownloadsCountProvider);
+
+
+  Widget _buildAddressBar(TabInstance? activeTab, List<TabInstance> tabs) {
+    final isStartPage = activeTab == null || activeTab.url == 'homepage' || activeTab.url == 'about:blank' || activeTab.url.isEmpty;
     final isAdBlockGloballyEnabled = ref.watch(adBlockerEnabledProvider);
     final adBlockDisabledDomains = ref.watch(adBlockDisabledDomainsProvider);
     final host = activeTab != null ? Uri.tryParse(activeTab.url)?.host.toLowerCase() ?? '' : '';
@@ -716,37 +652,40 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              // Home Button / Back if web is open
-              GestureDetector(
-                onTap: () {
-                  if (isStartPage) {
-                    // Do nothing
-                  } else {
-                    ref.read(tabsProvider.notifier).addTab();
-                  }
-                },
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
+              if (!isStartPage) ...[
+                // Back Button
+                GestureDetector(
+                  onTap: () {
+                    final controller = ref.read(tabsProvider.notifier).getController(activeTab.id);
+                    controller?.goBack();
+                  },
+                  child: Container(
+                    width: 38,
+                    height: 38,
                     color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    isStartPage ? Icons.home_outlined : Icons.arrow_back_ios_new,
-                    color: iconColor,
-                    size: 20,
+                    child: Icon(Icons.arrow_back_ios_new, color: iconColor, size: 20),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+                // Home Button
+                GestureDetector(
+                  onTap: () => _navigateToUrl('about:blank'),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    color: Colors.transparent,
+                    child: Icon(Icons.home_outlined, color: iconColor, size: 24),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               // Search & URL Input
               Expanded(
                 child: GestureDetector(
                   onTap: () {
                     setState(() {
                       _isEditingUrl = true;
-                      _urlController.text = isStartPage ? '' : (activeTab.url ?? '');
+                      _urlController.text = isStartPage ? '' : activeTab.url;
                       _urlController.selection = TextSelection(
                         baseOffset: 0,
                         extentOffset: _urlController.text.length,
@@ -767,12 +706,32 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
                     ),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.search,
-                          color: Color(0xFF717182),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
+                        if (!isStartPage) ...[
+                          Icon(
+                            isAdBlockActiveForPage ? Icons.shield : Icons.lock_outline,
+                            color: isAdBlockActiveForPage ? primaryColor : const Color(0xFF717182),
+                            size: 14,
+                          ),
+                          if (isAdBlockActiveForPage && activeTab.blockedCount > 0) ...[
+                            const SizedBox(width: 4),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: primaryColor.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${activeTab.blockedCount}',
+                                style: TextStyle(color: primaryColor, fontSize: 10, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 8),
+                        ] else ...[
+                          const SizedBox(width: 12),
+                          Icon(Icons.search, color: const Color(0xFF717182), size: 18),
+                          const SizedBox(width: 8),
+                        ],
                         Expanded(
                           child: _isEditingUrl
                               ? TextField(
@@ -780,50 +739,30 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
                                   autofocus: true,
                                   style: TextStyle(color: iconColor, fontSize: 13, fontWeight: FontWeight.w600),
                                   onChanged: _onUrlChanged,
-                                  decoration: InputDecoration(
-                                    hintText: 'Tìm kiếm hoặc nhập địa chỉ',
-                                    hintStyle: const TextStyle(color: Color(0xFF717182), fontSize: 13, fontWeight: FontWeight.normal),
+                                  decoration: const InputDecoration(
+                                    hintText: 'Tìm kiếm hoặc nhập địa chỉ web',
+                                    hintStyle: TextStyle(color: Color(0xFF717182), fontSize: 13),
                                     border: InputBorder.none,
                                     isDense: true,
                                     contentPadding: EdgeInsets.zero,
-                                    suffixIconConstraints: const BoxConstraints(
-                                      minWidth: 20,
-                                      minHeight: 20,
-                                    ),
-                                    suffixIcon: _urlController.text.isNotEmpty
-                                        ? GestureDetector(
-                                            child: const Icon(Icons.clear, color: Color(0xFF717182), size: 16),
-                                            onTap: () {
-                                              _urlController.clear();
-                                              _onUrlChanged('');
-                                            },
-                                          )
-                                        : GestureDetector(
-                                            child: const Icon(Icons.close, color: Color(0xFF717182), size: 16),
-                                            onTap: () => setState(() => _isEditingUrl = false),
-                                          ),
                                   ),
                                   onSubmitted: _navigateToUrl,
                                   onEditingComplete: () => setState(() => _isEditingUrl = false),
                                 )
                               : Text(
-                                  isStartPage ? 'Tìm kiếm hoặc nhập địa chỉ' : (activeTab.displayTitle ?? 'Tab mới'),
+                                  isStartPage ? 'Tìm kiếm hoặc nhập địa chỉ web' : activeTab.displayTitle,
                                   style: TextStyle(
-                                    color: isStartPage ? const Color(0xFF717182) : iconColor,
-                                    fontSize: 13,
-                                    fontWeight: isStartPage ? FontWeight.normal : FontWeight.bold,
+                                    color: isStartPage ? const Color(0xFF717182) : iconColor, 
+                                    fontSize: 13, 
+                                    fontWeight: isStartPage ? FontWeight.normal : FontWeight.bold
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                         ),
-                        if (!isStartPage && activeTab.isLoading)
+                        if (activeTab != null && activeTab.isLoading)
                           const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation(Color(0xFFA9BBFF)),
-                            ),
+                            width: 14, height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(Color(0xFFA9BBFF))),
                           ),
                       ],
                     ),
@@ -831,442 +770,52 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
                 ),
               ),
               const SizedBox(width: 8),
-              // Downloads Button
+              // Tab Count Icon
               GestureDetector(
-                onTap: () {
-                  ref.read(tabIndexProvider.notifier).setIndex(1); // Chuyển sang Tab Downloads
-                },
-                child: Stack(
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.download_outlined,
-                        color: iconColor,
-                        size: 22,
-                      ),
-                    ),
-                    if (activeDownloads > 0)
-                      Positioned(
-                        top: 2,
-                        right: 2,
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFA9BBFF),
-                            shape: BoxShape.circle,
-                          ),
-                          constraints: const BoxConstraints(
-                            minWidth: 14,
-                            minHeight: 14,
-                          ),
-                          child: Center(
-                            child: Text(
-                              '$activeDownloads',
-                              style: const TextStyle(
-                                color: Color(0xFF090D14),
-                                fontSize: 8,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                onTap: _showTabManager,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: iconColor, width: 1.5),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '${tabs.length}',
+                    style: TextStyle(color: iconColor, fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
-              // Menu Button (More Horizontal)
+              // Menu Button
               GestureDetector(
                 onTap: _showMainMenu,
                 child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.more_horiz,
-                    color: iconColor,
-                    size: 24,
-                  ),
+                  width: 38, height: 38, color: Colors.transparent,
+                  child: Icon(Icons.menu, color: iconColor, size: 24),
                 ),
               ),
             ],
           ),
         ),
-        if (!isStartPage && isAdBlockActiveForPage)
-          Container(
-            color: const Color(0xFF101722),
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 10),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.shield_outlined,
-                  color: Color(0xFFA9BBFF),
-                  size: 14,
-                ),
-                SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Đang duyệt riêng tư hơn với trình chặn quảng cáo',
-                    style: TextStyle(
-                      color: Color(0xFF717182),
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         const RunningDownloadsProgressBar(),
       ],
     );
   }
 
-  Widget _buildShieldButton(TabInstance activeTab) {
-    final host = Uri.tryParse(activeTab.url)?.host.toLowerCase() ?? '';
-    final isAdBlockGloballyEnabled = ref.watch(adBlockerEnabledProvider);
-    final adBlockDisabledDomains = ref.watch(adBlockDisabledDomainsProvider);
-    final isAdBlockActiveForPage = isAdBlockGloballyEnabled && 
-                                   host.isNotEmpty && 
-                                   !_isAdBlockDisabledForHost(host, adBlockDisabledDomains);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () async {
-          if (host.isEmpty) return;
-          final cleanedHost = host.startsWith('www.') ? host.substring(4) : host;
-          
-          if (isAdBlockActiveForPage) {
-            await ref.read(adBlockDisabledDomainsProvider.notifier).addDomain(cleanedHost);
-            await ref.read(adBlockDisabledDomainsProvider.notifier).addDomain(host);
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Đã TẮT chặn quảng cáo cho $host', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  backgroundColor: const Color(0xFFEF4444),
-                  duration: const Duration(milliseconds: 1500),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            }
-          } else {
-            await ref.read(adBlockDisabledDomainsProvider.notifier).removeDomain(cleanedHost);
-            await ref.read(adBlockDisabledDomainsProvider.notifier).removeDomain(host);
-            if (!isAdBlockGloballyEnabled) {
-              await ref.read(adBlockerEnabledProvider.notifier).toggle(true);
-            }
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Đã BẬT chặn quảng cáo cho $host', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  backgroundColor: const Color(0xFF10B981),
-                  duration: const Duration(milliseconds: 1500),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            }
-          }
-          _updateWebViewSettingsAndReload(activeTab);
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: BoxDecoration(
-            color: isAdBlockActiveForPage 
-                ? const Color(0xFF10B981).withValues(alpha: 0.15) 
-                : Colors.white.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isAdBlockActiveForPage 
-                  ? const Color(0xFF10B981).withValues(alpha: 0.3) 
-                  : Colors.white.withValues(alpha: 0.1),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.shield,
-                size: 14,
-                color: isAdBlockActiveForPage 
-                    ? const Color(0xFF10B981) 
-                    : const Color(0xFF9CA3AF),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                isAdBlockActiveForPage ? Icons.check : Icons.close,
-                size: 8,
-                color: isAdBlockActiveForPage 
-                    ? const Color(0xFF10B981) 
-                    : const Color(0xFFEF4444),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showShieldPopup(TabInstance activeTab) {
-    final host = Uri.tryParse(activeTab.url)?.host.toLowerCase() ?? '';
-    if (host.isEmpty) return;
-
-    showGeneralDialog(
+  void _showTabManager() {
+    showModalBottomSheet(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: 'ShieldPopup',
-      barrierColor: Colors.black38,
-      transitionDuration: const Duration(milliseconds: 150),
-      pageBuilder: (ctx, anim1, anim2) {
-        return Align(
-          alignment: Alignment.topRight,
-          child: Container(
-            margin: const EdgeInsets.only(top: 75, right: 16),
-            width: 300,
-            child: Material(
-              color: const Color(0xFF1E293B),
-              elevation: 8,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  width: 1.5,
-                ),
-              ),
-              child: Consumer(
-                builder: (context, ref, _) {
-                  final isAdBlockGloballyEnabled = ref.watch(adBlockerEnabledProvider);
-                  final adBlockDisabledDomains = ref.watch(adBlockDisabledDomainsProvider);
-                  final popupBlockDisabledDomains = ref.watch(popupBlockDisabledDomainsProvider);
-
-                  final isAdBlockActiveForPage = isAdBlockGloballyEnabled && !_isAdBlockDisabledForHost(host, adBlockDisabledDomains);
-                  final isPopupBlockActiveForPage = !popupBlockDisabledDomains.contains(host);
-
-                  return Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Header Row: Shield & Status
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: isAdBlockActiveForPage 
-                                    ? const Color(0xFF10B981).withValues(alpha: 0.2) 
-                                    : Colors.white.withValues(alpha: 0.05),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.shield,
-                                size: 24,
-                                color: isAdBlockActiveForPage 
-                                    ? const Color(0xFF10B981) 
-                                    : const Color(0xFF9CA3AF),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    isAdBlockActiveForPage 
-                                        ? 'Chặn quảng cáo bật' 
-                                        : 'Chặn quảng cáo tắt',
-                                    style: const TextStyle(
-                                      color: Colors.white, 
-                                      fontSize: 13, 
-                                      fontWeight: FontWeight.bold
-                                    ),
-                                  ),
-                                  const SizedBox(height: 1),
-                                  Text(
-                                    isAdBlockActiveForPage 
-                                        ? 'Đã bảo vệ' 
-                                        : 'Không lọc quảng cáo',
-                                    style: const TextStyle(color: Colors.white54, fontSize: 10),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.settings, color: Colors.white70, size: 18),
-                              constraints: const BoxConstraints(),
-                              padding: EdgeInsets.zero,
-                              onPressed: () {
-                                Navigator.pop(ctx);
-                                Navigator.pushNamed(context, '/settings');
-                              },
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        const Divider(color: Colors.white12, height: 1),
-                        const SizedBox(height: 8),
-
-                        // Site Info Row
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'Địa chỉ trang:',
-                              style: TextStyle(color: Colors.white54, fontSize: 11),
-                            ),
-                            Expanded(
-                              child: Text(
-                                host,
-                                textAlign: TextAlign.end,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white70, 
-                                  fontSize: 11, 
-                                  fontWeight: FontWeight.w500
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Toggle 1: AdBlock on this page
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                'Chặn quảng cáo',
-                                style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
-                              ),
-                            ),
-                            Transform.scale(
-                              scale: 0.8,
-                              child: Switch(
-                                value: isAdBlockActiveForPage,
-                                onChanged: isAdBlockGloballyEnabled 
-                                    ? (value) async {
-                                        final cleanedHost = host.startsWith('www.') ? host.substring(4) : host;
-                                        if (value) {
-                                          await ref.read(adBlockDisabledDomainsProvider.notifier).removeDomain(cleanedHost);
-                                          await ref.read(adBlockDisabledDomainsProvider.notifier).removeDomain(host);
-                                        } else {
-                                          await ref.read(adBlockDisabledDomainsProvider.notifier).addDomain(cleanedHost);
-                                        }
-                                        _updateWebViewSettingsAndReload(activeTab);
-                                      }
-                                    : null,
-                                activeThumbColor: const Color(0xFF10B981),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        // Toggle 2: Popup blocking on this page
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                'Chặn cửa sổ popup',
-                                style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
-                              ),
-                            ),
-                            Transform.scale(
-                              scale: 0.8,
-                              child: Switch(
-                                value: isPopupBlockActiveForPage,
-                                onChanged: (value) async {
-                                  if (value) {
-                                    await ref.read(popupBlockDisabledDomainsProvider.notifier).removeDomain(host);
-                                  } else {
-                                    await ref.read(popupBlockDisabledDomainsProvider.notifier).addDomain(host);
-                                  }
-                                  _updateWebViewSettingsAndReload(activeTab);
-                                },
-                                activeThumbColor: const Color(0xFF10B981),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        const Divider(color: Colors.white12, height: 1),
-                        const SizedBox(height: 8),
-
-                        // Info or help
-                        const Center(
-                          child: Text(
-                            'Tắt chặn nếu trang web bị lỗi hiển thị.',
-                            style: TextStyle(color: Color(0xFF6B7280), fontSize: 9, fontStyle: FontStyle.italic),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        );
-      },
+      backgroundColor: const Color(0xFF0B0F19),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (context) => const SizedBox(height: 300, child: Center(child: Text('Tab Manager UI', style: TextStyle(color: Colors.white)))),
     );
   }
-
-  void _updateWebViewSettingsAndReload(TabInstance activeTab) {
-    final controller = ref.read(tabsProvider.notifier).getController(activeTab.id);
-    if (controller != null) {
-      final host = Uri.tryParse(activeTab.url)?.host.toLowerCase() ?? '';
-      if (host.isNotEmpty) {
-        final isAdBlockGloballyEnabled = ref.read(adBlockerEnabledProvider);
-        final adBlockDisabledDomains = ref.read(adBlockDisabledDomainsProvider);
-        final popupBlockDisabledDomains = ref.read(popupBlockDisabledDomainsProvider);
-
-        final isAdBlockActiveForPage = isAdBlockGloballyEnabled && !_isAdBlockDisabledForHost(host, adBlockDisabledDomains);
-        final isPopupBlockActiveForPage = !popupBlockDisabledDomains.contains(host);
-
-        final adBlockManager = ref.read(adBlockManagerProvider);
-        
-        // Update webview settings
-        controller.setSettings(
-          settings: InAppWebViewSettings(
-            contentBlockers: isAdBlockActiveForPage 
-                ? [
-                    if (adBlockManager.getCssContentBlocker() != null)
-                      adBlockManager.getCssContentBlocker()!
-                  ] 
-                : <ContentBlocker>[],
-            supportMultipleWindows: !isPopupBlockActiveForPage,
-            javaScriptCanOpenWindowsAutomatically: !isPopupBlockActiveForPage,
-          ),
-        );
-        
-        // Reload page to apply changes
-        controller.reload();
-      }
-    }
-  }
-
-
 
   Widget _buildTabBar(List<TabInstance> tabs, String? activeTabId, int maxTabs, SubscriptionState subscription) {
-    final canAddTab = tabs.length < maxTabs;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     
     return Container(
-      color: const Color(0xFF151B2C),
+      color: isDark ? const Color(0xFF151B2C) : const Color(0xFFF1F5F9),
       height: 44,
       child: Row(
         children: [
@@ -1283,36 +832,27 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
             ),
           ),
           // Add tab button
-          if (canAddTab)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: _addNewTab,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: const Icon(Icons.add, color: Color(0xFF06B6D4), size: 24),
-                ),
-              ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: _showUpgradeDialog,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: const Icon(Icons.lock, color: Color(0xFFF59E0B), size: 24),
-                ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: _addNewTab,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Icon(Icons.add, color: Theme.of(context).colorScheme.primary, size: 24),
               ),
             ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildTabButton(TabInstance tab, bool isActive) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final inactiveTextColor = isDark ? Colors.white70 : const Color(0xFF4B5563);
+    final inactiveIconColor = isDark ? Colors.white38 : const Color(0xFF9CA3AF);
+    
     return GestureDetector(
       onTap: () => _switchTab(tab.id),
       child: AnimatedContainer(
@@ -1320,24 +860,24 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
         padding: const EdgeInsets.symmetric(horizontal: 12),
         margin: const EdgeInsets.symmetric(vertical: 4),
         decoration: BoxDecoration(
-          color: isActive ? const Color(0xFF06B6D4).withValues(alpha: 0.2) : Colors.transparent,
+          color: isActive ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isActive ? const Color(0xFF06B6D4) : Colors.transparent,
+            color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (tab.isSuspended) ...[
-              const Icon(Icons.circle_outlined, size: 12, color: Colors.white38),
+              Icon(Icons.circle_outlined, size: 12, color: inactiveIconColor),
               const SizedBox(width: 4),
             ],
             Flexible(
               child: Text(
                 tab.isSuspended ? 'Tab đang tạm dừng' : tab.displayTitle,
                 style: TextStyle(
-                  color: isActive ? const Color(0xFF06B6D4) : Colors.white70,
+                  color: isActive ? Theme.of(context).colorScheme.primary : inactiveTextColor,
                   fontSize: 13,
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
                 ),
@@ -1348,9 +888,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
             InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: () => _closeTab(tab.id),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.close, size: 14, color: Colors.white38),
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Icon(Icons.close, size: 14, color: inactiveIconColor),
               ),
             ),
           ],
@@ -1361,446 +901,253 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
 
   Widget _buildEmptyState() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF172130) : Colors.white;
-    final onSurfaceColor = isDark ? const Color(0xFFF1F5FC) : const Color(0xFF172033);
-    final primaryColor = isDark ? const Color(0xFFA9BBFF) : const Color(0xFF3956D8);
-    final mutedColor = isDark ? const Color(0xFF9BAAC0) : const Color(0xFF718097);
-    final accentColor = isDark ? const Color(0xFF263B76) : const Color(0xFFE7EDFF);
+    final bgColor = isDark ? const Color(0xFF000000) : const Color(0xFFF3F4F6);
+    final cardColor = isDark ? const Color(0xFF111111) : Colors.white;
+    final textColor = Theme.of(context).colorScheme.primary;
 
     return ColoredBox(
-      color: isDark ? const Color(0xFF090D14) : const Color(0xFFE7EBF2),
+      color: bgColor,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Quick Links Title
+            Text(
+              'Lối tắt',
+              style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 16, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 16),
             
-            // Welcome Section (Figma style)
+            // Quick Action Grid
             Container(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 boxShadow: [
-                  BoxShadow(
-                    color: isDark ? Colors.black.withValues(alpha: 0.2) : const Color(0xFF1F3250).withValues(alpha: 0.05),
-                    blurRadius: 30,
-                    offset: const Offset(0, 10),
-                  )
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4)),
                 ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: GridView.count(
+                crossAxisCount: 4,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 16,
+                childAspectRatio: 0.8,
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: accentColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(Icons.language, color: primaryColor, size: 25),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Duyệt web. Lưu khi cần.',
-                    style: TextStyle(
-                      color: onSurfaceColor,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.03,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Tìm bất kỳ nội dung nào. Khi video có thể tải được phát hiện, bạn sẽ thấy lựa chọn lưu tệp.',
-                    style: TextStyle(
-                      color: mutedColor,
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
+                  _buildSiteShortcut('Facebook', 'https://facebook.com', Icons.facebook, Colors.blue),
+                  _buildSiteShortcut('Instagram', 'https://instagram.com', Icons.camera_alt, Colors.pink),
+                  _buildSiteShortcut('WhatsApp', 'https://whatsapp.com', Icons.chat, Colors.green),
+                  _buildSiteShortcut('TikTok', 'https://tiktok.com', Icons.tiktok, textColor),
+                  _buildSiteShortcut('Twitter', 'https://twitter.com', Icons.close, textColor),
+                  _buildSiteShortcut('Dailymotion', 'https://dailymotion.com', Icons.play_circle_filled, Colors.blueGrey),
+                  _buildSiteShortcut('Vimeo', 'https://vimeo.com', Icons.ondemand_video, Colors.lightBlue),
+                  _buildSiteShortcut('Tubidy', 'https://tubidy.mobi', Icons.music_note, Colors.cyan),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
+            
+            const SizedBox(height: 32),
+            
+            // Core Features Title
+            Text(
+              'Công cụ',
+              style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            
+            // Core Features Grid
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 16,
+              childAspectRatio: 1.5,
               children: [
-                _buildQuickActionBtn(
+                _buildCoreFeatureCard(
+                  title: 'Dán Link',
+                  subtitle: 'Tải nhanh từ URL',
                   icon: Icons.content_paste,
-                  label: 'Dán từ bộ nhớ tạm',
-                  onTap: () async {
-                    final clipboardText = await ClipboardService.getClipboardText();
-                    if (clipboardText != null && clipboardText.isNotEmpty) {
-                      _navigateToUrl(clipboardText);
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Bộ nhớ tạm trống')),
-                      );
-                    }
+                  color: Colors.orange,
+                  onTap: () => Navigator.pushNamed(context, '/paste-download'),
+                ),
+                _buildCoreFeatureCard(
+                  title: 'Tải Âm Thanh',
+                  subtitle: 'Trích xuất MP3',
+                  icon: Icons.music_note,
+                  color: Colors.purple,
+                  onTap: () => Navigator.pushNamed(context, '/paste-download'),
+                ),
+                _buildCoreFeatureCard(
+                  title: 'Trình Duyệt',
+                  subtitle: 'Tự động bắt link',
+                  icon: Icons.public,
+                  color: Colors.blue,
+                  onTap: () {
+                    // Focus on search bar to start browsing
+                    setState(() {
+                      _isEditingUrl = true;
+                    });
                   },
                 ),
-                if (ref.watch(recentSitesEnabledProvider))
-                  _buildQuickActionBtn(
-                    icon: Icons.history,
-                    label: 'Lịch sử duyệt web',
-                    onTap: () => Navigator.pushNamed(context, '/history'),
-                  ),
+                _buildCoreFeatureCard(
+                  title: 'Nén Video',
+                  subtitle: 'Giảm dung lượng',
+                  icon: Icons.compress,
+                  color: Colors.grey,
+                  isComingSoon: true,
+                  onTap: () {},
+                ),
               ],
             ),
             
             const SizedBox(height: 48),
             
-            // Tips Box
+            // Banner Placeholder at bottom
             Container(
-              padding: const EdgeInsets.all(20),
+              height: 60,
+              width: double.infinity,
               decoration: BoxDecoration(
-                color: const Color(0xFFA9BBFF).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFDDF3FB),
+                borderRadius: BorderRadius.circular(8),
               ),
+              child: Center(
+                child: Text(
+                  'Banner Quảng Cáo',
+                  style: TextStyle(color: isDark ? Colors.white54 : Colors.black54, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCoreFeatureCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    bool isComingSoon = false,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF151B2C) : Colors.white;
+    
+    return GestureDetector(
+      onTap: isComingSoon ? null : onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4)),
+          ],
+          border: isComingSoon ? Border.all(color: Colors.grey.withValues(alpha: 0.3)) : null,
+        ),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Row(
-                    children: [
-                      Text('💡', style: TextStyle(fontSize: 20)),
-                      SizedBox(width: 12),
-                      Text(
-                        'Mẹo tải xuống',
-                        style: TextStyle(
-                          color: Color(0xFFA9BBFF),
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Bạn cần phát video trên trang web trước. Ứng dụng sẽ tự động phát hiện và hiện nút tải ở cạnh dưới màn hình.',
-                    style: TextStyle(
-                      color: const Color(0xFFA9BBFF).withValues(alpha: 0.7),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      height: 1.5,
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isComingSoon ? Colors.grey.withValues(alpha: 0.2) : color.withValues(alpha: 0.2),
+                      shape: BoxShape.circle,
                     ),
+                    child: Icon(icon, color: isComingSoon ? Colors.grey : color, size: 24),
+                  ),
+                  const Spacer(),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: isComingSoon ? Colors.grey : (isDark ? Colors.white : Colors.black87),
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: Colors.grey,
+                      fontSize: 12,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
             ),
+            if (isComingSoon)
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.orange,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Text(
+                    'Sắp ra mắt',
+                    style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildQuickActionBtn({required IconData icon, required String label, required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: Colors.white.withValues(alpha: 0.6), size: 18),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildSiteShortcut(String name, String url, IconData icon, Color iconColor) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF111111) : Colors.white;
+    final textColor = Theme.of(context).colorScheme.primary;
 
-  Widget _buildShortcutItem(QuickShortcut shortcut) {
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          _isEditingUrl = false;
-        });
-        _navigateToUrl(shortcut.url);
-      },
-      onLongPress: () {
-        // Show a confirmation dialog to delete shortcut
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: const Color(0xFF1E293B),
-            title: Text('Xóa lối tắt "${shortcut.title}"?', style: const TextStyle(color: Colors.white, fontSize: 16)),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  setState(() {
-                    _shortcuts.remove(shortcut);
-                  });
-                  Navigator.pop(ctx);
-                },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-                child: const Text('Xóa', style: TextStyle(color: Colors.white)),
-              ),
-            ],
-          ),
-        );
-      },
+      onTap: () => _navigateToUrl(url),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: 56,
+            height: 56,
             decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.06),
-              ),
+              color: cardColor,
+              borderRadius: BorderRadius.circular(8), // 8px border radius!
+              border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
             ),
-            child: Center(child: _getShortcutIcon(shortcut.iconType)),
+            child: Icon(icon, color: iconColor, size: 28),
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            width: 72,
-            child: Text(
-              shortcut.title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w500),
-            ),
+          Text(
+            name,
+            style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.w500),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
     );
   }
 
-  Widget _getShortcutIcon(String type) {
-    switch (type) {
-      case 'facebook':
-        return Container(
-          width: 32,
-          height: 32,
-          decoration: const BoxDecoration(
-            color: Color(0xFF1877F2),
-            shape: BoxShape.circle,
-          ),
-          child: const Center(
-            child: Text(
-              'f',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22, fontFamily: 'sans-serif'),
-            ),
-          ),
-        );
-      case 'tiktok':
-        return Container(
-          width: 32,
-          height: 32,
-          decoration: const BoxDecoration(
-            color: Colors.black,
-            shape: BoxShape.circle,
-          ),
-          child: const Center(
-            child: Icon(Icons.music_note, color: Color(0xFF00F2FE), size: 20),
-          ),
-        );
-      case 'instagram':
-        return Container(
-          width: 32,
-          height: 32,
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              colors: [
-                Color(0xFFFFDD55),
-                Color(0xFFFF543E),
-                Color(0xFFC837AB),
-              ],
-              center: Alignment(0.7, -0.7),
-              radius: 0.9,
-            ),
-            shape: BoxShape.circle,
-          ),
-          child: const Center(
-            child: Icon(Icons.camera_alt_outlined, color: Colors.white, size: 18),
-          ),
-        );
-      case 'vimeo':
-        return Container(
-          width: 32,
-          height: 32,
-          decoration: const BoxDecoration(
-            color: Color(0xFF1AB7EA),
-            shape: BoxShape.circle,
-          ),
-          child: const Center(
-            child: Text(
-              'v',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20, fontStyle: FontStyle.italic),
-            ),
-          ),
-        );
-      case 'x':
-        return Container(
-          width: 32,
-          height: 32,
-          decoration: const BoxDecoration(
-            color: Colors.black,
-            shape: BoxShape.circle,
-          ),
-          child: const Center(
-            child: Text(
-              'X',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
-            ),
-          ),
-        );
-      case 'pinterest':
-        return Container(
-          width: 32,
-          height: 32,
-          decoration: const BoxDecoration(
-            color: Color(0xFFE60023),
-            shape: BoxShape.circle,
-          ),
-          child: const Center(
-            child: Text(
-              'P',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-          ),
-        );
-      default:
-        return const Icon(Icons.public, color: Color(0xFF06B6D4), size: 22);
-    }
-  }
 
-  Widget _buildAddShortcutButton() {
-    return GestureDetector(
-      onTap: _showAddShortcutDialog,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B).withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: Colors.white10,
-              ),
-            ),
-            child: const Icon(Icons.add, color: Colors.white54, size: 22),
-          ),
-          const SizedBox(height: 8),
-          const SizedBox(
-            width: 72,
-            child: Text(
-              'Thêm lối tắt',
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Colors.white38, fontSize: 11),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  void _showAddShortcutDialog() {
-    final titleController = TextEditingController();
-    final urlController = TextEditingController();
-    
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Thêm lối tắt mới', style: TextStyle(color: Colors.white)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleController,
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(
-                labelText: 'Tên hiển thị',
-                labelStyle: TextStyle(color: Colors.white54),
-                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white12)),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: urlController,
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(
-                labelText: 'Địa chỉ URL (ví dụ: google.com)',
-                labelStyle: TextStyle(color: Colors.white54),
-                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white12)),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy', style: TextStyle(color: Colors.white54)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final title = titleController.text.trim();
-              var url = urlController.text.trim();
-              if (title.isNotEmpty && url.isNotEmpty) {
-                if (!url.startsWith('http://') && !url.startsWith('https://')) {
-                  url = 'https://$url';
-                }
-                setState(() {
-                  _shortcuts.add(QuickShortcut(title: title, url: url, iconType: 'url'));
-                });
-                Navigator.pop(ctx);
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF06B6D4)),
-            child: const Text('Thêm', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Future<void> _pasteAndGo() async {
-    final clipboardText = await ClipboardService.getClipboardText();
-    if (clipboardText != null && clipboardText.trim().isNotEmpty) {
-      final url = _normalizeUrl(clipboardText.trim());
-      ref.read(tabsProvider.notifier).addTab(url);
-      debugPrint('BrowserScreen: Paste & Go loaded URL: $url');
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Bộ nhớ tạm trống hoặc không chứa văn bản.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    }
-  }
+
+
 
   // Navigation methods
   void _navigateToUrl(String url) {
@@ -1842,17 +1189,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
   }
 
   void _addNewTab() {
-    final subscription = ref.read(subscriptionProvider);
-    final canMultiTab = FeatureGate.canUseMultiTab(subscription);
-    final maxTabs = FeatureGate.maxTabs(subscription);
-    final tabs = ref.read(tabsProvider);
-    
-    if (!canMultiTab || tabs.length >= maxTabs) {
-      _showUpgradeDialog();
-      return;
-    }
-    
-    ref.read(tabsProvider.notifier).addTab('https://www.google.com');
+    ref.read(tabsProvider.notifier).addTab('about:blank');
   }
 
   void _closeTab(String tabId) {
@@ -1885,7 +1222,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
               itemBuilder: (context, index) {
                 final suggestion = _suggestions[index];
                 return ListTile(
-                  leading: const Icon(Icons.search, color: Color(0xFF06B6D4), size: 20),
+                  leading: Icon(Icons.search, color: Theme.of(context).colorScheme.primary, size: 20),
                   title: Text(
                     suggestion,
                     style: const TextStyle(color: Colors.white, fontSize: 14),
@@ -1901,157 +1238,17 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
     );
   }
 
-  Future<void> _goBack() async {
-    final activeTabId = ref.read(activeTabIdProvider);
-    if (activeTabId != null) {
-      final controller = ref.read(tabsProvider.notifier).getController(activeTabId);
-      if (controller != null && await controller.canGoBack()) {
-        await controller.goBack();
-      }
-    }
-  }
-
-  Future<void> _goForward() async {
-    final activeTabId = ref.read(activeTabIdProvider);
-    if (activeTabId != null) {
-      final controller = ref.read(tabsProvider.notifier).getController(activeTabId);
-      if (controller != null && await controller.canGoForward()) {
-        await controller.goForward();
-      }
-    }
-  }
 
 
 
-  Future<void> _refreshTab() async {
-    final activeTabId = ref.read(activeTabIdProvider);
-    if (activeTabId != null) {
-      final controller = ref.read(tabsProvider.notifier).getController(activeTabId);
-      await controller?.reload();
-    }
-  }
 
-  void _showTabMenu() {
-    final activeTabId = ref.read(activeTabIdProvider);
-    if (activeTabId == null) return;
-    
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF151B2C),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => _buildTabMenuSheet(activeTabId),
-    );
-  }
 
-  Widget _buildTabMenuSheet(String tabId) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey[700],
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 20),
-          ListTile(
-            leading: const Icon(Icons.add, color: Color(0xFF06B6D4)),
-            title: const Text('New Tab', style: TextStyle(color: Colors.white)),
-            onTap: () {
-              Navigator.pop(context);
-              _addNewTab();
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.refresh, color: Color(0xFF06B6D4)),
-            title: const Text('Refresh', style: TextStyle(color: Colors.white)),
-            onTap: () {
-              Navigator.pop(context);
-              _refreshTab();
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.desktop_windows, color: Color(0xFF06B6D4)),
-            title: const Text('Desktop Site', style: TextStyle(color: Colors.white)),
-            onTap: () async {
-              Navigator.pop(context);
-              final activeTabId = ref.read(activeTabIdProvider);
-              if (activeTabId != null) {
-                final controller = ref.read(tabsProvider.notifier).getController(activeTabId);
-                if (controller != null) {
-                  final settings = await controller.getSettings();
-                  final isDesktop = settings?.userAgent?.contains('Mozilla/5.0 (X11; Linux x86_64)') ?? false;
-                  await controller.setSettings(
-                    settings: InAppWebViewSettings(
-                      userAgent: isDesktop
-                          ? null // reset to mobile
-                          : 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                    ),
-                  );
-                  await controller.reload();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(isDesktop ? 'Switched to Mobile site' : 'Switched to Desktop site'),
-                        backgroundColor: const Color(0xFF06B6D4),
-                        behavior: SnackBarBehavior.floating,
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                }
-              }
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.bookmark_add, color: Color(0xFF06B6D4)),
-            title: const Text('Bookmark', style: TextStyle(color: Colors.white)),
-            onTap: () {
-              Navigator.pop(context);
-              final activeTabId = ref.read(activeTabIdProvider);
-              if (activeTabId == null) return;
-              final tabs = ref.read(tabsProvider);
-              final activeTab = tabs.firstWhere((t) => t.id == activeTabId, orElse: () => tabs.first);
-              ref.read(bookmarksProvider.notifier).add(
-                activeTab.displayTitle,
-                activeTab.url,
-              );
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('✅ Bookmark added!'),
-                  backgroundColor: Color(0xFF10B981),
-                  behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.history, color: Color(0xFF06B6D4)),
-            title: const Text('History', style: TextStyle(color: Colors.white)),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.pushNamed(context, '/history');
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.bookmark, color: Color(0xFF06B6D4)),
-            title: const Text('Bookmarks', style: TextStyle(color: Colors.white)),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.pushNamed(context, '/bookmarks');
-            },
-          ),
-        ],
-      ),
-    );
-  }
+
+
+
+
+
+
 
   void _showDownloadOptions() {
     final activeTabId = ref.read(activeTabIdProvider);
@@ -2103,11 +1300,11 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
             if (detectedMedia.isNotEmpty) ...[
               Row(
                 children: [
-                  const Icon(Icons.auto_awesome, color: Color(0xFF06B6D4), size: 16),
+                  Icon(Icons.auto_awesome, color: Theme.of(context).colorScheme.primary, size: 16),
                   const SizedBox(width: 8),
                   Text(
                     '${detectedMedia.length} video(s) detected',
-                    style: const TextStyle(color: Color(0xFF06B6D4), fontSize: 13, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -2120,7 +1317,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
             _buildDownloadOptionTile(
               ctx,
               icon: Icons.link,
-              color: const Color(0xFF06B6D4),
+              color: Theme.of(context).colorScheme.primary,
               title: 'Paste & Download Link',
               subtitle: 'Enter or paste a video URL manually',
               onTap: () {
@@ -2139,7 +1336,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
                 Navigator.pop(ctx);
                 final subscription = ref.read(subscriptionProvider);
                 if (!FeatureGate.canUseBatchGrab(subscription)) {
-                  _showUpgradeDialog();
+                  Navigator.pushNamed(context, '/subscription');
                   return;
                 }
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -2177,11 +1374,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
         subtitle: Text(host, style: const TextStyle(color: Colors.white38, fontSize: 11)),
         trailing: ElevatedButton(
           onPressed: () {
-            _showQualitySelectorSheet(
-              context,
-              url,
-              filename.isNotEmpty ? filename : 'Video từ $host',
-            );
+            _showQualityPickerForDetected(context, url, filename.isNotEmpty ? filename : 'Video từ $host');
           },
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF4F46E5), // Indigo
@@ -2194,214 +1387,35 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
     );
   }
 
-  void _showQualitySelectorSheet(BuildContext context, String url, String defaultTitle) {
-    var selectedQuality = '1080p'; // Lựa chọn mặc định
+  void _showQualityPickerForDetected(BuildContext context, String url, String defaultTitle) {
+    // We only have the intercepted URL, so we construct a base format.
+    // QualityPickerSheet will automatically generate MP3 options for us.
+    final baseFormat = ExtractFormat(
+      url: url,
+      ext: url.split('.').last.split('?').first,
+      quality: 'Auto',
+      size: null,
+    );
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0F172A), // Slate 900
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)), // Bo góc 30px thời thượng
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          return Padding(
-            padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(ctx).padding.bottom + 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Handle bar thanh kéo
-                Center(
-                  child: Container(
-                    width: 38, height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Tiêu đề sheet
-                const Text(
-                  'Chọn chất lượng tải',
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Manrope'),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  defaultTitle,
-                  style: const TextStyle(color: Colors.white54, fontSize: 13, fontFamily: 'Manrope'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-
-                // Lựa chọn 1: 1080p
-                _buildQualityOption(
-                  title: '1080p (Full HD)',
-                  subtitle: 'Định dạng: MP4 • Dung lượng: ~45.2 MB',
-                  value: '1080p',
-                  selectedValue: selectedQuality,
-                  onTap: () => setSheetState(() => selectedQuality = '1080p'),
-                ),
-                const SizedBox(height: 12),
-
-                // Lựa chọn 2: 720p
-                _buildQualityOption(
-                  title: '720p (HD)',
-                  subtitle: 'Định dạng: MP4 • Dung lượng: ~22.4 MB',
-                  value: '720p',
-                  selectedValue: selectedQuality,
-                  onTap: () => setSheetState(() => selectedQuality = '720p'),
-                ),
-                const SizedBox(height: 12),
-
-                // Lựa chọn 3: Âm thanh M4A
-                _buildQualityOption(
-                  title: 'M4A (Âm thanh)',
-                  subtitle: 'Định dạng: M4A • Dung lượng: ~4.5 MB',
-                  value: 'm4a',
-                  selectedValue: selectedQuality,
-                  onTap: () => setSheetState(() => selectedQuality = 'm4a'),
-                ),
-                const SizedBox(height: 32),
-
-                // Nút tải xuống lớn ở dưới cùng
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    Navigator.pop(ctx); // Đóng sheet chọn chất lượng
-                    Navigator.pop(context); // Đóng sheet Download Options chính
-
-                    // Check copyright consent
-                    final consentOk = await _legalService.checkAndShowCopyrightConsent(context);
-                    if (!consentOk) return;
-
-                    // Request Battery Optimization Exemption
-                    BatteryOptimizationService.instance.showDialogIfNeeded(context);
-
-                    final finalTitle = selectedQuality == 'm4a'
-                        ? '${defaultTitle.replaceAll(RegExp(r'\.[^/.]+$'), '')}.m4a'
-                        : defaultTitle;
-
-                    // Thêm vào hàng đợi tải xuống
-                    ref.read(downloadsListProvider.notifier).add(
-                      DownloadTask(
-                        id: DateTime.now().millisecondsSinceEpoch.toString(),
-                        url: url,
-                        title: finalTitle,
-                      ),
-                    );
-                    ref.read(detectedMediaProvider.notifier).clear();
-
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          backgroundColor: const Color(0xFF1E293B),
-                          content: Text('Đã thêm vào hàng đợi ($selectedQuality) dưới nền!', style: const TextStyle(color: Colors.white)),
-                          behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          margin: const EdgeInsets.all(12),
-                          action: SnackBarAction(
-                            label: 'XEM',
-                            textColor: const Color(0xFF06B6D4),
-                            onPressed: () {
-                              ref.read(tabIndexProvider.notifier).setIndex(1);
-                            },
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.download_rounded, color: Colors.white, size: 20),
-                  label: const Text(
-                    'Thêm vào hàng đợi',
-                    style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Manrope'),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5), // Indigo figma
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    elevation: 0,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildQualityOption({
-    required String title,
-    required String subtitle,
-    required String value,
-    required String selectedValue,
-    required VoidCallback onTap,
-  }) {
-    final isSelected = value == selectedValue;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF1E293B) : const Color(0xFF0B0F19),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF4F46E5) : Colors.white.withValues(alpha: 0.05),
-            width: isSelected ? 2 : 1,
-          ),
+          color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.white70,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      fontFamily: 'Manrope',
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: isSelected ? Colors.white70 : Colors.white38,
-                      fontSize: 11,
-                      fontFamily: 'Manrope',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              width: 20, height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? const Color(0xFF4F46E5) : Colors.white38,
-                  width: 2,
-                ),
-                color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
-              ),
-              child: isSelected
-                  ? const Icon(Icons.circle, size: 8, color: Colors.white)
-                  : null,
-            ),
-          ],
+        child: QualityPickerSheet(
+          formats: [baseFormat],
+          videoTitle: defaultTitle,
+          siteName: Uri.tryParse(url)?.host ?? 'Web',
         ),
       ),
     );
   }
+
+
 
   Widget _buildDownloadOptionTile(BuildContext ctx, {
     required IconData icon,
@@ -2446,6 +1460,108 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
     );
   }
 
+  void _showAddBookmarkSheet() async {
+    final activeTabId = ref.read(activeTabIdProvider);
+    if (activeTabId == null) return;
+    final tabs = ref.read(tabsProvider);
+    final activeTab = tabs.firstWhere((t) => t.id == activeTabId);
+    
+    final url = activeTab.url;
+    final title = activeTab.title.isNotEmpty ? activeTab.title : url;
+    final titleCtrl = TextEditingController(text: title);
+    
+    // We get all folders to let user select
+    final bookmarksAsync = ref.read(bookmarksProvider);
+    List<BookmarkItem> folders = [];
+    if (bookmarksAsync is AsyncData) {
+      folders = bookmarksAsync.value!.where((b) => b.isFolder).toList();
+    }
+    
+    String? selectedFolderId; // null = Thư mục gốc
+    
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF151B2C),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      isScrollControlled: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setStateSheet) {
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 24, right: 24, top: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Thêm Dấu trang', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: titleCtrl,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Tên',
+                      labelStyle: TextStyle(color: Colors.white54),
+                      focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String?>(
+                    initialValue: selectedFolderId,
+                    dropdownColor: const Color(0xFF1E293B),
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Thư mục',
+                      labelStyle: TextStyle(color: Colors.white54),
+                      focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+                    ),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('Thư mục gốc')),
+                      ...folders.map((f) => DropdownMenuItem(value: f.id, child: Text(f.title))),
+                    ],
+                    onChanged: (val) {
+                      setStateSheet(() {
+                        selectedFolderId = val;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(child: const Text('Hủy', style: TextStyle(color: Colors.white54)), onPressed: () => Navigator.pop(ctx)),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                        child: const Text('Lưu', style: TextStyle(color: Colors.black)),
+                        onPressed: () {
+                          final name = titleCtrl.text.trim();
+                          if (name.isNotEmpty) {
+                            final newItem = BookmarkItem(
+                              id: DateTime.now().millisecondsSinceEpoch.toString(),
+                              url: url,
+                              title: name,
+                              createdAt: DateTime.now(),
+                              isFolder: false,
+                              parentId: selectedFolderId,
+                            );
+                            ref.read(bookmarksProvider.notifier).addBookmark(newItem);
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã lưu dấu trang')));
+                          }
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _showMainMenu() {
     showModalBottomSheet(
       context: context,
@@ -2468,7 +1584,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
             ),
             const SizedBox(height: 20),
             ListTile(
-              leading: const Icon(Icons.history, color: Color(0xFF06B6D4)),
+              leading: Icon(Icons.history, color: Theme.of(context).colorScheme.primary),
               title: const Text('Lịch sử', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
@@ -2476,15 +1592,23 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
               },
             ),
             ListTile(
-              leading: const Icon(Icons.bookmark, color: Color(0xFF06B6D4)),
-              title: const Text('Dấu trang', style: TextStyle(color: Colors.white)),
+              leading: Icon(Icons.star_border, color: Theme.of(context).colorScheme.primary),
+              title: const Text('Thêm vào Dấu trang', style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(context);
+                _showAddBookmarkSheet();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.bookmark, color: Theme.of(context).colorScheme.primary),
+              title: const Text('Quản lý Dấu trang', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
                 Navigator.pushNamed(context, '/bookmarks');
               },
             ),
             ListTile(
-              leading: const Icon(Icons.settings, color: Color(0xFF06B6D4)),
+              leading: Icon(Icons.settings, color: Theme.of(context).colorScheme.primary),
               title: const Text('Cài đặt tải & bộ nhớ', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
@@ -2492,7 +1616,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
               },
             ),
             ListTile(
-              leading: const Icon(Icons.menu_book, color: Color(0xFF06B6D4)),
+              leading: Icon(Icons.menu_book, color: Theme.of(context).colorScheme.primary),
               title: const Text('Hướng dẫn sử dụng', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
@@ -2500,7 +1624,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
               },
             ),
             ListTile(
-              leading: const Icon(Icons.help, color: Color(0xFF06B6D4)),
+              leading: Icon(Icons.help, color: Theme.of(context).colorScheme.primary),
               title: const Text('Trợ giúp & Pháp lý', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
@@ -2542,9 +1666,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.menu_book, color: Color(0xFF06B6D4)),
+                    Icon(Icons.menu_book, color: Theme.of(context).colorScheme.primary),
                     SizedBox(width: 8),
                     Text(
                       'Hướng dẫn sử dụng',
@@ -2643,10 +1767,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
                       // Section 3: Downloader
                       Theme(
                         data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
-                        child: const ExpansionTile(
-                          iconColor: Color(0xFF06B6D4),
+                        child: ExpansionTile(
+                          iconColor: Theme.of(context).colorScheme.primary,
                           collapsedIconColor: Colors.white70,
-                          leading: Icon(Icons.download, color: Color(0xFF06B6D4)),
+                          leading: Icon(Icons.download, color: Theme.of(context).colorScheme.primary),
                           title: Text('Tải video tốc độ cao', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                           children: [
                             Padding(
@@ -2729,7 +1853,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
               },
             ),
             ListTile(
-              leading: const Icon(Icons.article, color: Color(0xFF06B6D4)),
+              leading: Icon(Icons.article, color: Theme.of(context).colorScheme.primary),
               title: const Text('Điều khoản Dịch vụ', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(context);
@@ -2749,130 +1873,4 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> with SingleTicker
       ),
     );
   }
-
-  void _showUpgradeDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF151B2C),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.star, color: Color(0xFFF59E0B)),
-            SizedBox(width: 12),
-            Text('Upgrade to Pro', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: const Text(
-          'Free users can only have 3 tabs. Upgrade to Pro for unlimited tabs, 4K downloads, and more!',
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Maybe Later', style: TextStyle(color: Colors.white54)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              Navigator.pushNamed(context, '/subscription');
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF3B30),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text('View Plans', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class RunningDownloadsProgressBar extends ConsumerStatefulWidget {
-  const RunningDownloadsProgressBar({super.key});
-
-  @override
-  ConsumerState<RunningDownloadsProgressBar> createState() => _RunningDownloadsProgressBarState();
-}
-
-class _RunningDownloadsProgressBarState extends ConsumerState<RunningDownloadsProgressBar> {
-  final List<VoidCallback> _listeners = [];
-  List<DownloadTask> _observedTasks = [];
-
-  @override
-  void dispose() {
-    _cleanupListeners();
-    super.dispose();
-  }
-
-  void _cleanupListeners() {
-    for (var i = 0; i < _observedTasks.length; i++) {
-      if (i < _listeners.length) {
-        _observedTasks[i].progress.removeListener(_listeners[i]);
-        _observedTasks[i].status.removeListener(_listeners[i]);
-      }
-    }
-    _listeners.clear();
-    _observedTasks.clear();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final downloads = ref.watch(downloadsListProvider);
-    final runningTasks = downloads.where((t) => 
-      t.status.value == DownloadStatus.running || 
-      t.status.value == DownloadStatus.starting
-    ).toList();
-
-    // Check if observed tasks list has changed
-    var listChanged = runningTasks.length != _observedTasks.length;
-    if (!listChanged) {
-      for (var i = 0; i < runningTasks.length; i++) {
-        if (runningTasks[i].id != _observedTasks[i].id) {
-          listChanged = true;
-          break;
-        }
-      }
-    }
-
-    if (listChanged) {
-      _cleanupListeners();
-      _observedTasks = List.from(runningTasks);
-      for (final task in _observedTasks) {
-        void listener() {
-          if (mounted) setState(() {});
-        }
-        task.progress.addListener(listener);
-        task.status.addListener(listener);
-        _listeners.add(listener);
-      }
-    }
-
-    if (runningTasks.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    // Calculate average progress
-    double totalProgress = 0;
-    for (final task in runningTasks) {
-      totalProgress += task.progress.value;
-    }
-    final avgProgress = totalProgress / (runningTasks.length * 100);
-
-    return LinearProgressIndicator(
-      value: avgProgress,
-      backgroundColor: Colors.transparent,
-      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF3B30)),
-      minHeight: 2,
-    );
-  }
-}
-
-class QuickShortcut {
-
-  QuickShortcut({required this.title, required this.url, required this.iconType});
-  final String title;
-  final String url;
-  final String iconType;
 }
