@@ -1,3 +1,12 @@
+# ===# IDE & Local Tools Runtime Files
+.gemini/
+node_modules/
+very_good_cli
+*.adblocker_enabled
+.adblocker_enabled
+.mcp.json
+crg-*.sh
+
 # === Flutter & Dart Build Output ===
 .dart_tool/
 .pub-cache/
