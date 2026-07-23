@@ -1,7 +1,7 @@
 // ignore_for_file: prefer_const_constructors
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:video_downloader_app/services/backend_api.dart';
+import 'package:video_downloader_app/models/extract_format.dart';
 
 void main() {
   group('ExtractFormat', () {

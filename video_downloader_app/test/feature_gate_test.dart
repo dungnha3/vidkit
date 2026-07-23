@@ -40,9 +40,6 @@ SubscriptionState _withExpiredTrial() => SubscriptionState(
       freeTrialEndDate: DateTime.now().subtract(const Duration(milliseconds: 1)),
     );
 
-SubscriptionState _withActiveReferral() => SubscriptionState(
-      referralProExpiry: DateTime.now().add(const Duration(days: 30)),
-    );
 
 SubscriptionState _withExpiredReferral() => SubscriptionState(
       referralProExpiry: DateTime.now().subtract(const Duration(milliseconds: 1)),
@@ -52,53 +49,15 @@ SubscriptionState _withExpiredReferral() => SubscriptionState(
 void main() {
   // ══════════════════════════════════════════════════════════════════════════
   // VAULT ACCESS
-  // Spec: Free ❌ | Rewarded ✅ 24h | Trial ✅ | Pro ✅ | Expired reward ❌
+  // Spec: Free ✅ | Rewarded ✅ | Trial ✅ | Pro ✅ | Expired reward ✅
   // ══════════════════════════════════════════════════════════════════════════
   group('FeatureGate.canUseVault', () {
-    group('when user is free', () {
-      test('vault is denied', () {
-        expect(FeatureGate.canUseVault(_free), isFalse);
-      });
-    });
-
-    group('when user is Pro', () {
-      test('vault is granted permanently', () {
-        expect(FeatureGate.canUseVault(_pro), isTrue);
-      });
-    });
-
-    group('when user has active rewarded unlock', () {
-      test('vault is granted for 24h window', () {
-        expect(FeatureGate.canUseVault(_withActiveReward()), isTrue);
-      });
-    });
-
-    group('when rewarded unlock expired 1ms ago', () {
-      test('vault is revoked immediately — no grace period', () {
-        // CRITICAL: this test catches off-by-one in expiry check (< vs <=)
-        expect(FeatureGate.canUseVault(_withExpiredReward()), isFalse);
-      });
-    });
-
-    group('when user is in active free trial', () {
-      test('vault is granted', () {
-        expect(FeatureGate.canUseVault(_withActiveTrial()), isTrue);
-      });
-    });
-
-    group('when free trial expired 1ms ago', () {
-      test('vault is revoked — no grace period', () {
-        // CRITICAL: same boundary check for trial expiry
-        expect(FeatureGate.canUseVault(_withExpiredTrial()), isFalse);
-      });
-    });
-
-    group('when referral Pro expired 1ms ago', () {
-      test('vault is denied — referral alone does not grant vault', () {
-        // Referral only grants hasProAccess, but not direct isPro flag
-        // The spec says: vault requires isPro, trial, or active reward
-        expect(FeatureGate.canUseVault(_withExpiredReferral()), isFalse);
-      });
+    test('vault is always granted for everyone (free)', () {
+      expect(FeatureGate.canUseVault(_free), isTrue);
+      expect(FeatureGate.canUseVault(_pro), isTrue);
+      expect(FeatureGate.canUseVault(_withExpiredReward()), isTrue);
+      expect(FeatureGate.canUseVault(_withExpiredTrial()), isTrue);
+      expect(FeatureGate.canUseVault(_withExpiredReferral()), isTrue);
     });
   });
 
@@ -120,8 +79,8 @@ void main() {
   // Spec: Free=2 | Rewarded=4 | Trial=8 | Pro=8
   // ══════════════════════════════════════════════════════════════════════════
   group('FeatureGate.maxDownloadChunks', () {
-    test('free user gets exactly 2 chunks', () {
-      expect(FeatureGate.maxDownloadChunks(_free), 2);
+    test('free user gets exactly 1 chunk', () {
+      expect(FeatureGate.maxDownloadChunks(_free), 1);
     });
 
     test('Pro user gets exactly 8 chunks (maximum speed)', () {
@@ -132,17 +91,16 @@ void main() {
       expect(FeatureGate.maxDownloadChunks(_withActiveReward()), 4);
     });
 
-    test('expired reward user falls back to free tier (2 chunks)', () {
-      // CRITICAL: reward expiry must restore free limits, not keep reward limits
-      expect(FeatureGate.maxDownloadChunks(_withExpiredReward()), 2);
+    test('expired reward user falls back to free tier (1 chunk)', () {
+      expect(FeatureGate.maxDownloadChunks(_withExpiredReward()), 1);
     });
 
     test('trial user gets Pro-equivalent speed (8 chunks)', () {
       expect(FeatureGate.maxDownloadChunks(_withActiveTrial()), 8);
     });
 
-    test('expired trial falls back to free tier (2 chunks)', () {
-      expect(FeatureGate.maxDownloadChunks(_withExpiredTrial()), 2);
+    test('expired trial falls back to free tier (1 chunk)', () {
+      expect(FeatureGate.maxDownloadChunks(_withExpiredTrial()), 1);
     });
   });
 
@@ -389,17 +347,17 @@ void main() {
       expect(FeatureGate.getRemainingTrialDays(_withExpiredTrial()), 0);
     });
 
-    test('returns approximately 4 days when 4 days remain', () {
-      // Trial started 3 days ago, ends in 4 days
+    test('returns approximately 2 days when 2 days remain', () {
+      // Trial started 1 days ago, config says 3 days trial, ends in 2 days
       final state = SubscriptionState(
         hasUsedFreeTrial: true,
-        freeTrialStartDate: DateTime.now().subtract(const Duration(days: 3)),
-        freeTrialEndDate: DateTime.now().add(const Duration(days: 4)),
+        freeTrialStartDate: DateTime.now().subtract(const Duration(days: 1)),
+        freeTrialEndDate: DateTime.now().add(const Duration(days: 2)),
       );
-      // getRemainingTrialDays uses freeTrialStartDate + config duration
-      // Depending on exact implementation: should be 3 or 4 days remaining
-      expect(FeatureGate.getRemainingTrialDays(state), greaterThanOrEqualTo(3));
-      expect(FeatureGate.getRemainingTrialDays(state), lessThanOrEqualTo(4));
+      // getRemainingTrialDays uses freeTrialStartDate + config duration (3 days)
+      // So 3 - 1 = 2 days remaining.
+      expect(FeatureGate.getRemainingTrialDays(state), greaterThanOrEqualTo(1));
+      expect(FeatureGate.getRemainingTrialDays(state), lessThanOrEqualTo(2));
     });
   });
 
@@ -419,7 +377,7 @@ void main() {
     });
 
     test('shows prompt for vault to free user', () {
-      expect(FeatureGate.shouldShowUpgradePrompt('vault', _free), isTrue);
+      expect(FeatureGate.shouldShowUpgradePrompt('vault', _free), isFalse); // Vault is free now
     });
 
     test('shows prompt for batch to free user', () {
@@ -452,8 +410,8 @@ void main() {
       expect(FeatureGate.getFeatureDescription('vault', _pro), 'Unlocked');
     });
 
-    test('vault returns "Pro only" for free user', () {
-      expect(FeatureGate.getFeatureDescription('vault', _free), 'Pro only');
+    test('vault returns "Unlocked" for free user', () {
+      expect(FeatureGate.getFeatureDescription('vault', _free), 'Unlocked');
     });
 
     test('quality for free user shows "Up to 1080p"', () {
@@ -480,7 +438,7 @@ void main() {
       expect(FeatureGate.getFeatureDescription('speed', _withActiveReward()), 'Medium');
     });
 
-    test('speed for free user is "Normal" (2 chunks)', () {
+    test('speed for free user is "Normal" (1 chunk)', () {
       expect(FeatureGate.getFeatureDescription('speed', _free), 'Normal');
     });
 

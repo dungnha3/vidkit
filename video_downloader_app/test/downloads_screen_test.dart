@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:video_downloader_app/core/providers/theme_provider.dart';
-import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
-import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/features/downloads/downloads_screen.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 
