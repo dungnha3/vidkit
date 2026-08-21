@@ -1120,7 +1120,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
             ),
           ),
           child: const Text(
-            'Tải xuống',
+            'Chọn chất lượng',
             style: TextStyle(
               color: Colors.white,
               fontSize: 12,
@@ -1137,12 +1137,11 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     String url,
     String defaultTitle,
   ) {
-    // We only have the intercepted URL, so we construct a base format.
-    // QualityPickerSheet will automatically generate MP3 options for us.
+    // Interception supplies a URL only; the rest of this metadata is unknown.
     final baseFormat = ExtractFormat(
       url: url,
-      ext: url.split('.').last.split('?').first,
-      quality: 'Auto',
+      ext: _extensionFromUrl(url) ?? 'unknown',
+      quality: 'unknown',
       size: null,
     );
 
@@ -1164,6 +1163,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
         ),
       ),
     );
+  }
+
+  String? _extensionFromUrl(String url) {
+    final path = Uri.tryParse(url)?.path ?? '';
+    final extension = path.split('.').last.trim();
+    return path.contains('.') && extension.isNotEmpty ? extension : null;
   }
 
   Widget _buildDownloadOptionTile(
