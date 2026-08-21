@@ -41,6 +41,9 @@ class AnalyticsService {
       await prefs.setString('analytics_consent', _consent.name);
       await _analytics.setAnalyticsCollectionEnabled(enabled);
       await _crashlytics.setCrashlyticsCollectionEnabled(enabled);
+      if (enabled && _initialized) {
+        await _remoteConfig.fetchAndActivate();
+      }
       debugPrint(
         '📊 Analytics/Crashlytics collection collection status set to: $enabled',
       );
@@ -78,8 +81,9 @@ class AnalyticsService {
       // Set defaults
       await _setDefaults();
 
-      // Fetch and activate
-      await _remoteConfig.fetchAndActivate();
+      if (analyticsEnabled) {
+        await _remoteConfig.fetchAndActivate();
+      }
 
       // Enable analytics & crashlytics collection based on user pref
       await _analytics.setAnalyticsCollectionEnabled(analyticsEnabled);
@@ -360,6 +364,7 @@ class AnalyticsService {
 
   /// Force fetch latest config
   Future<void> fetchConfig() async {
+    if (!analyticsEnabled) return;
     await _remoteConfig.fetchAndActivate();
   }
 

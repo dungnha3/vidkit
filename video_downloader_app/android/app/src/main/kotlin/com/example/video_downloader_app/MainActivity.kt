@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.content.res.Configuration
 import android.app.PictureInPictureParams
 import android.util.Rational
+import android.os.StatFs
+import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -86,6 +88,23 @@ class MainActivity: FlutterActivity() {
                     result.success(null)
                 }
                 else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.videodowload.app/storage").setMethodCallHandler { call, result ->
+            if (call.method != "getFreeBytes") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val path = call.argument<String>("path")
+            if (path.isNullOrBlank()) {
+                result.error("INVALID_PATH", "A storage path is required", null)
+                return@setMethodCallHandler
+            }
+            try {
+                result.success(StatFs(File(path).absolutePath).availableBytes)
+            } catch (error: Exception) {
+                result.error("STORAGE_UNAVAILABLE", "Available storage could not be determined", null)
             }
         }
     }

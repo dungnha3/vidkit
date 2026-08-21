@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
+import 'package:video_downloader_app/core/platform/storage_capacity_service.dart';
 import 'package:video_downloader_app/core/security/network_destination_policy.dart';
 import 'package:video_downloader_app/features/downloads/services/download_policy.dart';
 
@@ -26,9 +28,17 @@ class DownloadEngineStatus {
 }
 
 class MultiThreadDownloadEngine {
-  final Dio _dio = Dio();
+  final Dio _dio = _createDio();
   final Map<String, CancelToken> _cancelTokens = {};
   final DownloadPolicy _policy = const DownloadPolicy();
+
+  static Dio _createDio() {
+    final dio = Dio();
+    dio.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: NetworkDestinationPolicy.createPinnedHttpClient,
+    );
+    return dio;
+  }
 
   /// Bắt đầu tải một file với số luồng nhất định
   /// [onProgress] trả về (Progress %, Base Speed String, Boost Speed String)
@@ -59,6 +69,13 @@ class MultiThreadDownloadEngine {
       bool canMultiThread =
           acceptRanges == 'bytes' && totalBytes > 0 && maxThreads > 1;
       int numThreads = canMultiThread ? maxThreads : 1;
+      final availableBytes = await StorageCapacityService.freeBytesForPath(
+        File(savePath).parent.path,
+      );
+      final requiredBytes = totalBytes > 0
+          ? totalBytes * (canMultiThread ? 2 : 1)
+          : _policy.maxBytes;
+      _policy.validateAvailableBytes(availableBytes, requiredBytes);
 
       if (!canMultiThread) {
         // Tải đơn luồng (Fallback)
@@ -332,7 +349,7 @@ class MultiThreadDownloadEngine {
     required int threadIndex,
     required Function(int) onReceive,
   }) async {
-    final dio = Dio();
+    final dio = _createDio();
     final expectedBytes = end - start + 1;
     final response = await dio.download(
       url,
@@ -367,6 +384,10 @@ class MultiThreadDownloadEngine {
     int numThreads,
     int expectedBytes,
   ) async {
+    final availableBytes = await StorageCapacityService.freeBytesForPath(
+      File(targetPath).parent.path,
+    );
+    _policy.validateAvailableBytes(availableBytes, expectedBytes);
     final stagedPath = '$targetPath.merging';
     final targetFile = File(stagedPath);
     final sink = targetFile.openWrite();

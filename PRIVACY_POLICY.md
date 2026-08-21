@@ -16,6 +16,7 @@ With your optional consent, we use **Google Firebase Analytics** and **Firebase 
 - Aggregated feature usage frequency (e.g., number of downloads completed)
 
 The consent choice is stored locally. Disabling collection stops future collection through these SDKs; provider-side retention of data already sent is governed by Google's policies.
+Firebase Remote Config uses local defaults until diagnostic consent is granted; only then may it contact Firebase to retrieve updated feature configuration.
 
 ### C. Advertising Data (Google AdMob)
 The App uses **Google AdMob** to display non-intrusive advertisements. 

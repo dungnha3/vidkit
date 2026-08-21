@@ -29,13 +29,38 @@ class NetworkDestinationPolicy {
       );
     }
 
+    await resolvePublicAddresses(uri);
+    return uri;
+  }
+
+  static Future<List<InternetAddress>> resolvePublicAddresses(Uri uri) async {
+    if (!isSyntacticallyAllowed(uri)) {
+      throw const NetworkDestinationException(
+        'Only public HTTPS destinations are allowed.',
+      );
+    }
+
     final addresses = await InternetAddress.lookup(uri.host);
     if (addresses.isEmpty || addresses.any(_isBlockedAddress)) {
       throw const NetworkDestinationException(
         'Local and private network destinations are blocked.',
       );
     }
-    return uri;
+    return addresses;
+  }
+
+  /// Resolves and connects in one boundary so the socket cannot perform a
+  /// second attacker-controlled DNS lookup after validation.
+  static HttpClient createPinnedHttpClient() {
+    final client = HttpClient()..findProxy = (_) => 'DIRECT';
+    client.connectionFactory = (uri, proxyHost, proxyPort) async {
+      if (proxyHost != null || proxyPort != null) {
+        throw const NetworkDestinationException('Proxies are not allowed.');
+      }
+      final addresses = await resolvePublicAddresses(uri);
+      return Socket.startConnect(addresses.first, uri.port);
+    };
+    return client;
   }
 
   static Future<Uri> validateRedirect(Uri from, String location) async {

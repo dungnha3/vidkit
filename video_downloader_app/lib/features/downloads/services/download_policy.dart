@@ -23,6 +23,14 @@ class DownloadPolicy {
       );
     }
   }
+
+  void validateAvailableBytes(int availableBytes, int requiredBytes) {
+    if (availableBytes - requiredBytes < minimumFreeBytes) {
+      throw DownloadPolicyException(
+        'Not enough free storage to preserve the safety reserve.',
+      );
+    }
+  }
 }
 
 class DownloadPolicyException implements Exception {
