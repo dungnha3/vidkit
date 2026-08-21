@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:video_downloader_app/core/security/network_destination_policy.dart';
+import 'package:video_downloader_app/features/downloads/services/download_policy.dart';
 
 class DownloadEngineStatus {
   final double progress;
@@ -27,6 +28,7 @@ class DownloadEngineStatus {
 class MultiThreadDownloadEngine {
   final Dio _dio = Dio();
   final Map<String, CancelToken> _cancelTokens = {};
+  final DownloadPolicy _policy = const DownloadPolicy();
 
   /// Bắt đầu tải một file với số luồng nhất định
   /// [onProgress] trả về (Progress %, Base Speed String, Boost Speed String)
@@ -52,6 +54,7 @@ class MultiThreadDownloadEngine {
       if (contentLengthHeader != null) {
         totalBytes = int.tryParse(contentLengthHeader) ?? 0;
       }
+      _policy.validateDeclaredSize(totalBytes);
 
       bool canMultiThread =
           acceptRanges == 'bytes' && totalBytes > 0 && maxThreads > 1;
@@ -65,7 +68,7 @@ class MultiThreadDownloadEngine {
           savePath,
           totalBytes,
           onProgress,
-        );
+        ).timeout(_policy.deadline);
       } else {
         // Tải đa luồng
         await _downloadMultiThread(
@@ -75,9 +78,10 @@ class MultiThreadDownloadEngine {
           totalBytes,
           numThreads,
           onProgress,
-        );
+        ).timeout(_policy.deadline);
       }
     } catch (e) {
+      await _cleanupDownloadFiles(savePath);
       if (e is DioException && e.type == DioExceptionType.cancel) {
         // Bị hủy
         return;
@@ -147,12 +151,20 @@ class MultiThreadDownloadEngine {
     DateTime lastTime = DateTime.now();
     int lastDownloaded = 0;
 
+    final tempPath = '$savePath.download';
+    final cancelToken = _cancelTokens[taskId];
     await _dio.download(
       url,
-      savePath,
-      cancelToken: _cancelTokens[taskId],
+      tempPath,
+      cancelToken: cancelToken,
       options: Options(followRedirects: false),
       onReceiveProgress: (received, total) {
+        try {
+          _policy.validateReceivedBytes(received);
+        } on DownloadPolicyException catch (error) {
+          cancelToken?.cancel(error.message);
+          return;
+        }
         final now = DateTime.now();
         final elapsed = now.difference(lastTime).inMilliseconds;
 
@@ -173,6 +185,10 @@ class MultiThreadDownloadEngine {
         }
       },
     );
+
+    final tempFile = File(tempPath);
+    _policy.validateReceivedBytes(await tempFile.length());
+    await tempFile.rename(savePath);
 
     onProgress(
       DownloadEngineStatus(
@@ -278,19 +294,24 @@ class MultiThreadDownloadEngine {
       );
     }
 
-    // Chờ tất cả luồng tải xong
-    await Future.wait(futures);
+    try {
+      // Chờ tất cả luồng tải xong
+      await Future.wait(futures);
 
-    // Merge file
-    onProgress(
-      DownloadEngineStatus(
-        progress: 99,
-        baseSpeed: 'Đang nối file...',
-        boostSpeed: '',
-      ),
-    );
+      // Merge file
+      onProgress(
+        DownloadEngineStatus(
+          progress: 99,
+          baseSpeed: 'Đang nối file...',
+          boostSpeed: '',
+        ),
+      );
 
-    await _mergeFiles(savePath, numThreads);
+      await _mergeFiles(savePath, numThreads, totalBytes);
+    } catch (_) {
+      await _cleanupDownloadFiles(savePath);
+      rethrow;
+    }
 
     onProgress(
       DownloadEngineStatus(
@@ -312,23 +333,43 @@ class MultiThreadDownloadEngine {
     required Function(int) onReceive,
   }) async {
     final dio = Dio();
-    await dio.download(
+    final expectedBytes = end - start + 1;
+    final response = await dio.download(
       url,
       savePath,
       cancelToken: _cancelTokens[taskId],
       options: Options(
         followRedirects: false,
+        validateStatus: (status) => status == 206,
         headers: {'Range': 'bytes=$start-$end'},
       ),
       onReceiveProgress: (received, total) {
+        _policy.validateReceivedBytes(
+          received,
+          expectedRangeBytes: expectedBytes,
+        );
         onReceive(received);
       },
     );
+    final contentRange = response.headers.value('content-range');
+    if (contentRange != 'bytes $start-$end/*' &&
+        !(contentRange?.startsWith('bytes $start-$end/') ?? false)) {
+      throw const DownloadPolicyException('Invalid Content-Range response.');
+    }
+    final actualBytes = await File(savePath).length();
+    if (actualBytes != expectedBytes) {
+      throw const DownloadPolicyException('Range response length mismatch.');
+    }
   }
 
-  Future<void> _mergeFiles(String targetPath, int numThreads) async {
-    File targetFile = File(targetPath);
-    IOSink sink = targetFile.openWrite();
+  Future<void> _mergeFiles(
+    String targetPath,
+    int numThreads,
+    int expectedBytes,
+  ) async {
+    final stagedPath = '$targetPath.merging';
+    final targetFile = File(stagedPath);
+    final sink = targetFile.openWrite();
 
     for (int i = 0; i < numThreads; i++) {
       File partFile = File('$targetPath.part$i');
@@ -338,6 +379,30 @@ class MultiThreadDownloadEngine {
       }
     }
     await sink.close();
+    if (await targetFile.length() != expectedBytes) {
+      await targetFile.delete();
+      throw const DownloadPolicyException('Merged download size mismatch.');
+    }
+    await targetFile.rename(targetPath);
+  }
+
+  Future<void> _cleanupDownloadFiles(String targetPath) async {
+    final directory = File(targetPath).parent;
+    final baseName = File(targetPath).uri.pathSegments.last;
+    if (!await directory.exists()) return;
+    await for (final entity in directory.list()) {
+      if (entity is! File) continue;
+      final name = entity.uri.pathSegments.last;
+      if (name == '$baseName.download' ||
+          name == '$baseName.merging' ||
+          name.startsWith('$baseName.part')) {
+        try {
+          await entity.delete();
+        } on FileSystemException {
+          // Best-effort cleanup; the next retry uses fresh staging files.
+        }
+      }
+    }
   }
 
   String _formatSpeed(double bytesPerSec) {
