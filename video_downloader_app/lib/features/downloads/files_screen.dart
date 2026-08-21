@@ -8,6 +8,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -470,7 +471,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi di chuyển vào Thư mục bảo mật: $e')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.fileMoveFailed)),
         );
       }
     }
@@ -539,9 +540,13 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                   _loadFiles();
                 }
               } catch (e) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text('Lỗi đổi tên: $e')));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      AppLocalizations.of(context)!.fileRenameFailed,
+                    ),
+                  ),
+                );
               }
               Navigator.of(context).pop();
             },
@@ -574,9 +579,13 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 file.deleteSync();
                 _loadFiles();
               } catch (e) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text('Lỗi xóa tệp: $e')));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      AppLocalizations.of(context)!.fileDeleteFailed,
+                    ),
+                  ),
+                );
               }
               Navigator.of(context).pop();
             },

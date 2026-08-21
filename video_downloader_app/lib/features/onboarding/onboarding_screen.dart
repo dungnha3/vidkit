@@ -171,10 +171,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                                 value: _shareDiagnostics,
                                 onChanged: (value) =>
                                     setState(() => _shareDiagnostics = value),
-                                title: const Text('Chia sẻ dữ liệu chẩn đoán'),
-                                subtitle: const Text(
-                                  'Tùy chọn; có thể thay đổi trong Cài đặt.',
-                                ),
+                                title: Text(AppLocalizations.of(context)!.diagnosticsConsentTitle),
+                                subtitle: Text(AppLocalizations.of(context)!.diagnosticsConsentSubtitle),
                               ),
                             ],
                           ),

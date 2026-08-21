@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:video_downloader_app/features/browser/providers/bookmarks_provider.dart';
 import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/features/browser/providers/tabs_provider.dart';
@@ -45,13 +46,22 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
           decoration: InputDecoration(
             hintText: 'Tên thư mục',
             hintStyle: TextStyle(color: Colors.white54),
-            focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
           ),
         ),
         actions: [
-          TextButton(child: const Text('Hủy'), onPressed: () => Navigator.pop(ctx)),
+          TextButton(
+            child: const Text('Hủy'),
+            onPressed: () => Navigator.pop(ctx),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+            ),
             child: const Text('Tạo', style: TextStyle(color: Colors.black)),
             onPressed: () {
               final name = ctrl.text.trim();
@@ -73,23 +83,43 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
     );
   }
 
-  void _showBookmarkActionSheet(BookmarkItem item, List<BookmarkItem> allItems) {
+  void _showBookmarkActionSheet(
+    BookmarkItem item,
+    List<BookmarkItem> allItems,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
       backgroundColor: isDark ? const Color(0xFF151B2C) : Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) {
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 12),
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
               const SizedBox(height: 16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(
+                  item.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               const Divider(color: Colors.white10, height: 24),
               ListTile(
@@ -119,8 +149,14 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
               ),
               const Divider(color: Colors.white10),
               ListTile(
-                leading: const Icon(Icons.delete_forever, color: Color(0xFFEF4444)),
-                title: const Text('Xóa', style: TextStyle(color: Color(0xFFEF4444))),
+                leading: const Icon(
+                  Icons.delete_forever,
+                  color: Color(0xFFEF4444),
+                ),
+                title: const Text(
+                  'Xóa',
+                  style: TextStyle(color: Color(0xFFEF4444)),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
                   ref.read(bookmarksProvider.notifier).removeBookmark(item.id);
@@ -144,16 +180,29 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
         content: TextField(
           controller: ctrl,
           style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Theme.of(context).colorScheme.primary))),
+          decoration: InputDecoration(
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
         ),
         actions: [
-          TextButton(child: const Text('Hủy'), onPressed: () => Navigator.pop(ctx)),
+          TextButton(
+            child: const Text('Hủy'),
+            onPressed: () => Navigator.pop(ctx),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+            ),
             child: const Text('Đổi', style: TextStyle(color: Colors.black)),
             onPressed: () {
               if (ctrl.text.trim().isNotEmpty) {
-                ref.read(bookmarksProvider.notifier).updateBookmark(item.copyWith(title: ctrl.text.trim()));
+                ref
+                    .read(bookmarksProvider.notifier)
+                    .updateBookmark(item.copyWith(title: ctrl.text.trim()));
               }
               Navigator.pop(ctx);
             },
@@ -169,20 +218,36 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF151B2C),
-        title: const Text('Sửa liên kết', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'Sửa liên kết',
+          style: TextStyle(color: Colors.white),
+        ),
         content: TextField(
           controller: ctrl,
           style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Theme.of(context).colorScheme.primary))),
+          decoration: InputDecoration(
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
         ),
         actions: [
-          TextButton(child: const Text('Hủy'), onPressed: () => Navigator.pop(ctx)),
+          TextButton(
+            child: const Text('Hủy'),
+            onPressed: () => Navigator.pop(ctx),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+            ),
             child: const Text('Lưu', style: TextStyle(color: Colors.black)),
             onPressed: () {
               if (ctrl.text.trim().isNotEmpty) {
-                ref.read(bookmarksProvider.notifier).updateBookmark(item.copyWith(url: ctrl.text.trim()));
+                ref
+                    .read(bookmarksProvider.notifier)
+                    .updateBookmark(item.copyWith(url: ctrl.text.trim()));
               }
               Navigator.pop(ctx);
             },
@@ -193,33 +258,56 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
   }
 
   void _showMoveDialog(BookmarkItem item, List<BookmarkItem> allItems) {
-    final folders = allItems.where((b) => b.isFolder && b.id != item.id).toList();
-    
+    final folders = allItems
+        .where((b) => b.isFolder && b.id != item.id)
+        .toList();
+
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF151B2C),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) {
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 12),
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
               const SizedBox(height: 16),
-              const Text('Di chuyển đến', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const Text(
+                'Di chuyển đến',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
               const Divider(color: Colors.white10, height: 24),
               ListTile(
-                leading: Icon(Icons.home, color: Theme.of(context).colorScheme.primary),
+                leading: Icon(
+                  Icons.home,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
                 title: const Text('Thư mục gốc'),
                 onTap: () {
                   // Actually copyWith cannot set to null if we pass null directly (it uses fallback),
                   // wait, we can't easily nullify parentId with copyWith unless we modify it.
                   // For now, let's create a new item.
                   final newItem = BookmarkItem(
-                    id: item.id, url: item.url, title: item.title,
-                    thumbnail: item.thumbnail, parentId: null, isFolder: item.isFolder,
-                    iconUrl: item.iconUrl, createdAt: item.createdAt, metadata: item.metadata
+                    id: item.id,
+                    url: item.url,
+                    title: item.title,
+                    thumbnail: item.thumbnail,
+                    parentId: null,
+                    isFolder: item.isFolder,
+                    iconUrl: item.iconUrl,
+                    createdAt: item.createdAt,
+                    metadata: item.metadata,
                   );
                   ref.read(bookmarksProvider.notifier).updateBookmark(newItem);
                   Navigator.pop(ctx);
@@ -235,11 +323,19 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
                       title: Text(folder.title),
                       onTap: () {
                         final newItem = BookmarkItem(
-                          id: item.id, url: item.url, title: item.title,
-                          thumbnail: item.thumbnail, parentId: folder.id, isFolder: item.isFolder,
-                          iconUrl: item.iconUrl, createdAt: item.createdAt, metadata: item.metadata
+                          id: item.id,
+                          url: item.url,
+                          title: item.title,
+                          thumbnail: item.thumbnail,
+                          parentId: folder.id,
+                          isFolder: item.isFolder,
+                          iconUrl: item.iconUrl,
+                          createdAt: item.createdAt,
+                          metadata: item.metadata,
                         );
-                        ref.read(bookmarksProvider.notifier).updateBookmark(newItem);
+                        ref
+                            .read(bookmarksProvider.notifier)
+                            .updateBookmark(newItem);
                         Navigator.pop(ctx);
                       },
                     );
@@ -263,11 +359,14 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         leading: folderStack.isNotEmpty
-            ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: _goBackFolder)
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: _goBackFolder,
+              )
             : null,
         title: Text(
-          folderStack.isEmpty ? 'Dấu trang' : 'Thư mục con', 
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)
+          folderStack.isEmpty ? 'Dấu trang' : 'Thư mục con',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
         iconTheme: IconThemeData(color: onSurfaceColor),
@@ -280,10 +379,14 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
       ),
       body: bookmarksAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text('Lỗi: $err')),
+        error: (err, _) => Center(
+          child: Text(AppLocalizations.of(context)!.contentLoadFailed),
+        ),
         data: (allItems) {
-          final currentItems = allItems.where((b) => b.parentId == currentFolderId).toList();
-          
+          final currentItems = allItems
+              .where((b) => b.parentId == currentFolderId)
+              .toList();
+
           // Sort: Folders first, then items
           currentItems.sort((a, b) {
             if (a.isFolder && !b.isFolder) return -1;
@@ -296,13 +399,30 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(folderStack.isEmpty ? Icons.bookmark_border : Icons.folder_open, size: 48, color: Colors.grey[600]),
+                  Icon(
+                    folderStack.isEmpty
+                        ? Icons.bookmark_border
+                        : Icons.folder_open,
+                    size: 48,
+                    color: Colors.grey[600],
+                  ),
                   const SizedBox(height: 16),
-                  Text('Trống', style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[600], fontSize: 16)),
+                  Text(
+                    'Trống',
+                    style: TextStyle(
+                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                      fontSize: 16,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   if (folderStack.isEmpty)
-                    Text('Nhấn ★ trên trình duyệt để lưu trang',
-                        style: TextStyle(color: isDark ? Colors.grey[500] : Colors.grey[700], fontSize: 13)),
+                    Text(
+                      'Nhấn ★ trên trình duyệt để lưu trang',
+                      style: TextStyle(
+                        color: isDark ? Colors.grey[500] : Colors.grey[700],
+                        fontSize: 13,
+                      ),
+                    ),
                 ],
               ),
             );
@@ -316,41 +436,82 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
               final item = currentItems[i];
               return Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF3F4F6),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF3F4F6),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  title: Text(item.title,
-                      style: TextStyle(color: onSurfaceColor, fontSize: 14, fontWeight: FontWeight.w500),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                  subtitle: item.isFolder ? null : Text(item.url,
-                      style: TextStyle(color: isDark ? const Color(0xFF9CA3AF) : Colors.grey[600], fontSize: 12),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  title: Text(
+                    item.title,
+                    style: TextStyle(
+                      color: onSurfaceColor,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: item.isFolder
+                      ? null
+                      : Text(
+                          item.url,
+                          style: TextStyle(
+                            color: isDark
+                                ? const Color(0xFF9CA3AF)
+                                : Colors.grey[600],
+                            fontSize: 12,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                   leading: Container(
                     width: 40,
                     height: 40,
-                    padding: item.isFolder ? const EdgeInsets.all(8) : EdgeInsets.zero,
+                    padding: item.isFolder
+                        ? const EdgeInsets.all(8)
+                        : EdgeInsets.zero,
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF0F172A) : Colors.white,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: item.isFolder
-                        ? const Icon(Icons.folder, color: Colors.amber, size: 24)
-                        : (item.url.isNotEmpty 
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Image.network(
-                                  'https://www.google.com/s2/favicons?domain=${Uri.parse(item.url).host}&sz=64',
-                                  width: 40, height: 40,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Icon(Icons.public, color: isDark ? Theme.of(context).colorScheme.primary : Colors.blue, size: 20),
-                                ),
-                              )
-                            : Icon(Icons.bookmark, color: isDark ? Theme.of(context).colorScheme.primary : Colors.blue, size: 20)),
+                        ? const Icon(
+                            Icons.folder,
+                            color: Colors.amber,
+                            size: 24,
+                          )
+                        : (item.url.isNotEmpty
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.network(
+                                    'https://www.google.com/s2/favicons?domain=${Uri.parse(item.url).host}&sz=64',
+                                    width: 40,
+                                    height: 40,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Icon(
+                                      Icons.public,
+                                      color: isDark
+                                          ? Theme.of(
+                                              context,
+                                            ).colorScheme.primary
+                                          : Colors.blue,
+                                      size: 20,
+                                    ),
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.bookmark,
+                                  color: isDark
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Colors.blue,
+                                  size: 20,
+                                )),
                   ),
                   trailing: IconButton(
                     icon: const Icon(Icons.more_vert),
@@ -362,15 +523,21 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
                     } else {
                       ref.read(tabIndexProvider.notifier).setIndex(0);
                       final activeTabId = ref.read(activeTabIdProvider);
-                      final webViewController = ref.read(webViewControllerProvider);
+                      final webViewController = ref.read(
+                        webViewControllerProvider,
+                      );
 
                       if (activeTabId == null) {
                         ref.read(tabsProvider.notifier).addTab(item.url);
                       } else {
                         if (webViewController != null) {
-                          webViewController.loadUrl(urlRequest: URLRequest(url: WebUri(item.url)));
+                          webViewController.loadUrl(
+                            urlRequest: URLRequest(url: WebUri(item.url)),
+                          );
                         } else {
-                          ref.read(tabsProvider.notifier).updateUrl(activeTabId, item.url);
+                          ref
+                              .read(tabsProvider.notifier)
+                              .updateUrl(activeTabId, item.url);
                         }
                       }
                       Navigator.of(context).pop();

@@ -718,9 +718,9 @@ class _MainShellState extends ConsumerState<MainShell>
         ),
       );
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('KhÃ´ng thá»ƒ mÃ£ hÃ³a file: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.fileMoveFailed)),
+      );
     }
   }
 }

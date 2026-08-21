@@ -304,4 +304,36 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get legalAgree => 'Đồng ý';
+
+  @override
+  String get diagnosticsConsentTitle => 'Chia sẻ dữ liệu chẩn đoán';
+
+  @override
+  String get diagnosticsConsentSubtitle =>
+      'Tùy chọn; có thể thay đổi trong Cài đặt.';
+
+  @override
+  String get operationFailed =>
+      'Không thể hoàn tất thao tác. Vui lòng thử lại.';
+
+  @override
+  String get contentLoadFailed => 'Không thể tải nội dung.';
+
+  @override
+  String get vaultPlaybackFailed => 'Không thể mở tệp bảo mật.';
+
+  @override
+  String get vaultRestoreFailed => 'Không thể khôi phục tệp.';
+
+  @override
+  String get fileMoveFailed => 'Không thể di chuyển tệp.';
+
+  @override
+  String get fileRenameFailed => 'Không thể đổi tên tệp.';
+
+  @override
+  String get fileDeleteFailed => 'Không thể xóa tệp.';
+
+  @override
+  String get cacheCleanupFailed => 'Không thể dọn dẹp bộ nhớ đệm.';
 }

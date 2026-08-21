@@ -87,5 +87,15 @@
   "legalCopyrightTitle": "कॉपीराइट पुष्टि",
   "legalCopyrightDesc": "and",
   "legalDecline": "अस्वीकार करें",
-  "legalAgree": "सहमत"
+  "legalAgree": "सहमत",
+  "diagnosticsConsentTitle": "Share diagnostic data",
+  "diagnosticsConsentSubtitle": "Optional; you can change this in Settings.",
+  "operationFailed": "The operation could not be completed. Please try again.",
+  "contentLoadFailed": "Content could not be loaded.",
+  "vaultPlaybackFailed": "The secure file could not be opened.",
+  "vaultRestoreFailed": "The file could not be restored.",
+  "fileMoveFailed": "The file could not be moved.",
+  "fileRenameFailed": "The file could not be renamed.",
+  "fileDeleteFailed": "The file could not be deleted.",
+  "cacheCleanupFailed": "The cache could not be cleared."
 }

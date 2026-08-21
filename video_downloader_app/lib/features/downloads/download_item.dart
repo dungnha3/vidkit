@@ -256,9 +256,11 @@ class _DownloadItem extends ConsumerWidget {
       } catch (e) {
         if (context.mounted) {
           Navigator.of(context).pop(); // dismiss loading
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Lỗi di chuyển: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppLocalizations.of(context)!.fileMoveFailed),
+            ),
+          );
         }
       }
     } else {

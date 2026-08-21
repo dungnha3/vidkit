@@ -297,4 +297,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get legalAgree => '同意';
+
+  @override
+  String get diagnosticsConsentTitle => 'Share diagnostic data';
+
+  @override
+  String get diagnosticsConsentSubtitle =>
+      'Optional; you can change this in Settings.';
+
+  @override
+  String get operationFailed =>
+      'The operation could not be completed. Please try again.';
+
+  @override
+  String get contentLoadFailed => 'Content could not be loaded.';
+
+  @override
+  String get vaultPlaybackFailed => 'The secure file could not be opened.';
+
+  @override
+  String get vaultRestoreFailed => 'The file could not be restored.';
+
+  @override
+  String get fileMoveFailed => 'The file could not be moved.';
+
+  @override
+  String get fileRenameFailed => 'The file could not be renamed.';
+
+  @override
+  String get fileDeleteFailed => 'The file could not be deleted.';
+
+  @override
+  String get cacheCleanupFailed => 'The cache could not be cleared.';
 }

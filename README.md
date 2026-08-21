@@ -49,6 +49,12 @@ This project strictly follows the **Very Good Ventures (VGV) Architecture** prin
 
 The supported release targets are Android and iOS. Desktop and web folders are retained for Flutter tooling and development experiments, but are not production-supported targets.
 
+### Production release configuration
+
+Release builds fail closed when signing or production identifiers are missing. Configure the Android keystore in `android/key.properties`, set `ADMOB_APP_ID_ANDROID`, and pass the platform AdMob unit IDs plus `REVENUECAT_API_KEY_ANDROID` using `--dart-define`. GitHub releases additionally require the matching repository secrets and `ANDROID_CERT_SHA256` for certificate verification. Development builds continue to use Google's documented test ad identifiers.
+
+Large UI entry points are split into Dart library parts: `MainShell`, browser tab orchestration, settings presentation helpers, download items, and file actions. Their public routes and providers remain exposed through the original entry files.
+
 ### Prerequisites
 - Flutter SDK (stable channel)
 - Java 17+ (for Android Build)

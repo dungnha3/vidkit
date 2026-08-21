@@ -132,9 +132,7 @@ class _VaultScreenState extends State<VaultScreen> {
       if (mounted && _access.isUnlocked) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.vaultDecryptError(e.toString()),
-            ),
+            content: Text(AppLocalizations.of(context)!.vaultPlaybackFailed),
             backgroundColor: const Color(0xFFEF4444),
           ),
         );
@@ -159,9 +157,7 @@ class _VaultScreenState extends State<VaultScreen> {
       if (mounted && _access.isUnlocked) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.vaultRestoreError(e.toString()),
-            ),
+            content: Text(AppLocalizations.of(context)!.vaultRestoreFailed),
             backgroundColor: const Color(0xFFEF4444),
           ),
         );

@@ -661,6 +661,66 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đồng ý'**
   String get legalAgree;
+
+  /// No description provided for @diagnosticsConsentTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chia sẻ dữ liệu chẩn đoán'**
+  String get diagnosticsConsentTitle;
+
+  /// No description provided for @diagnosticsConsentSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tùy chọn; có thể thay đổi trong Cài đặt.'**
+  String get diagnosticsConsentSubtitle;
+
+  /// No description provided for @operationFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể hoàn tất thao tác. Vui lòng thử lại.'**
+  String get operationFailed;
+
+  /// No description provided for @contentLoadFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể tải nội dung.'**
+  String get contentLoadFailed;
+
+  /// No description provided for @vaultPlaybackFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể mở tệp bảo mật.'**
+  String get vaultPlaybackFailed;
+
+  /// No description provided for @vaultRestoreFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể khôi phục tệp.'**
+  String get vaultRestoreFailed;
+
+  /// No description provided for @fileMoveFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể di chuyển tệp.'**
+  String get fileMoveFailed;
+
+  /// No description provided for @fileRenameFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể đổi tên tệp.'**
+  String get fileRenameFailed;
+
+  /// No description provided for @fileDeleteFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể xóa tệp.'**
+  String get fileDeleteFailed;
+
+  /// No description provided for @cacheCleanupFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể dọn dẹp bộ nhớ đệm.'**
+  String get cacheCleanupFailed;
 }
 
 class _AppLocalizationsDelegate
