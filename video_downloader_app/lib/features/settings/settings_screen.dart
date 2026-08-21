@@ -622,12 +622,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                           SizedBox(height: 12),
                           Text(
-                            '3. Dữ liệu gửi tới backend khi tải',
+                            '3. Kết nối mạng khi tải',
                             style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                           SizedBox(height: 4),
                           Text(
-                            'Khi bạn bắt đầu phân tích liên kết tải xuống, địa chỉ URL của video sẽ được gửi tới máy chủ trích xuất (backend) để phân tích định dạng (.mp4, .m3u8). Máy chủ không lưu trữ tệp video của bạn.',
+                            'Ứng dụng phát hiện và tải nội dung trực tiếp trên thiết bị. Không có địa chỉ URL video nào được gửi tới máy chủ VidShield; trang web nguồn vẫn có thể nhận các yêu cầu cần thiết để duyệt và tải nội dung.',
                             style: TextStyle(color: Color(0xFFA8B0BA), fontSize: 12),
                           ),
                           SizedBox(height: 12),

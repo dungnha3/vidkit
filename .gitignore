@@ -1,7 +1,6 @@
 # ===# IDE & Local Tools Runtime Files
 .gemini/
 node_modules/
-very_good_cli
 *.adblocker_enabled
 .adblocker_enabled
 .mcp.json

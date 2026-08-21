@@ -37,7 +37,6 @@ class LegalComplianceService {
     
     // Other major platforms with strict ToS
     // Note: We allow browsing but block download extraction
-    // These are handled in backend extractor, not here
   };
 
   /// Check if URL should be blocked for navigation
@@ -318,9 +317,9 @@ Last updated: 2026-07-19
 • No cloud sync unless you explicitly enable
 
 3. NETWORK REQUESTS
-• Only when you initiate a download
-• Backend receives only the URL (no cookies, no tokens)
-• HTTPS enforced
+• Media requests are made directly from your device
+• No video URL is sent to a VidShield server
+• Third-party sites may receive requests needed for browsing and downloading
 
 4. THIRD PARTY SERVICES
 • Firebase (Crashlytics, Analytics, App Check)

@@ -27,7 +27,7 @@ This project strictly follows the **Very Good Ventures (VGV) Architecture** prin
 - **State Management**: Riverpod v3 (Notifier/AsyncNotifier).
 - **Separation of Concerns**: UI, Providers, Services, and Notifiers are strictly decoupled.
 - **100% Automated Testing Suite**: 43/43 Unit & Widget Tests passed using `test/helpers/pump_app.dart` and `mocktail`.
-- **Zero Server Infrastructure Fee**: 100% Client-Side processing. No backend hosting fees ($0/month).
+- **Zero Server Infrastructure Fee**: 100% client-side processing with no application server to host ($0/month).
 - **CI/CD Pipeline**: GitHub Actions auto-verify `dart analyze`, `flutter test`, and release APK/AAB bundles.
 
 ---

@@ -56,7 +56,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
 
     setState(() => _isSubmitting = true);
 
-    // Simulate sending feedback to backend
+    // Simulate local submission feedback
     Future.delayed(const Duration(milliseconds: 1000), () {
       if (mounted) {
         Navigator.of(context).pop();
