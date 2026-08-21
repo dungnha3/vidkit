@@ -30,12 +30,15 @@ void callbackDispatcher() {
       final tasks = await FlutterDownloader.loadTasks();
       if (tasks != null) {
         for (final t in tasks) {
-          if (t.status == DownloadTaskStatus.failed || t.status == DownloadTaskStatus.paused) {
+          if (t.status == DownloadTaskStatus.failed ||
+              t.status == DownloadTaskStatus.paused) {
             await FlutterDownloader.resume(taskId: t.taskId);
           }
         }
       }
-    } catch (e, st) { debugPrint('Swallowed error in ${e.runtimeType}: $e\n$st'); }
+    } catch (e, st) {
+      debugPrint('Swallowed error in ${e.runtimeType}: $e\n$st');
+    }
     return Future.value(true);
   });
 }
@@ -69,13 +72,14 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('Could not load .env: $e');
   }
-  
+
   // Print environment config
+  EnvConfig.instance.validateReleaseConfiguration();
   EnvConfig.instance.printConfig();
 
   try {
     if (!kIsWeb) MediaKit.ensureInitialized();
-    
+
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'video_download_foreground',
@@ -96,16 +100,19 @@ Future<void> main() async {
       ),
     );
 
-      await Firebase.initializeApp(
+    await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
 
     await FirebaseAppCheck.instance.activate(
-      webProvider: ReCaptchaV3Provider('recaptcha-v3-site-key'),
+      webProvider: kIsWeb
+          ? ReCaptchaV3Provider(EnvConfig.instance.recaptchaV3SiteKey)
+          : null,
     );
 
     if (!kIsWeb) {
-      FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+      FlutterError.onError =
+          FirebaseCrashlytics.instance.recordFlutterFatalError;
       PlatformDispatcher.instance.onError = (error, stack) {
         FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
         return true;
@@ -118,22 +125,24 @@ Future<void> main() async {
   final container = ProviderContainer();
 
   // Start AdBlocker initialization in background to speed up startup
-  unawaited(container.read(adBlockManagerProvider).initialize().catchError((e) {
-    debugPrint('AdBlocker initialization error: $e');
-  }));
+  unawaited(
+    container.read(adBlockManagerProvider).initialize().catchError((e) {
+      debugPrint('AdBlocker initialization error: $e');
+    }),
+  );
 
   if (!kIsWeb) {
     // Initialize Ad Service in background (AdMob is Android/iOS only)
-    unawaited(AdService.instance.initialize().catchError((e) {
-      debugPrint('Ad Service initialization error: $e');
-    }));
+    unawaited(
+      AdService.instance.initialize().catchError((e) {
+        debugPrint('Ad Service initialization error: $e');
+      }),
+    );
 
     // Initialize flutter_downloader (must be before runApp, native only)
     await NotificationService().initialize();
     await NotificationService().requestPermissions();
-    await FlutterDownloader.initialize(
-      debug: kDebugMode,
-    );
+    await FlutterDownloader.initialize(debug: kDebugMode);
 
     // Initialize Workmanager for automatic retry/resume downloads when connection restored
     try {
@@ -145,20 +154,19 @@ Future<void> main() async {
         '1',
         'autoResumeFailedDownloads',
         frequency: const Duration(minutes: 15),
-        constraints: Constraints(
-          networkType: NetworkType.connected,
-        ),
+        constraints: Constraints(networkType: NetworkType.connected),
       );
     } catch (e) {
       debugPrint('Workmanager initialization error: $e');
     }
 
     // Initialize Vault Security Service in background
-    unawaited(VaultSecurityService.instance.initialize().catchError((e) {
-      debugPrint('Vault Security initialization error: $e');
-    }));
+    unawaited(
+      VaultSecurityService.instance.initialize().catchError((e) {
+        debugPrint('Vault Security initialization error: $e');
+      }),
+    );
   }
 
   runApp(UncontrolledProviderScope(container: container, child: const MyApp()));
 }
-
