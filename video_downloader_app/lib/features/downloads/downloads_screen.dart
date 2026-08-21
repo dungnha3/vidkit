@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/player/player_screen.dart';
+import 'package:video_downloader_app/features/security/services/vault_access_controller.dart';
 import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
@@ -302,6 +303,20 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 24),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF00B074),
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
+                            elevation: 2,
+                          ),
+                          onPressed: () {
+                            Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                          },
+                          icon: const Icon(Icons.public, size: 18),
+                          label: const Text('Duyệt Web & Tải Video Ngay', style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
                       ],
                     ),
                   )
@@ -571,6 +586,24 @@ class _DownloadItem extends ConsumerWidget {
   Future<void> _moveToVault(BuildContext context, WidgetRef ref, DownloadTask task) async {
     final file = await _getFile(task);
     if (await file.exists()) {
+      if (!await VaultService.hasPin()) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Vui lòng thiết lập mã PIN Vault trước.'),
+            ),
+          );
+        }
+        return;
+      }
+      if (!await VaultAccessController.instance.authenticateForOperation(
+        context,
+        operation: VaultOperation.move,
+        title: 'Xác thực di chuyển vào Vault',
+        routeName: '/vault/move-auth',
+      )) {
+        return;
+      }
       showDialog(
         context: context,
         barrierDismissible: false,

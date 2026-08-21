@@ -10,12 +10,17 @@ import 'package:local_auth/local_auth.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pointycastle/export.dart' as pc;
 
+enum VaultOperation { list, play, move, restore, delete, changePin }
+
+typedef VaultAuthorizationGuard =
+    Future<bool> Function({required VaultOperation operation});
+typedef VaultEpochAuthorization = bool Function(int epoch);
+
 // ==========================================
 // ISOLATE PAYLOADS
 // ==========================================
 
 class _EncryptPayload {
-
   _EncryptPayload({
     required this.inputPath,
     required this.outputPath,
@@ -27,7 +32,6 @@ class _EncryptPayload {
 }
 
 class _DecryptPayload {
-
   _DecryptPayload({
     required this.inputPath,
     required this.outputPath,
@@ -72,7 +76,8 @@ Uint8List _aesGcmEncrypt(Uint8List plaintext, Uint8List key) {
 
 /// Decrypt bytes with AES-256-GCM. Throws [ArgumentError] if auth tag invalid.
 Uint8List _aesGcmDecrypt(Uint8List data, Uint8List key) {
-  if (data.length < 28) throw ArgumentError('Data too short to be valid AES-GCM');
+  if (data.length < 28)
+    throw ArgumentError('Data too short to be valid AES-GCM');
   final nonce = data.sublist(0, 12);
   final ciphertextWithTag = data.sublist(12);
 
@@ -88,7 +93,9 @@ Uint8List _aesGcmDecrypt(Uint8List data, Uint8List key) {
   try {
     return cipher.process(ciphertextWithTag);
   } on pc.InvalidCipherTextException catch (e) {
-    throw ArgumentError('AES-GCM auth tag verification failed — file may be tampered: $e');
+    throw ArgumentError(
+      'AES-GCM auth tag verification failed — file may be tampered: $e',
+    );
   }
 }
 
@@ -105,18 +112,18 @@ Future<void> _encryptFileIsolate(_EncryptPayload payload) async {
 
   final reader = await inputFile.open();
   final writer = await outputFile.open(mode: FileMode.write);
-  
+
   try {
     const chunkSize = 1024 * 1024; // 1 MB
     while (true) {
       final chunk = await reader.read(chunkSize);
       if (chunk.isEmpty) break;
-      
+
       final encrypted = _aesGcmEncrypt(chunk, key);
-      
+
       final sizeHeader = Uint8List(4);
       ByteData.view(sizeHeader.buffer).setUint32(0, encrypted.length);
-      
+
       await writer.writeFrom(sizeHeader);
       await writer.writeFrom(encrypted);
     }
@@ -143,14 +150,16 @@ Future<void> _decryptFileIsolate(_DecryptPayload payload) async {
       if (bytesRead < 4) {
         throw ArgumentError('Malformed vault file: missing size header');
       }
-      
+
       final size = ByteData.view(sizeBuffer.buffer).getUint32(0);
-      
+
       final encChunk = await reader.read(size);
       if (encChunk.length < size) {
-         throw ArgumentError('Malformed vault file: declared chunk size exceeds file length');
+        throw ArgumentError(
+          'Malformed vault file: declared chunk size exceeds file length',
+        );
       }
-      
+
       final decChunk = _aesGcmDecrypt(encChunk, key);
       await writer.writeFrom(decChunk);
     }
@@ -169,21 +178,78 @@ class VaultService {
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
-  static const _keyStorageKey = 'vault_encryption_key_v3'; // bumped version → forces new key
-  static const _pinSaltKey = 'vault_pin_salt_v1';          // per-install random salt
+  static const _keyStorageKey =
+      'vault_encryption_key_v3'; // bumped version → forces new key
+  static const _pinSaltKey = 'vault_pin_salt_v1'; // per-install random salt
+  static const _vaultPlaintextPrefix = 'vault_plain_';
+  static VaultAuthorizationGuard? _authorizationGuard;
+  static int Function()? _currentEpoch;
+  static VaultEpochAuthorization? _isEpochAuthorized;
+
+  static void configureAuthorization({
+    required VaultAuthorizationGuard guard,
+    required int Function() currentEpoch,
+    required VaultEpochAuthorization isEpochAuthorized,
+  }) {
+    if (_authorizationGuard != null) {
+      throw StateError('Vault authorization is already configured');
+    }
+    _authorizationGuard = guard;
+    _currentEpoch = currentEpoch;
+    _isEpochAuthorized = isEpochAuthorized;
+  }
+
+  static Future<int> _requireAuthorization(VaultOperation operation) async {
+    final guard = _authorizationGuard;
+    final epoch = _currentEpoch?.call();
+    if (guard == null ||
+        epoch == null ||
+        !(_isEpochAuthorized?.call(epoch) ?? false)) {
+      throw StateError('Vault is locked for ${operation.name}');
+    }
+    if (!await guard(operation: operation)) {
+      throw StateError('Vault is locked for ${operation.name}');
+    }
+    if (!(_isEpochAuthorized?.call(epoch) ?? false)) {
+      throw StateError('Vault authorization was revoked');
+    }
+    return epoch;
+  }
+
+  static void _ensureEpochAuthorized(int epoch) {
+    if (!(_isEpochAuthorized?.call(epoch) ?? false)) {
+      throw StateError('Vault authorization was revoked');
+    }
+  }
+
+  static File _vaultPlaintextFile(Directory directory, String filename) {
+    final nonce =
+        '${DateTime.now().microsecondsSinceEpoch}_${_randomBytes(4).join()}';
+    return File('${directory.path}/$_vaultPlaintextPrefix${nonce}_$filename');
+  }
 
   // ==========================================
   // KEY MANAGEMENT (FlutterSecureStorage = Keystore/Keychain backed)
   // ==========================================
 
   /// Get or generate the 256-bit AES key from secure storage.
-  static Future<Uint8List> _getKey() async {
+  static Future<Uint8List> _getKey(int epoch) async {
     try {
       var keyString = await _storage.read(key: _keyStorageKey);
+      _ensureEpochAuthorized(epoch);
       if (keyString == null) {
         final keyBytes = _randomBytes(32);
         keyString = base64.encode(keyBytes);
+        _ensureEpochAuthorized(epoch);
         await _storage.write(key: _keyStorageKey, value: keyString);
+        try {
+          _ensureEpochAuthorized(epoch);
+        } catch (_) {
+          if (await _storage.read(key: _keyStorageKey) == keyString) {
+            await _storage.delete(key: _keyStorageKey);
+          }
+          rethrow;
+        }
         debugPrint('VaultService: generated new AES-256 key in secure storage');
         return keyBytes;
       }
@@ -193,25 +259,42 @@ class VaultService {
     }
   }
 
-  /// Exposed for testing ONLY.
-  static Future<Uint8List> getEncryptionKey() => _getKey();
+  /// Exposed for testing ONLY. Production callers still need an unlocked vault.
+  static Future<Uint8List> getEncryptionKey() async {
+    final epoch = await _requireAuthorization(VaultOperation.play);
+    final key = await _getKey(epoch);
+    _ensureEpochAuthorized(epoch);
+    return key;
+  }
 
   // ==========================================
   // PIN HASHING  (SHA-256 with per-install random salt)
   // ==========================================
 
   /// Get or generate per-install random salt (stored in secure storage).
-  static Future<String> _getPinSalt() async {
+  static Future<String> _getPinSalt([int? epoch]) async {
     var salt = await _storage.read(key: _pinSaltKey);
+    if (epoch != null) _ensureEpochAuthorized(epoch);
     if (salt == null) {
       salt = base64.encode(_randomBytes(32));
+      if (epoch != null) _ensureEpochAuthorized(epoch);
       await _storage.write(key: _pinSaltKey, value: salt);
+      if (epoch != null) {
+        try {
+          _ensureEpochAuthorized(epoch);
+        } catch (_) {
+          if (await _storage.read(key: _pinSaltKey) == salt) {
+            await _storage.delete(key: _pinSaltKey);
+          }
+          rethrow;
+        }
+      }
     }
     return salt;
   }
 
-  static Future<String> _hashPin(String pin) async {
-    final salt = await _getPinSalt();
+  static Future<String> _hashPin(String pin, [int? epoch]) async {
+    final salt = await _getPinSalt(epoch);
     final bytes = utf8.encode(pin + salt);
     return sha256.convert(bytes).toString();
   }
@@ -258,11 +341,48 @@ class VaultService {
   }
 
   static Future<void> setPin(String pin) async {
+    final epoch = await _requireAuthorization(VaultOperation.changePin);
+    final previous = await _storage.read(key: 'vault_pin_hash');
+    _ensureEpochAuthorized(epoch);
+    final next = await _hashPin(pin, epoch);
+    _ensureEpochAuthorized(epoch);
+    await _storage.write(key: 'vault_pin_hash', value: next);
+    try {
+      _ensureEpochAuthorized(epoch);
+    } catch (_) {
+      await _restoreStorageValue('vault_pin_hash', previous);
+      rethrow;
+    }
+  }
+
+  static Future<void> initializePin(String pin) async {
+    if (await hasPin()) {
+      throw StateError('Vault PIN is already configured');
+    }
     await _storage.write(key: 'vault_pin_hash', value: await _hashPin(pin));
   }
 
   static Future<void> setDecoyPin(String pin) async {
-    await _storage.write(key: 'vault_decoy_pin_hash', value: await _hashPin(pin));
+    final epoch = await _requireAuthorization(VaultOperation.changePin);
+    final previous = await _storage.read(key: 'vault_decoy_pin_hash');
+    _ensureEpochAuthorized(epoch);
+    final next = await _hashPin(pin, epoch);
+    _ensureEpochAuthorized(epoch);
+    await _storage.write(key: 'vault_decoy_pin_hash', value: next);
+    try {
+      _ensureEpochAuthorized(epoch);
+    } catch (_) {
+      await _restoreStorageValue('vault_decoy_pin_hash', previous);
+      rethrow;
+    }
+  }
+
+  static Future<void> _restoreStorageValue(String key, String? value) async {
+    if (value == null) {
+      await _storage.delete(key: key);
+    } else {
+      await _storage.write(key: key, value: value);
+    }
   }
 
   static Future<bool> hasPin() async {
@@ -275,95 +395,260 @@ class VaultService {
 
   static Future<Directory> _vaultDir() async {
     final dir = await getApplicationDocumentsDirectory();
-    final vault = Directory('${dir.path}/.vault_files');
-    if (!await vault.exists()) {
-      await vault.create(recursive: true);
-    }
-    return vault;
+    return Directory('${dir.path}/.vault_files');
   }
 
   /// Encrypt and move a file into the vault (runs in background isolate).
   static Future<void> moveToVault(File file) async {
-    final key = await _getKey();
+    final epoch = await _requireAuthorization(VaultOperation.move);
+    final key = await _getKey(epoch);
     final vaultDir = await _vaultDir();
+    _ensureEpochAuthorized(epoch);
+    var createdVaultDir = false;
+    if (!await vaultDir.exists()) {
+      _ensureEpochAuthorized(epoch);
+      await vaultDir.create(recursive: true);
+      createdVaultDir = true;
+      try {
+        _ensureEpochAuthorized(epoch);
+      } catch (_) {
+        if (vaultDir.existsSync() && vaultDir.listSync().isEmpty) {
+          vaultDir.deleteSync();
+        }
+        rethrow;
+      }
+    }
     final filename = file.uri.pathSegments.last;
     final vaultFile = File('${vaultDir.path}/$filename.enc');
+    final stagingFile = File(
+      '${vaultDir.path}/.vault_encrypt_${DateTime.now().microsecondsSinceEpoch}_$filename.enc',
+    );
 
-    await compute(_encryptFileIsolate, _EncryptPayload(
-      inputPath: file.path,
-      outputPath: vaultFile.path,
-      keyBytes: key,
-    ));
+    try {
+      await compute(
+        _encryptFileIsolate,
+        _EncryptPayload(
+          inputPath: file.path,
+          outputPath: stagingFile.path,
+          keyBytes: key,
+        ),
+      );
 
-    // Verify vaultFile exists and has non-zero length before deleting source file
-    if (await vaultFile.exists() && (await vaultFile.length()) > 0) {
-      await file.delete();
-      debugPrint('VaultService: encrypted and safely deleted original file: ${file.path} → ${vaultFile.path}');
-    } else {
-      throw Exception('Xác minh tệp mã hóa thất bại. Tệp nguồn được giữ nguyên để tránh mất mát dữ liệu.');
+      final stagingExists = await stagingFile.exists();
+      _ensureEpochAuthorized(epoch);
+      final stagingLength = stagingExists ? await stagingFile.length() : 0;
+      _ensureEpochAuthorized(epoch);
+      if (!stagingExists || stagingLength == 0) {
+        throw Exception(
+          'Xác minh tệp mã hóa thất bại. Tệp nguồn được giữ nguyên để tránh mất mát dữ liệu.',
+        );
+      }
+
+      if (vaultFile.existsSync()) vaultFile.deleteSync();
+      stagingFile.renameSync(vaultFile.path);
+      file.deleteSync();
+      debugPrint(
+        'VaultService: encrypted and safely deleted original file: ${file.path} → ${vaultFile.path}',
+      );
+    } finally {
+      if (stagingFile.existsSync()) stagingFile.deleteSync();
+      if (createdVaultDir && vaultDir.existsSync() && vaultDir.listSync().isEmpty) {
+        vaultDir.deleteSync();
+      }
     }
   }
 
   /// Get all files stored in the vault.
   static Future<List<File>> getVaultFiles() async {
+    final epoch = await _requireAuthorization(VaultOperation.list);
     final vaultDir = await _vaultDir();
-    if (!await vaultDir.exists()) return [];
-    return vaultDir
+    _ensureEpochAuthorized(epoch);
+    final vaultExists = await vaultDir.exists();
+    _ensureEpochAuthorized(epoch);
+    if (!vaultExists) return [];
+    final files = vaultDir
         .listSync()
         .where((e) => e is File && !e.path.endsWith('.nomedia'))
         .map((e) => File(e.path))
         .toList();
+    _ensureEpochAuthorized(epoch);
+    return files;
   }
 
   /// Decrypt and restore a vault file to a public directory (background isolate).
-  static Future<void> restoreFromVault(File vaultFile, Directory publicDir) async {
-    final key = await _getKey();
+  static Future<void> restoreFromVault(
+    File vaultFile,
+    Directory publicDir,
+  ) async {
+    final epoch = await _requireAuthorization(VaultOperation.restore);
+    final key = await _getKey(epoch);
+    _ensureEpochAuthorized(epoch);
     final filename = vaultFile.uri.pathSegments.last.replaceAll('.enc', '');
     final restoredFile = File('${publicDir.path}/$filename');
+    final stagingFile = File(
+      '${publicDir.path}/.vault_restore_${DateTime.now().microsecondsSinceEpoch}_$filename',
+    );
 
     final cacheDir = await getTemporaryDirectory();
-    final tempFile = File('${cacheDir.path}/temp_$filename');
+    _ensureEpochAuthorized(epoch);
+    final tempFile = _vaultPlaintextFile(cacheDir, filename);
 
-    await compute(_decryptFileIsolate, _DecryptPayload(
-      inputPath: vaultFile.path,
-      outputPath: tempFile.path,
-      keyBytes: key,
-    ));
+    try {
+      await compute(
+        _decryptFileIsolate,
+        _DecryptPayload(
+          inputPath: vaultFile.path,
+          outputPath: tempFile.path,
+          keyBytes: key,
+        ),
+      );
 
-    await tempFile.copy(restoredFile.path);
-    await tempFile.delete();
-    await vaultFile.delete();
+      _ensureEpochAuthorized(epoch);
+      await tempFile.copy(stagingFile.path);
+      _ensureEpochAuthorized(epoch);
+
+      if (restoredFile.existsSync()) restoredFile.deleteSync();
+      stagingFile.renameSync(restoredFile.path);
+      vaultFile.deleteSync();
+    } finally {
+      if (tempFile.existsSync()) tempFile.deleteSync();
+      if (stagingFile.existsSync()) stagingFile.deleteSync();
+    }
   }
 
   /// Get a temporary decrypted copy for playback (background isolate).
   static Future<File> getTempDecryptedFile(File vaultFile) async {
-    final key = await _getKey();
+    final epoch = await _requireAuthorization(VaultOperation.play);
+    final key = await _getKey(epoch);
+    _ensureEpochAuthorized(epoch);
     final cacheDir = await getTemporaryDirectory();
+    _ensureEpochAuthorized(epoch);
     final filename = vaultFile.uri.pathSegments.last.replaceAll('.enc', '');
-    final tempFile = File('${cacheDir.path}/temp_$filename');
+    final tempFile = _vaultPlaintextFile(cacheDir, filename);
 
-    await compute(_decryptFileIsolate, _DecryptPayload(
-      inputPath: vaultFile.path,
-      outputPath: tempFile.path,
-      keyBytes: key,
-    ));
+    try {
+      await compute(
+        _decryptFileIsolate,
+        _DecryptPayload(
+          inputPath: vaultFile.path,
+          outputPath: tempFile.path,
+          keyBytes: key,
+        ),
+      );
 
-    return tempFile;
+      _ensureEpochAuthorized(epoch);
+
+      return tempFile;
+    } catch (_) {
+      if (await tempFile.exists()) await tempFile.delete();
+      rethrow;
+    }
   }
 
   /// Decrypt a file (alias for getTempDecryptedFile with dec_ prefix).
   static Future<File> decryptFile(File file) async {
-    final key = await _getKey();
+    final epoch = await _requireAuthorization(VaultOperation.play);
+    final key = await _getKey(epoch);
+    _ensureEpochAuthorized(epoch);
     final cacheDir = await getTemporaryDirectory();
+    _ensureEpochAuthorized(epoch);
     final filename = file.uri.pathSegments.last.replaceAll('.enc', '');
-    final out = File('${cacheDir.path}/dec_$filename');
+    final out = _vaultPlaintextFile(cacheDir, filename);
 
-    await compute(_decryptFileIsolate, _DecryptPayload(
-      inputPath: file.path,
-      outputPath: out.path,
-      keyBytes: key,
-    ));
+    try {
+      await compute(
+        _decryptFileIsolate,
+        _DecryptPayload(
+          inputPath: file.path,
+          outputPath: out.path,
+          keyBytes: key,
+        ),
+      );
 
-    return out;
+      _ensureEpochAuthorized(epoch);
+
+      return out;
+    } catch (_) {
+      if (await out.exists()) await out.delete();
+      rethrow;
+    }
+  }
+
+  static Future<void> deleteFromVault(File vaultFile) async {
+    final epoch = await _requireAuthorization(VaultOperation.delete);
+    _ensureEpochAuthorized(epoch);
+    if (vaultFile.existsSync()) vaultFile.deleteSync();
+  }
+
+  static Future<void> deleteAllVaultFiles() async {
+    final epoch = await _requireAuthorization(VaultOperation.delete);
+    final vaultDir = await _vaultDir();
+    _ensureEpochAuthorized(epoch);
+    final vaultExists = await vaultDir.exists();
+    _ensureEpochAuthorized(epoch);
+    if (!vaultExists) return;
+    for (final entry in vaultDir.listSync()) {
+      if (entry is File && !entry.path.endsWith('.nomedia')) {
+        entry.deleteSync();
+      }
+    }
+  }
+
+  static Future<void> emergencyWipe() async {
+    final epoch = await _requireAuthorization(VaultOperation.delete);
+    const credentialKeys = [
+      _keyStorageKey,
+      _pinSaltKey,
+      'vault_pin_hash',
+      'vault_decoy_pin_hash',
+    ];
+    final previousValues = <String, String?>{};
+    for (final key in credentialKeys) {
+      previousValues[key] = await _storage.read(key: key);
+      _ensureEpochAuthorized(epoch);
+    }
+    final vaultDir = await _vaultDir();
+    _ensureEpochAuthorized(epoch);
+    final vaultExists = await vaultDir.exists();
+    _ensureEpochAuthorized(epoch);
+
+    try {
+      for (final key in credentialKeys) {
+        _ensureEpochAuthorized(epoch);
+        await _storage.delete(key: key);
+        _ensureEpochAuthorized(epoch);
+      }
+
+      if (vaultExists) {
+        _ensureEpochAuthorized(epoch);
+        for (final entry in vaultDir.listSync()) {
+          if (entry is File && !entry.path.endsWith('.nomedia')) {
+            entry.deleteSync();
+          }
+        }
+      }
+    } catch (_) {
+      for (final entry in previousValues.entries) {
+        await _restoreStorageValue(entry.key, entry.value);
+      }
+      rethrow;
+    }
+  }
+
+  static Future<void> clearTemporaryPlaintextFiles() async {
+    final cacheDir = await getTemporaryDirectory();
+    if (!await cacheDir.exists()) return;
+    for (final entry in cacheDir.listSync()) {
+      if (entry is! File) continue;
+      final name = entry.uri.pathSegments.last;
+      if (name.startsWith(_vaultPlaintextPrefix)) {
+        try {
+          await entry.delete();
+        } on FileSystemException {
+          // A player/decrypt isolate may still hold the file; the post-decrypt
+          // authorization check will make a second deletion attempt.
+        }
+      }
+    }
   }
 }

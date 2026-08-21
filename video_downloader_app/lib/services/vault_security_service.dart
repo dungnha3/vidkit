@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_downloader_app/services/vault_service.dart';
 
 /// IMPROVED Vault Security Service
-/// 
+///
 /// NEW FEATURES:
 /// - Biometric authentication (fingerprint, face ID)
 /// - Auto-lock after inactivity
@@ -14,7 +13,6 @@ import 'package:video_downloader_app/services/vault_service.dart';
 /// - Failed attempt tracking
 /// - Emergency wipe after X failed attempts
 class VaultSecurityService {
-
   VaultSecurityService._();
   static VaultSecurityService? _instance;
   static VaultSecurityService get instance {
@@ -23,19 +21,21 @@ class VaultSecurityService {
   }
 
   final LocalAuthentication _localAuth = LocalAuthentication();
-  
+
   // State
   bool _isVaultUnlocked = false;
   DateTime? _lastActivity;
   int _failedAttempts = 0;
   bool _biometricEnabled = false;
   DateTime? _lockoutUntil; // Progressive lockout timestamp
+  VoidCallback? _onAutoLock;
 
   // Configuration
   static const int autoLockMinutes = 5;
   static const int maxFailedAttempts = 5;
-  static const int lockoutAfterAttempts = 3;  // Start cooldown after 3 wrong PINs
-  static const int lockoutSeconds = 30;        // 30s cooldown per excess attempt
+  static const int lockoutAfterAttempts =
+      3; // Start cooldown after 3 wrong PINs
+  static const int lockoutSeconds = 30; // 30s cooldown per excess attempt
   static const String _biometricEnabledKey = 'vault_biometric_enabled';
   static const String _failedAttemptsKey = 'vault_failed_attempts';
 
@@ -73,7 +73,7 @@ class VaultSecurityService {
       }
 
       final availableBiometrics = await _localAuth.getAvailableBiometrics();
-      
+
       if (availableBiometrics.contains(BiometricType.face)) {
         return BiometricSupport.face;
       } else if (availableBiometrics.contains(BiometricType.fingerprint)) {
@@ -89,24 +89,16 @@ class VaultSecurityService {
     }
   }
 
-  /// Authenticate with biometrics
-  Future<bool> authenticateWithBiometrics() async {
+  /// Verify biometrics without mutating the unlocked session.
+  Future<bool> verifyBiometrics() async {
     try {
-      final isAuthenticated = await _localAuth.authenticate(
+      return await _localAuth.authenticate(
         localizedReason: 'Authenticate to access Secure Vault',
         options: const AuthenticationOptions(
           stickyAuth: true,
           biometricOnly: true,
         ),
       );
-
-      if (isAuthenticated) {
-        _onSuccessfulAuthentication();
-      } else {
-        _onFailedAuthentication();
-      }
-
-      return isAuthenticated;
     } on PlatformException catch (e) {
       debugPrint('Biometric authentication error: $e');
       return false;
@@ -127,33 +119,17 @@ class VaultSecurityService {
   // PIN AUTHENTICATION (EXISTING + IMPROVED)
   // ==========================================
 
-  Future<bool> authenticateWithPin(String pin, bool isDecoyPin) async {
-    // Validate PIN
-    // In real implementation, this would check against stored hashed PIN
-    final isValid = await _validatePin(pin, isDecoyPin);
-
-    if (isValid) {
-      _onSuccessfulAuthentication();
-    } else {
-      _onFailedAuthentication();
-    }
-
-    return isValid;
-  }
-
-  Future<bool> _validatePin(String pin, bool isDecoyPin) async {
-    if (isDecoyPin) {
-      return VaultService.verifyDecoyPin(pin);
-    } else {
-      return VaultService.verifyPin(pin);
-    }
+  Future<VaultPinMatch> verifyPinMatch(String pin) async {
+    if (await VaultService.verifyPin(pin)) return VaultPinMatch.real;
+    if (await VaultService.verifyDecoyPin(pin)) return VaultPinMatch.decoy;
+    return VaultPinMatch.none;
   }
 
   // ==========================================
   // AUTHENTICATION CALLBACKS
   // ==========================================
 
-  void _onSuccessfulAuthentication() {
+  void acceptSuccessfulAuthentication() {
     _isVaultUnlocked = true;
     _lastActivity = DateTime.now();
     _failedAttempts = 0;
@@ -161,14 +137,21 @@ class VaultSecurityService {
     debugPrint('✅ Vault unlocked');
   }
 
-  void _onFailedAuthentication() {
+  void recordDecoyAuthentication() {
+    resetFailedAttempts();
+  }
+
+  void recordFailedAuthentication() {
     _failedAttempts++;
     _saveFailedAttempts();
-    debugPrint('❌ Authentication failed (attempts: $_failedAttempts/$maxFailedAttempts)');
+    debugPrint(
+      '❌ Authentication failed (attempts: $_failedAttempts/$maxFailedAttempts)',
+    );
 
     // Progressive lockout: start cooldown after lockoutAfterAttempts
     if (_failedAttempts >= lockoutAfterAttempts) {
-      final cooldownSeconds = (_failedAttempts - lockoutAfterAttempts + 1) * lockoutSeconds;
+      final cooldownSeconds =
+          (_failedAttempts - lockoutAfterAttempts + 1) * lockoutSeconds;
       _lockoutUntil = DateTime.now().add(Duration(seconds: cooldownSeconds));
       debugPrint('⏳ Vault locked out for ${cooldownSeconds}s');
     }
@@ -176,7 +159,9 @@ class VaultSecurityService {
     // At maxFailedAttempts: signal UI to show emergency wipe confirmation
     // Wipe does NOT fire automatically — requires confirmEmergencyWipe() from UI
     if (_failedAttempts >= maxFailedAttempts) {
-      debugPrint('⚠️ Max failed attempts reached — UI should offer emergency wipe confirmation');
+      debugPrint(
+        '⚠️ Max failed attempts reached — UI should offer emergency wipe confirmation',
+      );
     }
   }
 
@@ -228,8 +213,15 @@ class VaultSecurityService {
 
     final inactivityDuration = DateTime.now().difference(_lastActivity!);
     if (inactivityDuration.inMinutes >= autoLockMinutes) {
-      lockVault();
-      debugPrint('🔒 Vault auto-locked after $autoLockMinutes minutes of inactivity');
+      final onAutoLock = _onAutoLock;
+      if (onAutoLock != null) {
+        onAutoLock();
+      } else {
+        lockVault();
+      }
+      debugPrint(
+        '🔒 Vault auto-locked after $autoLockMinutes minutes of inactivity',
+      );
     }
   }
 
@@ -242,9 +234,14 @@ class VaultSecurityService {
 
   /// Manually lock the vault
   void lockVault() {
+    if (!_isVaultUnlocked && _lastActivity == null) return;
     _isVaultUnlocked = false;
     _lastActivity = null;
     debugPrint('🔒 Vault locked');
+  }
+
+  void setAutoLockCallback(VoidCallback onAutoLock) {
+    _onAutoLock = onAutoLock;
   }
 
   bool get isVaultUnlocked => _isVaultUnlocked;
@@ -293,36 +290,29 @@ class VaultSecurityService {
 
   /// Call this ONLY after showing a confirmation dialog to the user.
   /// Deletes all vault files and resets keys. This is irreversible.
-  Future<void> confirmEmergencyWipe() async {
+  Future<bool> confirmEmergencyWipe() async {
     debugPrint('⚠️ Emergency wipe confirmed by user — wiping vault');
     try {
-      // 1. Delete all vault files
-      final files = await VaultService.getVaultFiles();
-      for (final file in files) {
-        if (await file.exists()) {
-          await file.delete();
-        }
-      }
-
-      // 2. Delete encryption keys and PIN hashes from secure storage
-      const storage = FlutterSecureStorage(
-        aOptions: AndroidOptions(encryptedSharedPreferences: true),
-      );
-      await storage.delete(key: 'vault_encryption_key_v3');
-      await storage.delete(key: 'vault_pin_salt_v1');
-      await storage.delete(key: 'vault_pin_hash');
-      await storage.delete(key: 'vault_decoy_pin_hash');
+      // Delete files and credentials as one epoch-checked service operation.
+      await VaultService.emergencyWipe();
 
       // 3. Reset counters
       resetFailedAttempts();
       _lockoutUntil = null;
 
       // 4. Lock vault
-      lockVault();
+      final onAutoLock = _onAutoLock;
+      if (onAutoLock != null) {
+        onAutoLock();
+      } else {
+        lockVault();
+      }
 
       debugPrint('⚠️ Emergency wipe completed — vault reset to factory state');
+      return true;
     } catch (e) {
       debugPrint('Error during emergency wipe: $e');
+      return false;
     }
   }
 
@@ -356,7 +346,6 @@ class VaultSecurityService {
     }
 
     return '🔒 Vault is locked';
-
   }
 
   String getBiometricTypeString(BiometricSupport support) {
@@ -377,54 +366,6 @@ class VaultSecurityService {
 // ENUMS
 // ==========================================
 
-enum BiometricSupport {
-  notSupported,
-  fingerprint,
-  face,
-  strong,
-}
+enum BiometricSupport { notSupported, fingerprint, face, strong }
 
-// ==========================================
-// VAULT SCREEN WITH AUTO-LOCK OBSERVER
-// ==========================================
-
-/// Mixin to add auto-lock observer to vault screens
-mixin VaultAutoLockObserver<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
-  final VaultSecurityService _vaultSecurity = VaultSecurityService.instance;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _vaultSecurity.enableScreenshotBlocking();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _vaultSecurity.disableScreenshotBlocking();
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
-      // Lock vault when app goes to background
-      _vaultSecurity.lockVault();
-    } else if (state == AppLifecycleState.resumed) {
-      // Re-authenticate when app returns to foreground
-      if (!_vaultSecurity.isVaultUnlocked) {
-        _promptReAuthentication();
-      }
-    }
-  }
-
-  void _promptReAuthentication() {
-    // Subclasses should implement this to show authentication dialog
-  }
-
-  /// Call this on every user interaction in vault screens
-  void onUserInteraction() {
-    _vaultSecurity.updateActivity();
-  }
-}
+enum VaultPinMatch { real, decoy, none }
