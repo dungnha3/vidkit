@@ -1140,7 +1140,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     // Interception supplies a URL only; the rest of this metadata is unknown.
     final baseFormat = ExtractFormat(
       url: url,
-      ext: _extensionFromUrl(url) ?? 'unknown',
+      ext: 'unknown',
       quality: 'unknown',
       size: null,
     );
@@ -1163,12 +1163,6 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
         ),
       ),
     );
-  }
-
-  String? _extensionFromUrl(String url) {
-    final path = Uri.tryParse(url)?.path ?? '';
-    final extension = path.split('.').last.trim();
-    return path.contains('.') && extension.isNotEmpty ? extension : null;
   }
 
   Widget _buildDownloadOptionTile(
