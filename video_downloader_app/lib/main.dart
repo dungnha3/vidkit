@@ -16,6 +16,7 @@ import 'package:video_downloader_app/config/env_config.dart';
 import 'package:video_downloader_app/features/browser/providers/adblock_provider.dart';
 import 'package:video_downloader_app/firebase_options.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
+import 'package:video_downloader_app/services/analytics_service.dart';
 import 'package:video_downloader_app/services/vault_security_service.dart';
 import 'package:video_downloader_app/services/notification_service.dart';
 import 'package:workmanager/workmanager.dart';
@@ -109,6 +110,8 @@ Future<void> main() async {
           ? ReCaptchaV3Provider(EnvConfig.instance.recaptchaV3SiteKey)
           : null,
     );
+
+    await AnalyticsService.instance.initialize();
 
     if (!kIsWeb) {
       FlutterError.onError =

@@ -1,7 +1,6 @@
 # 📥 VidShield: Video Downloader & Vault
 
 [![CI/CD](https://github.com/dmluc/videodowload/actions/workflows/pr_checks.yaml/badge.svg)](https://github.com/dmluc/videodowload/actions)
-[![Test Suite](https://img.shields.io/badge/VGV_Test_Suite-100%25_Passed-brightgreen.svg)](https://github.com/dmluc/videodowload/actions)
 [![Architecture](https://img.shields.io/badge/Architecture-Pure_Client_Flutter-blue.svg)](https://flutter.dev)
 
 A highly optimized, zero-infrastructure cost, privacy-first Video Downloader application built with **Flutter (Riverpod v3)**. It features an integrated Ad-blocking browser, multi-threaded background downloads, and a highly secure AES-256-GCM encrypted Private Vault.
@@ -26,7 +25,7 @@ A highly optimized, zero-infrastructure cost, privacy-first Video Downloader app
 This project strictly follows the **Very Good Ventures (VGV) Architecture** principles:
 - **State Management**: Riverpod v3 (Notifier/AsyncNotifier).
 - **Separation of Concerns**: UI, Providers, Services, and Notifiers are strictly decoupled.
-- **100% Automated Testing Suite**: 43/43 Unit & Widget Tests passed using `test/helpers/pump_app.dart` and `mocktail`.
+- **Automated verification**: static analysis and the test suite are run by CI; current results must be read from the CI badge rather than treated as a permanent claim.
 - **Zero Server Infrastructure Fee**: 100% client-side processing with no application server to host ($0/month).
 - **CI/CD Pipeline**: GitHub Actions auto-verify `dart analyze`, `flutter test`, and release APK/AAB bundles.
 
@@ -47,6 +46,8 @@ This project strictly follows the **Very Good Ventures (VGV) Architecture** prin
 ---
 
 ## 🚀 Getting Started
+
+The supported release targets are Android and iOS. Desktop and web folders are retained for Flutter tooling and development experiments, but are not production-supported targets.
 
 ### Prerequisites
 - Flutter SDK (stable channel)

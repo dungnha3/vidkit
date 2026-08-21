@@ -7,11 +7,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum AnalyticsConsent { unknown, granted, denied }
+
 /// Analytics & Remote Config Service
-/// 
+///
 /// Centralized analytics tracking with Remote Config for A/B testing
 class AnalyticsService {
-
   AnalyticsService._();
   static AnalyticsService? _instance;
   static AnalyticsService get instance {
@@ -24,22 +25,25 @@ class AnalyticsService {
   final FirebaseCrashlytics _crashlytics = FirebaseCrashlytics.instance;
 
   bool _initialized = false;
-  bool _analyticsEnabled = true;
+  AnalyticsConsent _consent = AnalyticsConsent.unknown;
 
   // ==========================================
   // INITIALIZATION
   // ==========================================
 
-  bool get analyticsEnabled => _analyticsEnabled;
+  bool get analyticsEnabled => _consent == AnalyticsConsent.granted;
+  AnalyticsConsent get consent => _consent;
 
   Future<void> setAnalyticsEnabled(bool enabled) async {
-    _analyticsEnabled = enabled;
+    _consent = enabled ? AnalyticsConsent.granted : AnalyticsConsent.denied;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('analytics_enabled', enabled);
+      await prefs.setString('analytics_consent', _consent.name);
       await _analytics.setAnalyticsCollectionEnabled(enabled);
       await _crashlytics.setCrashlyticsCollectionEnabled(enabled);
-      debugPrint('📊 Analytics/Crashlytics collection collection status set to: $enabled');
+      debugPrint(
+        '📊 Analytics/Crashlytics collection collection status set to: $enabled',
+      );
     } catch (e) {
       debugPrint('Failed to set analytics enabled: $e');
     }
@@ -52,18 +56,24 @@ class AnalyticsService {
       // Load preference
       try {
         final prefs = await SharedPreferences.getInstance();
-        _analyticsEnabled = prefs.getBool('analytics_enabled') ?? true;
+        final saved = prefs.getString('analytics_consent');
+        _consent = AnalyticsConsent.values.firstWhere(
+          (value) => value.name == saved,
+          orElse: () => AnalyticsConsent.unknown,
+        );
       } catch (_) {
-        _analyticsEnabled = true;
+        _consent = AnalyticsConsent.unknown;
       }
 
       // Configure Remote Config
-      await _remoteConfig.setConfigSettings(RemoteConfigSettings(
-        fetchTimeout: const Duration(seconds: 10),
-        minimumFetchInterval: kDebugMode 
-            ? Duration.zero 
-            : const Duration(hours: 1),
-      ));
+      await _remoteConfig.setConfigSettings(
+        RemoteConfigSettings(
+          fetchTimeout: const Duration(seconds: 10),
+          minimumFetchInterval: kDebugMode
+              ? Duration.zero
+              : const Duration(hours: 1),
+        ),
+      );
 
       // Set defaults
       await _setDefaults();
@@ -72,11 +82,13 @@ class AnalyticsService {
       await _remoteConfig.fetchAndActivate();
 
       // Enable analytics & crashlytics collection based on user pref
-      await _analytics.setAnalyticsCollectionEnabled(_analyticsEnabled);
-      await _crashlytics.setCrashlyticsCollectionEnabled(_analyticsEnabled);
+      await _analytics.setAnalyticsCollectionEnabled(analyticsEnabled);
+      await _crashlytics.setCrashlyticsCollectionEnabled(analyticsEnabled);
 
       _initialized = true;
-      debugPrint('✅ Analytics & Remote Config initialized (Enabled: $_analyticsEnabled)');
+      debugPrint(
+        '✅ Analytics & Remote Config initialized (Consent: ${_consent.name})',
+      );
     } catch (e) {
       debugPrint('❌ Analytics init error: $e');
     }
@@ -88,24 +100,24 @@ class AnalyticsService {
       'ad_interstitial_interval_min': 10,
       'ad_max_per_session': 3,
       'ad_show_after_download': true,
-      
+
       // Free trial
       'free_trial_days': 7,
       'free_trial_enabled': true,
-      
+
       // Feature flags
       'enable_batch_grabber': true,
       'enable_cloud_sync': false,
       'enable_advanced_player': true,
-      
+
       // Monetization
       'referral_reward_days': 30,
       'lifetime_price_vnd': 599000,
-      
+
       // UI experiments
       'onboarding_version': 'v2',
       'show_quality_selector': true,
-      
+
       // Legal
       'youtube_blocked': true,
       'copyright_notice_required': true,
@@ -119,17 +131,15 @@ class AnalyticsService {
   // ==========================================
 
   /// Track onboarding funnel
-  Future<void> trackOnboardingStep(String step, {Map<String, dynamic>? parameters}) async {
-    await _logEvent('onboarding_step', {
-      'step': step,
-      ...?parameters,
-    });
+  Future<void> trackOnboardingStep(
+    String step, {
+    Map<String, dynamic>? parameters,
+  }) async {
+    await _logEvent('onboarding_step', {'step': step, ...?parameters});
   }
 
   Future<void> trackOnboardingCompleted({bool trialStarted = false}) async {
-    await _logEvent('onboarding_completed', {
-      'trial_started': trialStarted,
-    });
+    await _logEvent('onboarding_completed', {'trial_started': trialStarted});
   }
 
   /// Track download events
@@ -164,7 +174,8 @@ class AnalyticsService {
   Future<void> trackDownloadFailed({
     required String url,
     required String error,
-    required String errorCategory, // network, server, notfound, permission, unsupported
+    required String
+    errorCategory, // network, server, notfound, permission, unsupported
   }) async {
     await _logEvent('download_failed', {
       'error_category': errorCategory,
@@ -177,10 +188,7 @@ class AnalyticsService {
     required String trigger, // vault, quality, batch, ad_limit
     required String plan, // monthly, yearly, lifetime
   }) async {
-    await _logEvent('upgrade_prompt_shown', {
-      'trigger': trigger,
-      'plan': plan,
-    });
+    await _logEvent('upgrade_prompt_shown', {'trigger': trigger, 'plan': plan});
   }
 
   Future<void> trackUpgradeCompleted({
@@ -198,9 +206,7 @@ class AnalyticsService {
   }
 
   Future<void> trackTrialActivated({String? source}) async {
-    await _logEvent('trial_activated', {
-      'source': source ?? 'onboarding',
-    });
+    await _logEvent('trial_activated', {'source': source ?? 'onboarding'});
   }
 
   Future<void> trackTrialExpired() async {
@@ -208,11 +214,11 @@ class AnalyticsService {
   }
 
   /// Track feature usage
-  Future<void> trackFeatureUsed(String feature, {Map<String, dynamic>? parameters}) async {
-    await _logEvent('feature_used', {
-      'feature': feature,
-      ...?parameters,
-    });
+  Future<void> trackFeatureUsed(
+    String feature, {
+    Map<String, dynamic>? parameters,
+  }) async {
+    await _logEvent('feature_used', {'feature': feature, ...?parameters});
   }
 
   /// Track ad events
@@ -232,7 +238,10 @@ class AnalyticsService {
   }
 
   /// Track share events
-  Future<void> trackShare({required String contentType, required String destination}) async {
+  Future<void> trackShare({
+    required String contentType,
+    required String destination,
+  }) async {
     await _logEvent('content_shared', {
       'content_type': contentType, // video, url, multiple
       'destination': destination, // whatsapp, telegram, system
@@ -253,13 +262,17 @@ class AnalyticsService {
   }
 
   /// Track errors
-  Future<void> trackError(String error, {String? context, bool fatal = false}) async {
+  Future<void> trackError(
+    String error, {
+    String? context,
+    bool fatal = false,
+  }) async {
     await _logEvent('app_error', {
       'error': error.substring(0, error.length.clamp(0, 100)),
       'context': context ?? 'unknown',
       'fatal': fatal,
     });
-    
+
     if (fatal) {
       await _crashlytics.recordError(
         Exception(error),
@@ -283,22 +296,40 @@ class AnalyticsService {
     int? daysSinceInstall,
   }) async {
     if (subscriptionStatus != null) {
-      await _analytics.setUserProperty(name: 'subscription_status', value: subscriptionStatus);
+      await _analytics.setUserProperty(
+        name: 'subscription_status',
+        value: subscriptionStatus,
+      );
     }
     if (downloadCount != null) {
-      await _analytics.setUserProperty(name: 'download_count', value: downloadCount.toString());
+      await _analytics.setUserProperty(
+        name: 'download_count',
+        value: downloadCount.toString(),
+      );
     }
     if (totalFileSizeMB != null) {
-      await _analytics.setUserProperty(name: 'total_size_mb', value: totalFileSizeMB.toString());
+      await _analytics.setUserProperty(
+        name: 'total_size_mb',
+        value: totalFileSizeMB.toString(),
+      );
     }
     if (preferredQuality != null) {
-      await _analytics.setUserProperty(name: 'preferred_quality', value: preferredQuality);
+      await _analytics.setUserProperty(
+        name: 'preferred_quality',
+        value: preferredQuality,
+      );
     }
     if (hasVault != null) {
-      await _analytics.setUserProperty(name: 'has_vault', value: hasVault.toString());
+      await _analytics.setUserProperty(
+        name: 'has_vault',
+        value: hasVault.toString(),
+      );
     }
     if (daysSinceInstall != null) {
-      await _analytics.setUserProperty(name: 'days_since_install', value: daysSinceInstall.toString());
+      await _analytics.setUserProperty(
+        name: 'days_since_install',
+        value: daysSinceInstall.toString(),
+      );
     }
   }
 
@@ -333,9 +364,11 @@ class AnalyticsService {
   }
 
   // Ad config getters
-  int get interstitialIntervalMin => getValue('ad_interstitial_interval_min', 10);
+  int get interstitialIntervalMin =>
+      getValue('ad_interstitial_interval_min', 10);
   int get maxInterstitialsPerSession => getValue('ad_max_per_session', 3);
-  bool get showInterstitialAfterDownload => getValue('ad_show_after_download', true);
+  bool get showInterstitialAfterDownload =>
+      getValue('ad_show_after_download', true);
 
   // Trial config
   int get freeTrialDays => getValue('free_trial_days', 7);
@@ -352,7 +385,8 @@ class AnalyticsService {
 
   // Legal
   bool get youtubeBlocked => getValue('youtube_blocked', true);
-  bool get copyrightNoticeRequired => getValue('copyright_notice_required', true);
+  bool get copyrightNoticeRequired =>
+      getValue('copyright_notice_required', true);
 
   // ==========================================
   // A/B TEST HELPERS
@@ -362,7 +396,10 @@ class AnalyticsService {
   bool get showQualitySelector => getValue('show_quality_selector', true);
 
   /// Get experiment variant
-  String getExperimentVariant(String experimentName, {String defaultVariant = 'control'}) {
+  String getExperimentVariant(
+    String experimentName, {
+    String defaultVariant = 'control',
+  }) {
     return getValue('${experimentName}_variant', defaultVariant);
   }
 
@@ -375,9 +412,12 @@ class AnalyticsService {
   // PRIVATE HELPERS
   // ==========================================
 
-  Future<void> _logEvent(String name, [Map<String, dynamic> parameters = const {}]) async {
-    if (!_analyticsEnabled || !_initialized) return;
-    
+  Future<void> _logEvent(
+    String name, [
+    Map<String, dynamic> parameters = const {},
+  ]) async {
+    if (!analyticsEnabled || !_initialized) return;
+
     try {
       await _analytics.logEvent(
         name: name,
@@ -407,7 +447,7 @@ class AnalyticsService {
 
   void printConfig() {
     if (!kDebugMode) return;
-    
+
     debugPrint('''
 📊 Remote Config Values:
   - interstitial_interval_min: $interstitialIntervalMin

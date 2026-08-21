@@ -13,11 +13,13 @@ class OnboardingScreen extends ConsumerStatefulWidget {
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with TickerProviderStateMixin {
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
+    with TickerProviderStateMixin {
   final PageController _pageController = PageController();
   int _currentPage = 0;
   bool _agreedToTerms = true;
-  
+  bool _shareDiagnostics = false;
+
   late AnimationController _bgAnimationController;
 
   @override
@@ -74,6 +76,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with Ticker
       return;
     }
 
+    await ref.read(analyticsEnabledProvider.notifier).toggle(_shareDiagnostics);
     await ref.read(onboardingCompletedProvider.notifier).setCompleted(true);
     if (mounted) {
       Navigator.of(context).pushReplacement(
@@ -91,10 +94,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with Ticker
       body: Stack(
         children: [
           // Static Solid Background
-          Container(
-            color: Theme.of(context).scaffoldBackgroundColor,
-          ),
-          
+          Container(color: Theme.of(context).scaffoldBackgroundColor),
+
           SafeArea(
             child: Column(
               children: [
@@ -109,10 +110,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with Ticker
                     },
                   ),
                 ),
-                
+
                 // Bottom Controls
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24.0,
+                    vertical: 24.0,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -129,33 +133,47 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with Ticker
                             decoration: BoxDecoration(
                               color: _currentPage == index
                                   ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                                  : Theme.of(context).colorScheme.primary
+                                        .withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 32),
-                      
+
                       // Terms Agreement (Only on last page if not tutorial)
-                      if (!widget.isTutorialOnly && _currentPage == slides.length - 1)
+                      if (!widget.isTutorialOnly &&
+                          _currentPage == slides.length - 1)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 16),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          child: Column(
                             children: [
-                              Checkbox(
-                                value: _agreedToTerms,
-                                onChanged: (val) => setState(() => _agreedToTerms = val ?? false),
-                                activeColor: Theme.of(context).colorScheme.primary,
-                              ),
-                              Flexible(
-                                child: Text(
-                                  AppLocalizations.of(context)!.onboardingTermsAgree,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
+                              Row(
+                                children: [
+                                  Checkbox(
+                                    value: _agreedToTerms,
+                                    onChanged: (val) => setState(
+                                      () => _agreedToTerms = val ?? false,
+                                    ),
                                   ),
+                                  Flexible(
+                                    child: Text(
+                                      AppLocalizations.of(
+                                        context,
+                                      )!.onboardingTermsAgree,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: _shareDiagnostics,
+                                onChanged: (value) =>
+                                    setState(() => _shareDiagnostics = value),
+                                title: const Text('Chia sẻ dữ liệu chẩn đoán'),
+                                subtitle: const Text(
+                                  'Tùy chọn; có thể thay đổi trong Cài đặt.',
                                 ),
                               ),
                             ],
@@ -178,21 +196,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with Ticker
                             }
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            foregroundColor: Theme.of(context).scaffoldBackgroundColor,
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.primary,
+                            foregroundColor: Theme.of(
+                              context,
+                            ).scaffoldBackgroundColor,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
                           ),
                           child: Text(
-                                  _currentPage == slides.length - 1
-                                      ? "Bắt đầu"
-                                      : "Tiếp tục",
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                            _currentPage == slides.length - 1
+                                ? "Bắt đầu"
+                                : "Tiếp tục",
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ),
                       // Removed "Continue with Free Version" button
@@ -222,10 +244,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with Ticker
                 width: 160,
                 height: 160,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.5),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.surface.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.1),
                     width: 1.5,
                   ),
                 ),
@@ -256,7 +282,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> with Ticker
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 16,
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.7),
               height: 1.5,
             ),
           ),
