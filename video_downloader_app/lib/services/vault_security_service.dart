@@ -38,6 +38,7 @@ class VaultSecurityService {
   static const int lockoutSeconds = 30; // 30s cooldown per excess attempt
   static const String _biometricEnabledKey = 'vault_biometric_enabled';
   static const String _failedAttemptsKey = 'vault_failed_attempts';
+  static const String _lockoutUntilKey = 'vault_lockout_until_epoch_ms';
 
   // ==========================================
   // INITIALIZATION
@@ -53,6 +54,13 @@ class VaultSecurityService {
       final prefs = await SharedPreferences.getInstance();
       _biometricEnabled = prefs.getBool(_biometricEnabledKey) ?? false;
       _failedAttempts = prefs.getInt(_failedAttemptsKey) ?? 0;
+      final lockoutEpochMs = prefs.getInt(_lockoutUntilKey);
+      _lockoutUntil = lockoutEpochMs == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              lockoutEpochMs,
+              isUtc: true,
+            ).toLocal();
     } catch (e) {
       debugPrint('Failed to load vault settings: $e');
     }
@@ -133,6 +141,7 @@ class VaultSecurityService {
     _isVaultUnlocked = true;
     _lastActivity = DateTime.now();
     _failedAttempts = 0;
+    _lockoutUntil = null;
     _saveFailedAttempts();
     debugPrint('✅ Vault unlocked');
   }
@@ -153,6 +162,7 @@ class VaultSecurityService {
       final cooldownSeconds =
           (_failedAttempts - lockoutAfterAttempts + 1) * lockoutSeconds;
       _lockoutUntil = DateTime.now().add(Duration(seconds: cooldownSeconds));
+      _saveFailedAttempts();
       debugPrint('⏳ Vault locked out for ${cooldownSeconds}s');
     }
 
@@ -169,6 +179,15 @@ class VaultSecurityService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_failedAttemptsKey, _failedAttempts);
+      final lockoutUntil = _lockoutUntil;
+      if (lockoutUntil == null) {
+        await prefs.remove(_lockoutUntilKey);
+      } else {
+        await prefs.setInt(
+          _lockoutUntilKey,
+          lockoutUntil.toUtc().millisecondsSinceEpoch,
+        );
+      }
     } catch (e) {
       debugPrint('Failed to save failed attempts: $e');
     }
@@ -326,6 +345,7 @@ class VaultSecurityService {
 
   void resetFailedAttempts() {
     _failedAttempts = 0;
+    _lockoutUntil = null;
     _saveFailedAttempts();
   }
 

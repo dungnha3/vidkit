@@ -181,6 +181,8 @@ class VaultService {
   static const _keyStorageKey =
       'vault_encryption_key_v3'; // bumped version → forces new key
   static const _pinSaltKey = 'vault_pin_salt_v1'; // per-install random salt
+  static const _pinVerifierVersion = 'v2';
+  static const _pinKdfIterations = 210000;
   static const _vaultPlaintextPrefix = 'vault_plain_';
   static VaultAuthorizationGuard? _authorizationGuard;
   static int Function()? _currentEpoch;
@@ -268,7 +270,7 @@ class VaultService {
   }
 
   // ==========================================
-  // PIN HASHING  (SHA-256 with per-install random salt)
+  // PIN VERIFICATION (PBKDF2-HMAC-SHA256 with legacy migration)
   // ==========================================
 
   /// Get or generate per-install random salt (stored in secure storage).
@@ -295,8 +297,28 @@ class VaultService {
 
   static Future<String> _hashPin(String pin, [int? epoch]) async {
     final salt = await _getPinSalt(epoch);
-    final bytes = utf8.encode(pin + salt);
-    return sha256.convert(bytes).toString();
+    final derivator = pc.PBKDF2KeyDerivator(pc.HMac(pc.SHA256Digest(), 64))
+      ..init(pc.Pbkdf2Parameters(base64.decode(salt), _pinKdfIterations, 32));
+    final derived = derivator.process(Uint8List.fromList(utf8.encode(pin)));
+    return '$_pinVerifierVersion\$$_pinKdfIterations\$${base64.encode(derived)}';
+  }
+
+  static Future<bool> _verifyStoredPin(
+    String pin,
+    String stored,
+    String storageKey,
+  ) async {
+    if (stored.startsWith('$_pinVerifierVersion\$')) {
+      return _constantTimeCompare(await _hashPin(pin), stored);
+    }
+
+    final salt = await _getPinSalt();
+    final legacy = sha256.convert(utf8.encode(pin + salt)).toString();
+    if (!_constantTimeCompare(legacy, stored)) return false;
+
+    // Successful legacy authentication is the only migration authority.
+    await _storage.write(key: storageKey, value: await _hashPin(pin));
+    return true;
   }
 
   // ==========================================
@@ -331,13 +353,13 @@ class VaultService {
   static Future<bool> verifyPin(String pin) async {
     final stored = await _storage.read(key: 'vault_pin_hash');
     if (stored == null) return pin.isEmpty;
-    return _constantTimeCompare(await _hashPin(pin), stored);
+    return _verifyStoredPin(pin, stored, 'vault_pin_hash');
   }
 
   static Future<bool> verifyDecoyPin(String pin) async {
     final stored = await _storage.read(key: 'vault_decoy_pin_hash');
     if (stored == null) return false;
-    return _constantTimeCompare(await _hashPin(pin), stored);
+    return _verifyStoredPin(pin, stored, 'vault_decoy_pin_hash');
   }
 
   static Future<void> setPin(String pin) async {
@@ -452,7 +474,9 @@ class VaultService {
       );
     } finally {
       if (stagingFile.existsSync()) stagingFile.deleteSync();
-      if (createdVaultDir && vaultDir.existsSync() && vaultDir.listSync().isEmpty) {
+      if (createdVaultDir &&
+          vaultDir.existsSync() &&
+          vaultDir.listSync().isEmpty) {
         vaultDir.deleteSync();
       }
     }
