@@ -106,10 +106,6 @@ class AnalyticsService {
       'onboarding_version': 'v2',
       'show_quality_selector': true,
       
-      // Backend
-      'backend_api_url': 'https://api.videodownload.app',
-      'extraction_timeout_sec': 15,
-      
       // Legal
       'youtube_blocked': true,
       'copyright_notice_required': true,
@@ -354,10 +350,6 @@ class AnalyticsService {
   int get referralRewardDays => getValue('referral_reward_days', 30);
   int get lifetimePriceVND => getValue('lifetime_price_vnd', 599000);
 
-  // Backend
-  String get backendApiUrl => getValue('backend_api_url', 'https://api.videodownload.app');
-  int get extractionTimeoutSec => getValue('extraction_timeout_sec', 15);
-
   // Legal
   bool get youtubeBlocked => getValue('youtube_blocked', true);
   bool get copyrightNoticeRequired => getValue('copyright_notice_required', true);
@@ -422,7 +414,6 @@ class AnalyticsService {
   - free_trial_days: $freeTrialDays
   - enable_batch_grabber: $enableBatchGrabber
   - onboarding_version: $onboardingVersion
-  - backend_api_url: $backendApiUrl
 ''');
   }
 }

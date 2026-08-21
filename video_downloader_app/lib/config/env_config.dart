@@ -121,19 +121,6 @@ class EnvConfig {
   }
 
   // ==========================================
-  // BACKEND API
-  // ==========================================
-
-  String getBackendBaseUrl() {
-    if (isProduction) {
-      return 'https://api.videodownload.app';
-    } else if (isStaging) {
-      return 'https://staging-api.videodownload.app';
-    }
-    return 'http://10.0.2.2:3000'; // Local development (Android emulator)
-  }
-
-  // ==========================================
   // FIREBASE CONFIGURATION
   // ==========================================
 
@@ -170,10 +157,8 @@ class EnvConfig {
 📱 Environment: $environment
 🔧 Development: $isDevelopment
 📱 Test Ads: $useTestAds
-🔗 Backend: ${getBackendBaseUrl()}
 📊 Analytics: $enableAnalytics
 💥 Crashlytics: $enableCrashlytics
     ''');
   }
 }
-
