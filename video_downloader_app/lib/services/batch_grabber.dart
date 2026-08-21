@@ -1,9 +1,9 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:video_downloader_app/core/security/network_destination_policy.dart';
 
 enum MediaType { video, audio, image }
 
 class MediaItem {
-
   const MediaItem({required this.url, required this.type});
   final String url;
   final MediaType type;
@@ -37,10 +37,20 @@ class BatchGrabber {
 })()
 ''';
 
-  static const _imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+  static const _imageExtensions = [
+    '.jpg',
+    '.jpeg',
+    '.png',
+    '.gif',
+    '.webp',
+    '.bmp',
+    '.svg',
+  ];
 
   /// Runs the scan script in [controller]'s page and returns parsed media.
-  static Future<List<MediaItem>> scanPage(InAppWebViewController controller) async {
+  static Future<List<MediaItem>> scanPage(
+    InAppWebViewController controller,
+  ) async {
     final raw = await controller.evaluateJavascript(source: _scanScript);
     return parseResults(raw);
   }
@@ -55,6 +65,11 @@ class BatchGrabber {
       final url = entry['url'];
       if (url is! String || url.isEmpty) continue;
       if (url.startsWith('blob:') || url.startsWith('data:')) continue;
+      final uri = Uri.tryParse(url);
+      if (uri == null ||
+          !NetworkDestinationPolicy.isSyntacticallyAllowed(uri)) {
+        continue;
+      }
       if (!seen.add(url)) continue;
       items.add(MediaItem(url: url, type: _typeFor(entry['type'], url)));
     }

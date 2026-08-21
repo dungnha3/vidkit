@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:video_downloader_app/core/security/network_destination_policy.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
@@ -10,7 +11,8 @@ import 'package:video_downloader_app/features/downloads/widgets/quality_picker_s
 import 'package:video_downloader_app/widgets/no_ads_button.dart';
 // We will reuse the logic from browser_screen, assuming it will be extracted.
 
-class PasteAndDownloadScreen extends ConsumerStatefulWidget { // Optional: pre-fill URL (e.g. from Share Intent)
+class PasteAndDownloadScreen extends ConsumerStatefulWidget {
+  // Optional: pre-fill URL (e.g. from Share Intent)
 
   PasteAndDownloadScreen({
     super.key,
@@ -25,10 +27,12 @@ class PasteAndDownloadScreen extends ConsumerStatefulWidget { // Optional: pre-f
   final String? initialUrl;
 
   @override
-  ConsumerState<PasteAndDownloadScreen> createState() => _PasteAndDownloadScreenState();
+  ConsumerState<PasteAndDownloadScreen> createState() =>
+      _PasteAndDownloadScreenState();
 }
 
-class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen> {
+class _PasteAndDownloadScreenState
+    extends ConsumerState<PasteAndDownloadScreen> {
   late TextEditingController _urlController;
   bool _isLoading = false;
 
@@ -55,19 +59,17 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
     if (!file.existsSync()) return;
     final formats = [
       ExtractFormat(
-        url: path, 
-        ext: path.split('.').last, 
-        quality: 'Local', 
-        size: file.lengthSync() ~/ (1024 * 1024)
-      )
+        url: path,
+        ext: path.split('.').last,
+        quality: 'Local',
+        size: file.lengthSync() ~/ (1024 * 1024),
+      ),
     ];
     _showQualityPicker(formats, path.split('/').last);
   }
 
   Future<void> _pickLocalVideo() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.video,
-    );
+    final result = await FilePicker.platform.pickFiles(type: FileType.video);
     if (result != null && result.files.single.path != null) {
       _processLocalFile(result.files.single.path!);
     }
@@ -82,12 +84,26 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
 
   Future<void> _startDownload() async {
     if (_urlController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vui lòng dán liên kết trước.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Vui lòng dán liên kết trước.')),
+      );
       return;
     }
-    
-    final url = _urlController.text;
-    
+
+    final url = _urlController.text.trim();
+    final uri = Uri.tryParse(url);
+    try {
+      if (uri == null) throw const NetworkDestinationException('Invalid URL.');
+      await NetworkDestinationPolicy.validate(uri);
+    } on NetworkDestinationException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+      return;
+    }
+
     // Redirect to browser screen where the native extractor will handle it
     ref.read(tabsProvider.notifier).addTab(url);
     ref.read(tabIndexProvider.notifier).setIndex(0); // Go to browser tab
@@ -101,7 +117,9 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF1E293B)
+              : Colors.white,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: QualityPickerSheet(
@@ -116,18 +134,17 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text('Tải từ ${widget.siteName}'),
-        backgroundColor: Theme.of(context).appBarTheme.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor:
+            Theme.of(context).appBarTheme.backgroundColor ??
+            Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.primary,
         elevation: 0,
-        actions: const [
-          NoAdsButton(),
-          SizedBox(width: 16),
-        ],
+        actions: const [NoAdsButton(), SizedBox(width: 16)],
       ),
       body: Padding(
         padding: const EdgeInsets.all(20),
@@ -136,7 +153,10 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
           children: [
             Text(
               'Dán liên kết video vào bên dưới',
-              style: TextStyle(color: isDark ? const Color(0xFFA8B0BA) : Colors.grey[600], fontSize: 14),
+              style: TextStyle(
+                color: isDark ? const Color(0xFFA8B0BA) : Colors.grey[600],
+                fontSize: 14,
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -144,9 +164,13 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
               style: TextStyle(color: Theme.of(context).colorScheme.primary),
               decoration: InputDecoration(
                 hintText: 'https://',
-                hintStyle: TextStyle(color: isDark ? const Color(0xFF4B5563) : Colors.grey[400]),
+                hintStyle: TextStyle(
+                  color: isDark ? const Color(0xFF4B5563) : Colors.grey[400],
+                ),
                 filled: true,
-                fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF3F4F6),
+                fillColor: isDark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFF3F4F6),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
@@ -156,12 +180,18 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(Icons.paste, color: Theme.of(context).colorScheme.primary),
+                      icon: Icon(
+                        Icons.paste,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       onPressed: _pasteFromClipboard,
                       tooltip: 'Dán từ bộ nhớ tạm',
                     ),
                     IconButton(
-                      icon: const Icon(Icons.video_library, color: Color(0xFF10B981)),
+                      icon: const Icon(
+                        Icons.video_library,
+                        color: Color(0xFF10B981),
+                      ),
                       onPressed: _pickLocalVideo,
                       tooltip: 'Chọn video từ thiết bị',
                     ),
@@ -176,14 +206,26 @@ class _PasteAndDownloadScreenState extends ConsumerState<PasteAndDownloadScreen>
               child: ElevatedButton.icon(
                 onPressed: _isLoading ? null : _startDownload,
                 icon: _isLoading
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : const Icon(Icons.download_rounded),
                 label: Text(_isLoading ? 'ĐANG PHÂN TÍCH...' : 'TẢI XUỐNG'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: widget.siteColor,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
