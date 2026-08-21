@@ -23,6 +23,8 @@ import 'package:video_downloader_app/services/thumbnail_service.dart';
 import 'package:video_downloader_app/services/vault_security_service.dart';
 import 'package:video_downloader_app/services/vault_service.dart';
 
+part 'file_actions.dart';
+
 class FilesScreen extends ConsumerStatefulWidget {
   const FilesScreen({super.key});
 
@@ -155,66 +157,32 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         context: context,
         routeSettings: const RouteSettings(name: '/vault/auth'),
         builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF151B2C),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(
-              Icons.lock,
-              color: setupMode
-                  ? const Color(0xFF06B6D4)
-                  : const Color(0xFFFF3B30),
-            ),
-            const SizedBox(width: 8),
-            Text(title, style: const TextStyle(color: Colors.white)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              subtitle,
-              style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: pinCtrl,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                letterSpacing: 16,
+          backgroundColor: const Color(0xFF151B2C),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Row(
+            children: [
+              Icon(
+                Icons.lock,
+                color: setupMode
+                    ? const Color(0xFF06B6D4)
+                    : const Color(0xFFFF3B30),
               ),
-              textAlign: TextAlign.center,
-              decoration: InputDecoration(
-                border: const OutlineInputBorder(),
-                counterText: '',
-                hintText: setupMode ? 'Mã PIN gốc' : 'Mã PIN',
-                hintStyle: const TextStyle(
-                  color: Color(0xFF9CA3AF),
-                  fontSize: 14,
-                ),
+              const SizedBox(width: 8),
+              Text(title, style: const TextStyle(color: Colors.white)),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                subtitle,
+                style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
               ),
-            ),
-            if (setupMode) ...[
-              const SizedBox(height: 12),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  'PIN Giả lập (Decoy PIN) là mật khẩu phụ mở ra một thư mục rỗng để bảo vệ khi bị người khác cưỡng ép xem nội dung.',
-                  style: TextStyle(
-                    color: Color(0xFF6B7280),
-                    fontSize: 11,
-                    fontStyle: FontStyle.italic,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               TextField(
-                controller: decoyCtrl,
+                controller: pinCtrl,
                 obscureText: true,
                 keyboardType: TextInputType.number,
                 maxLength: 4,
@@ -224,102 +192,141 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                   letterSpacing: 16,
                 ),
                 textAlign: TextAlign.center,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
                   counterText: '',
-                  hintText: 'PIN Giả lập (mở khóa rỗng)',
-                  hintStyle: TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
+                  hintText: setupMode ? 'Mã PIN gốc' : 'Mã PIN',
+                  hintStyle: const TextStyle(
+                    color: Color(0xFF9CA3AF),
+                    fontSize: 14,
+                  ),
                 ),
               ),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            child: const Text('Hủy'),
-            onPressed: () => Navigator.of(ctx).pop(),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: setupMode
-                  ? const Color(0xFF06B6D4)
-                  : const Color(0xFFFF3B30),
-            ),
-            child: Text(setupMode ? 'Tạo' : 'Truy cập'),
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              final pin = pinCtrl.text.trim();
-              if (pin.length != 4) return;
-
-              if (setupMode) {
-                await VaultService.initializePin(pin);
-                await access.authenticateWithPin(pin);
-                final decoy = decoyCtrl.text.trim();
-                if (decoy.length == 4 && decoy != pin) {
-                  await VaultService.setDecoyPin(decoy);
-                }
-                setState(() => _hasVaultPin = true);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Mã PIN Thư mục bảo mật đã được tạo!'),
-                      backgroundColor: Color(0xFF22C55E),
+              if (setupMode) ...[
+                const SizedBox(height: 12),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    'PIN Giả lập (Decoy PIN) là mật khẩu phụ mở ra một thư mục rỗng để bảo vệ khi bị người khác cưỡng ép xem nội dung.',
+                    style: TextStyle(
+                      color: Color(0xFF6B7280),
+                      fontSize: 11,
+                      fontStyle: FontStyle.italic,
                     ),
-                  );
-                }
-              } else {
-                final securityService = VaultSecurityService.instance;
-                if (securityService.isInLockout) {
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: decoyCtrl,
+                  obscureText: true,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    letterSpacing: 16,
+                  ),
+                  textAlign: TextAlign.center,
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    counterText: '',
+                    hintText: 'PIN Giả lập (mở khóa rỗng)',
+                    hintStyle: TextStyle(
+                      color: Color(0xFF9CA3AF),
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              child: const Text('Hủy'),
+              onPressed: () => Navigator.of(ctx).pop(),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: setupMode
+                    ? const Color(0xFF06B6D4)
+                    : const Color(0xFFFF3B30),
+              ),
+              child: Text(setupMode ? 'Tạo' : 'Truy cập'),
+              onPressed: () async {
+                Navigator.of(ctx).pop();
+                final pin = pinCtrl.text.trim();
+                if (pin.length != 4) return;
+
+                if (setupMode) {
+                  await VaultService.initializePin(pin);
+                  await access.authenticateWithPin(pin);
+                  final decoy = decoyCtrl.text.trim();
+                  if (decoy.length == 4 && decoy != pin) {
+                    await VaultService.setDecoyPin(decoy);
+                  }
+                  setState(() => _hasVaultPin = true);
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Thư mục bảo mật đang bị khóa. Vui lòng chờ: ${securityService.lockoutSecondsRemaining} giây',
-                        ),
-                        backgroundColor: const Color(0xFFF59E0B),
+                      const SnackBar(
+                        content: Text('Mã PIN Thư mục bảo mật đã được tạo!'),
+                        backgroundColor: Color(0xFF22C55E),
                       ),
                     );
                   }
-                  return;
-                }
-
-                final authentication = await access.authenticatePin(pin);
-                if (authentication == VaultPinAuthentication.decoy) {
-                  if (context.mounted) {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => FakeVaultScreen()),
-                    );
-                  }
-                  return;
-                }
-
-                if (authentication == VaultPinAuthentication.real) {
-                  if (context.mounted) {
-                    Navigator.of(
-                      context,
-                      rootNavigator: true,
-                    ).pushNamed('/vault');
-                  }
                 } else {
-                  if (context.mounted) {
-                    if (securityService.shouldOfferEmergencyWipe) {
-                      _showWipeConfirmationDialog();
-                    } else {
+                  final securityService = VaultSecurityService.instance;
+                  if (securityService.isInLockout) {
+                    if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            'Sai mã PIN! Số lần thử còn lại: ${securityService.remainingAttempts}',
+                            'Thư mục bảo mật đang bị khóa. Vui lòng chờ: ${securityService.lockoutSecondsRemaining} giây',
                           ),
-                          backgroundColor: const Color(0xFFEF4444),
+                          backgroundColor: const Color(0xFFF59E0B),
                         ),
                       );
                     }
+                    return;
+                  }
+
+                  final authentication = await access.authenticatePin(pin);
+                  if (authentication == VaultPinAuthentication.decoy) {
+                    if (context.mounted) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => FakeVaultScreen()),
+                      );
+                    }
+                    return;
+                  }
+
+                  if (authentication == VaultPinAuthentication.real) {
+                    if (context.mounted) {
+                      Navigator.of(
+                        context,
+                        rootNavigator: true,
+                      ).pushNamed('/vault');
+                    }
+                  } else {
+                    if (context.mounted) {
+                      if (securityService.shouldOfferEmergencyWipe) {
+                        _showWipeConfirmationDialog();
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Sai mã PIN! Số lần thử còn lại: ${securityService.remainingAttempts}',
+                            ),
+                            backgroundColor: const Color(0xFFEF4444),
+                          ),
+                        );
+                      }
+                    }
                   }
                 }
-              }
-            },
-          ),
-        ],
+              },
+            ),
+          ],
         ),
       );
     } finally {
@@ -958,221 +965,5 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         ),
       ),
     );
-  }
-
-  void _showFileDetailBottomSheet(
-    BuildContext context,
-    File file,
-    String? thumbnailPath,
-  ) {
-    final filename = file.uri.pathSegments.last;
-    final sizeBytes = file.existsSync() ? file.lengthSync() : 0;
-    final sizeString = _formatSize(sizeBytes);
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF0F172A), // Slate 900
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(30),
-        ), // Bo góc 30px thời thượng
-      ),
-      isScrollControlled: true,
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(ctx).padding.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Thanh kéo
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // File preview header
-              Row(
-                children: [
-                  Container(
-                    width: 76,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E293B),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: thumbnailPath != null
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Image.file(
-                              File(thumbnailPath),
-                              fit: BoxFit.cover,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.video_library,
-                            color: Colors.white54,
-                            size: 24,
-                          ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          filename,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Manrope',
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          sizeString,
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 12,
-                            fontFamily: 'Manrope',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const Divider(color: Colors.white10, height: 32),
-
-              // Nút 1: Phát Video
-              _buildBottomSheetActionTile(
-                icon: Icons.play_arrow_rounded,
-                title: 'Phát video',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          PlayerScreen(filePath: file.path, title: filename),
-                    ),
-                  );
-                },
-              ),
-
-              // Nút 2: Trích xuất âm thanh
-              _buildBottomSheetActionTile(
-                icon: Icons.music_note_rounded,
-                title: 'Trích xuất âm thanh (M4A)',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _extractAudio(file);
-                },
-              ),
-
-              // Nút 3: Di chuyển vào Thư mục bảo mật
-              _buildBottomSheetActionTile(
-                icon: Icons.lock_outline_rounded,
-                title: 'Di chuyển vào thư mục bảo mật',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _moveToVault(file);
-                },
-              ),
-
-              // Nút 4: Đổi tên tệp
-              _buildBottomSheetActionTile(
-                icon: Icons.edit_outlined,
-                title: 'Đổi tên tệp',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _renameFile(file);
-                },
-              ),
-
-              // Nút 5: Chia sẻ tệp
-              _buildBottomSheetActionTile(
-                icon: Icons.share_outlined,
-                title: 'Chia sẻ tệp',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _shareFileDirect(file);
-                },
-              ),
-
-              // Nút 6: Xóa tệp (màu đỏ cảnh báo)
-              _buildBottomSheetActionTile(
-                icon: Icons.delete_outline_rounded,
-                title: 'Xóa tệp',
-                isDestructive: true,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _deleteFile(file);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildBottomSheetActionTile({
-    required IconData icon,
-    required String title,
-    required VoidCallback onTap,
-    bool isDestructive = false,
-  }) {
-    final color = isDestructive ? const Color(0xFFEF4444) : Colors.white70;
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      leading: Icon(icon, color: color, size: 22),
-      title: Text(
-        title,
-        style: TextStyle(
-          color: color,
-          fontSize: 14,
-          fontWeight: isDestructive ? FontWeight.bold : FontWeight.normal,
-          fontFamily: 'Manrope',
-        ),
-      ),
-      onTap: onTap,
-    );
-  }
-
-  Future<void> _shareFileDirect(File file) async {
-    final title = file.path.split(Platform.pathSeparator).last;
-    await SocialFeaturesService.instance.showShareSheet(
-      context,
-      filePath: file.path,
-      title: title,
-    );
-  }
-
-  String _formatSize(int bytes) {
-    if (bytes <= 0) return '0 B';
-    const suffixes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    var i = 0;
-    var size = bytes.toDouble();
-    while (size >= 1024 && i < suffixes.length - 1) {
-      size /= 1024;
-      i++;
-    }
-    return '${size.toStringAsFixed(1)} ${suffixes[i]}';
   }
 }
