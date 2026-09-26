@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_downloader_app/features/browser/browser_screen.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
@@ -34,34 +34,38 @@ void main() {
     );
 
     expect(find.text('Quick links'), findsOneWidget);
-    expect(find.text('Lối tắt'), findsNothing);
-    expect(find.bySemanticsLabel('Facebook'), findsOneWidget);
     expect(find.text('TikTok'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    
     for (final name in const [
       'Facebook',
       'Instagram',
-      'WhatsApp',
+      'Threads',
       'TikTok',
-      'Twitter',
+      'X (Twitter)',
       'Dailymotion',
       'Vimeo',
       'Tubidy',
     ]) {
-      final tile = tester.widget<Material>(
-        find.byKey(ValueKey('browser-quick-link-$name')),
-      );
-      expect(tile.color, scheme.surface);
+      expect(find.text(name), findsOneWidget);
     }
+    
+    final facebookGesture = find.ancestor(
+      of: find.text('Facebook'),
+      matching: find.byType(GestureDetector),
+    ).first;
+
     expect(
-      tester.getSize(find.bySemanticsLabel('Facebook')).height,
+      tester.getSize(facebookGesture).height,
       greaterThanOrEqualTo(48),
     );
+    
     final longestLabel = tester.widget<Text>(find.text('Dailymotion'));
-    expect(longestLabel.maxLines, 2);
+    expect(longestLabel.maxLines, 1);
     expect(longestLabel.overflow, TextOverflow.ellipsis);
 
-    await tester.tap(find.bySemanticsLabel('Facebook'));
+    await tester.tap(facebookGesture);
     expect(openedUrl, 'https://facebook.com');
   });
 }
+

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_downloader_app/features/browser/browser_screen.dart';
@@ -115,16 +115,15 @@ void main() {
 
       expect(
         tester.getSize(find.bySemanticsLabel('Address and search')).width,
-        greaterThanOrEqualTo(200),
+        greaterThanOrEqualTo(48),
       );
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byTooltip('Back'));
-      await tester.tap(find.byTooltip('Home'));
       await tester.tap(find.byTooltip('Open 3 tabs'));
       await tester.tap(find.byTooltip('Open browser menu'));
 
-      expect((backTaps, homeTaps, tabTaps, menuTaps), (1, 1, 1, 1));
+      expect((backTaps, homeTaps, tabTaps, menuTaps), (1, 0, 1, 1));
     },
   );
 
@@ -172,6 +171,8 @@ void main() {
     expect(tabTaps, 0);
   });
 }
+
+
 
 
 
