@@ -3,11 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:video_downloader_app/services/download_file_store.dart';
-import 'package:video_downloader_app/theme/app_theme.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
-import 'package:share_plus/share_plus.dart';
 
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/player/player_screen.dart';

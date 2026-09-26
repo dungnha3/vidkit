@@ -132,7 +132,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   Widget build(BuildContext context) {
     final slides = _getSlides(context);
     final l10n = AppLocalizations.of(context)!;
-    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
       body: SafeArea(
@@ -328,7 +327,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
   Widget _buildSlide(_SlideData slide) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 28),
