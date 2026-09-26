@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
@@ -39,30 +43,159 @@ class VaultSecurityService {
   static const String _biometricEnabledKey = 'vault_biometric_enabled';
   static const String _failedAttemptsKey = 'vault_failed_attempts';
   static const String _lockoutUntilKey = 'vault_lockout_until_epoch_ms';
+  static const String _securityRecordKey = 'vault_security_record_v1';
 
   // ==========================================
   // INITIALIZATION
   // ==========================================
 
-  Future<void> initialize() async {
-    await _loadSettings();
-    _startAutoLockTimer();
+  bool _isInitialized = false;
+  Object? _initializationError;
+  Future<void>? _initializationFuture;
+
+  /// Whether the security settings have been successfully loaded.
+  bool get isInitialized => _isInitialized;
+
+  /// The error encountered during initialization, if any.
+  Object? get initializationError => _initializationError;
+
+  /// Ensures that persisted failed-attempt, lockout, and biometric settings
+  /// are loaded from storage before any authentication checks or mutations occur.
+  /// If loading fails, this future completes with an error (fails closed) and
+  /// can be retried on subsequent calls.
+  Future<void> ensureInitialized() async {
+    if (_isInitialized) return;
+    if (_initializationFuture != null) {
+      try {
+        await _initializationFuture!;
+        if (_isInitialized) return;
+      } catch (_) {
+        // Will retry below
+      }
+    }
+    final future = _doInitialize();
+    _initializationFuture = future;
+    try {
+      await future;
+    } catch (e) {
+      _initializationFuture = null;
+      rethrow;
+    }
+  }
+
+  Future<void> initialize() => ensureInitialized();
+
+  Future<void> _doInitialize() async {
+    try {
+      await _loadSettings();
+      _isInitialized = true;
+      _initializationError = null;
+    } catch (e) {
+      _isInitialized = false;
+      _initializationError = e;
+      _initializationFuture = null;
+      debugPrint('Failed to initialize vault security settings: $e');
+      rethrow;
+    }
+  }
+
+  @visibleForTesting
+  Future<void> Function()? settingsLoaderOverride;
+
+  /// When set, replaces the real SharedPreferences write in [_saveFailedAttempts].
+  /// Return true on success, return false on failure, or throw an exception.
+  @visibleForTesting
+  Future<bool> Function(int failedAttempts, DateTime? lockoutUntil)?
+      failedAttemptsSaverOverride;
+
+  /// When set, replaces the real SharedPreferences write in [setBiometricEnabled].
+  /// Return true on success, return false on failure, or throw an exception.
+  @visibleForTesting
+  Future<bool> Function(bool enabled)? biometricSaverOverride;
+
+  /// Test-only replacement for platform capability discovery.
+  @visibleForTesting
+  Future<BiometricSupport> Function()? biometricSupportCheckerOverride;
+
+  /// Test-only replacement for the platform authentication call. It returns a
+  /// typed result so cancellation, unavailability and platform failures are
+  /// not collapsed into a successful or failed PIN attempt.
+  @visibleForTesting
+  Future<VaultBiometricVerification> Function()? biometricVerifierOverride;
+
+  @visibleForTesting
+  void resetForTesting() {
+    _stopAutoLockTimer();
+    _initializationFuture = null;
+    _isInitialized = false;
+    _initializationError = null;
+    _isVaultUnlocked = false;
+    _lastActivity = null;
+    _failedAttempts = 0;
+    _biometricEnabled = false;
+    _lockoutUntil = null;
+    _onAutoLock = null;
+    settingsLoaderOverride = null;
+    failedAttemptsSaverOverride = null;
+    biometricSaverOverride = null;
+    biometricSupportCheckerOverride = null;
+    biometricVerifierOverride = null;
   }
 
   Future<void> _loadSettings() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      _biometricEnabled = prefs.getBool(_biometricEnabledKey) ?? false;
-      _failedAttempts = prefs.getInt(_failedAttemptsKey) ?? 0;
-      final lockoutEpochMs = prefs.getInt(_lockoutUntilKey);
-      _lockoutUntil = lockoutEpochMs == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(
-              lockoutEpochMs,
-              isUtc: true,
-            ).toLocal();
-    } catch (e) {
-      debugPrint('Failed to load vault settings: $e');
+    if (settingsLoaderOverride != null) {
+      await settingsLoaderOverride!();
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    _biometricEnabled = prefs.getBool(_biometricEnabledKey) ?? false;
+
+    final recordStr = prefs.getString(_securityRecordKey);
+    if (recordStr != null && recordStr.isNotEmpty) {
+      try {
+        final data = jsonDecode(recordStr) as Map<String, dynamic>;
+        _failedAttempts = data['failedAttempts'] as int? ?? 0;
+        final lockoutEpochMs = data['lockoutUntil'] as int?;
+        _lockoutUntil = lockoutEpochMs == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(
+                lockoutEpochMs,
+                isUtc: true,
+              ).toLocal();
+      } catch (e) {
+        debugPrint('⚠️ Corrupted security record found — failing closed: $e');
+        _failedAttempts = maxFailedAttempts;
+        _lockoutUntil = DateTime.now().add(const Duration(hours: 24));
+        rethrow;
+      }
+    } else {
+      // Legacy or partial state recovery
+      final legacyAttempts = prefs.getInt(_failedAttemptsKey);
+      final legacyLockoutMs = prefs.getInt(_lockoutUntilKey);
+
+      if (legacyAttempts != null || legacyLockoutMs != null) {
+        final attempts = legacyAttempts ?? 0;
+        DateTime? lockout;
+        if (legacyLockoutMs != null) {
+          lockout = DateTime.fromMillisecondsSinceEpoch(
+            legacyLockoutMs,
+            isUtc: true,
+          ).toLocal();
+        } else if (attempts >= lockoutAfterAttempts) {
+          // Fail-closed recovery for partial legacy state.
+          lockout = DateTime.now().add(const Duration(seconds: lockoutSeconds));
+        }
+
+        _failedAttempts = attempts;
+        _lockoutUntil = lockout;
+
+        try {
+          await _saveFailedAttempts(_failedAttempts, _lockoutUntil);
+        } catch (_) {}
+      } else {
+        _failedAttempts = 0;
+        _lockoutUntil = null;
+      }
     }
   }
 
@@ -72,6 +205,15 @@ class VaultSecurityService {
 
   /// Check if device supports biometric authentication
   Future<BiometricSupport> checkBiometricSupport() async {
+    final override = biometricSupportCheckerOverride;
+    if (override != null) {
+      try {
+        return await override();
+      } catch (e) {
+        debugPrint('Error checking biometric support: $e');
+        return BiometricSupport.notSupported;
+      }
+    }
     try {
       final canCheckBiometrics = await _localAuth.canCheckBiometrics;
       final isDeviceSupported = await _localAuth.isDeviceSupported();
@@ -98,27 +240,104 @@ class VaultSecurityService {
   }
 
   /// Verify biometrics without mutating the unlocked session.
-  Future<bool> verifyBiometrics() async {
+  Future<VaultBiometricVerification> verifyBiometricsDetailed() async {
+    final override = biometricVerifierOverride;
+    if (override != null) {
+      try {
+        return await override();
+      } catch (e) {
+        debugPrint('Biometric authentication error: $e');
+        return VaultBiometricVerification.error;
+      }
+    }
     try {
-      return await _localAuth.authenticate(
+      final support = await checkBiometricSupport();
+      if (support == BiometricSupport.notSupported) {
+        return VaultBiometricVerification.unavailable;
+      }
+      final authenticated = await _localAuth.authenticate(
         localizedReason: 'Authenticate to access Secure Vault',
         options: const AuthenticationOptions(
           stickyAuth: true,
           biometricOnly: true,
         ),
       );
+      return authenticated
+          ? VaultBiometricVerification.authenticated
+          : VaultBiometricVerification.cancelled;
     } on PlatformException catch (e) {
       debugPrint('Biometric authentication error: $e');
-      return false;
+      final code = e.code.toLowerCase();
+      if (code.contains('notavailable') ||
+          code.contains('not_enrolled') ||
+          code.contains('notenrolled') ||
+          code.contains('lockedout') ||
+          code.contains('lockout')) {
+        return VaultBiometricVerification.unavailable;
+      }
+      return VaultBiometricVerification.error;
+    } catch (e) {
+      debugPrint('Biometric authentication error: $e');
+      return VaultBiometricVerification.error;
     }
   }
 
-  /// Enable/disable biometric authentication
-  Future<void> setBiometricEnabled(bool enabled) async {
+  /// Compatibility wrapper for settings and older callers.
+  Future<bool> verifyBiometrics() async =>
+      await verifyBiometricsDetailed() ==
+      VaultBiometricVerification.authenticated;
+
+  /// Enable/disable biometric authentication.
+  /// Persistence MUST succeed before the in-memory flag is updated.
+  bool _biometricWriteInProgress = false;
+
+  Future<void> setBiometricEnabled(bool enabled, {bool Function()? canCommit}) async {
+    if (_biometricWriteInProgress) {
+      throw StateError('A biometric preference update is already in progress');
+    }
+    _biometricWriteInProgress = true;
+    try {
+      await _setBiometricEnabled(enabled, canCommit: canCommit);
+    } finally {
+      _biometricWriteInProgress = false;
+    }
+  }
+
+  Future<void> _setBiometricEnabled(bool enabled, {bool Function()? canCommit}) async {
+    await ensureInitialized();
+    final prev = _biometricEnabled;
+    if (canCommit != null && !canCommit()) {
+      throw StateError('Vault authorization was revoked');
+    }
+    try {
+      if (biometricSaverOverride != null) {
+        final ok = await biometricSaverOverride!(enabled);
+        if (!ok) {
+          throw const FileSystemException(
+            'Failed to persist biometric setting (saver returned false)',
+          );
+        }
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        final ok = await prefs.setBool(_biometricEnabledKey, enabled);
+        if (!ok) {
+          throw const FileSystemException(
+            'Failed to persist biometric setting to storage',
+          );
+        }
+      }
+    } catch (e) {
+      // Do not mutate the in-memory flag if storage failed.
+      debugPrint('⚠️ Failed to persist biometric setting: $e');
+      rethrow;
+    }
+    if (canCommit != null && !canCommit()) {
+      // The write may already be durable; undo it before reporting revocation.
+      await _setBiometricEnabled(prev);
+      throw StateError('Vault authorization was revoked');
+    }
     _biometricEnabled = enabled;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_biometricEnabledKey, enabled);
-    debugPrint('Biometric authentication enabled: $enabled');
+    debugPrint('Biometric authentication enabled: $enabled (was: $prev)');
   }
 
   bool get isBiometricEnabled => _biometricEnabled;
@@ -128,6 +347,7 @@ class VaultSecurityService {
   // ==========================================
 
   Future<VaultPinMatch> verifyPinMatch(String pin) async {
+    await ensureInitialized();
     if (await VaultService.verifyPin(pin)) return VaultPinMatch.real;
     if (await VaultService.verifyDecoyPin(pin)) return VaultPinMatch.decoy;
     return VaultPinMatch.none;
@@ -137,37 +357,63 @@ class VaultSecurityService {
   // AUTHENTICATION CALLBACKS
   // ==========================================
 
-  void acceptSuccessfulAuthentication() {
-    _isVaultUnlocked = true;
-    _lastActivity = DateTime.now();
+  /// Records a successful authentication and unlocks the vault.
+  ///
+  /// Persistence MUST succeed before the in-memory unlocked state is published.
+  /// If saving fails, the vault remains locked and an error is thrown to callers.
+  Future<bool> acceptSuccessfulAuthentication({
+    required bool Function() canCommit,
+  }) async {
+    await ensureInitialized();
+
+    // Persist the cleared counters BEFORE publishing unlocked state or mutating memory.
+    await _saveFailedAttempts(0, null);
+
+    // Storage completion cannot restore an authorization revoked while saving.
+    if (!canCommit()) return false;
+
+    // Persistence succeeded — now update memory and publish the unlocked state.
     _failedAttempts = 0;
     _lockoutUntil = null;
-    _saveFailedAttempts();
+    _isVaultUnlocked = true;
+    _lastActivity = DateTime.now();
+    _startAutoLockTimer();
     debugPrint('✅ Vault unlocked');
+    return true;
   }
 
-  void recordDecoyAuthentication() {
-    resetFailedAttempts();
+  Future<void> recordDecoyAuthentication() async {
+    await ensureInitialized();
+    await resetFailedAttempts();
   }
 
-  void recordFailedAuthentication() {
-    _failedAttempts++;
-    _saveFailedAttempts();
+  Future<void> recordFailedAuthentication() async {
+    await ensureInitialized();
+
+    // Compute the new values locally.
+    final newFailed = _failedAttempts + 1;
+    DateTime? newLockout = _lockoutUntil;
+    if (newFailed >= lockoutAfterAttempts) {
+      final cooldownSeconds =
+          (newFailed - lockoutAfterAttempts + 1) * lockoutSeconds;
+      newLockout = DateTime.now().add(Duration(seconds: cooldownSeconds));
+    }
+
+    // Persist new counter and lockout BEFORE updating in-memory state.
+    await _saveFailedAttempts(newFailed, newLockout);
+
+    // Persistence confirmed — update in-memory state.
+    _failedAttempts = newFailed;
+    _lockoutUntil = newLockout;
+
     debugPrint(
       '❌ Authentication failed (attempts: $_failedAttempts/$maxFailedAttempts)',
     );
-
-    // Progressive lockout: start cooldown after lockoutAfterAttempts
     if (_failedAttempts >= lockoutAfterAttempts) {
-      final cooldownSeconds =
-          (_failedAttempts - lockoutAfterAttempts + 1) * lockoutSeconds;
-      _lockoutUntil = DateTime.now().add(Duration(seconds: cooldownSeconds));
-      _saveFailedAttempts();
-      debugPrint('⏳ Vault locked out for ${cooldownSeconds}s');
+      debugPrint(
+        '⏳ Vault locked out for ${_lockoutUntil!.difference(DateTime.now()).inSeconds}s',
+      );
     }
-
-    // At maxFailedAttempts: signal UI to show emergency wipe confirmation
-    // Wipe does NOT fire automatically — requires confirmEmergencyWipe() from UI
     if (_failedAttempts >= maxFailedAttempts) {
       debugPrint(
         '⚠️ Max failed attempts reached — UI should offer emergency wipe confirmation',
@@ -175,21 +421,45 @@ class VaultSecurityService {
     }
   }
 
-  Future<void> _saveFailedAttempts() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_failedAttemptsKey, _failedAttempts);
-      final lockoutUntil = _lockoutUntil;
-      if (lockoutUntil == null) {
-        await prefs.remove(_lockoutUntilKey);
-      } else {
-        await prefs.setInt(
-          _lockoutUntilKey,
-          lockoutUntil.toUtc().millisecondsSinceEpoch,
+  Future<void> _saveFailedAttempts(int attempts, DateTime? lockout) async {
+    if (failedAttemptsSaverOverride != null) {
+      final ok = await failedAttemptsSaverOverride!(attempts, lockout);
+      if (!ok) {
+        throw const FileSystemException(
+          'Failed to persist failed attempts (saver returned false)',
         );
       }
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final recordStr = jsonEncode({
+        'failedAttempts': attempts,
+        'lockoutUntil': lockout?.toUtc().millisecondsSinceEpoch,
+        'version': 1,
+      });
+      final ok = await prefs.setString(_securityRecordKey, recordStr);
+      if (!ok) {
+        throw const FileSystemException(
+          'Failed to write atomic security record to SharedPreferences',
+        );
+      }
+
+      // Best-effort legacy sync for backward compatibility
+      try {
+        await prefs.setInt(_failedAttemptsKey, attempts);
+        if (lockout == null) {
+          await prefs.remove(_lockoutUntilKey);
+        } else {
+          await prefs.setInt(
+            _lockoutUntilKey,
+            lockout.toUtc().millisecondsSinceEpoch,
+          );
+        }
+      } catch (_) {}
     } catch (e) {
       debugPrint('Failed to save failed attempts: $e');
+      rethrow;
     }
   }
 
@@ -198,7 +468,9 @@ class VaultSecurityService {
   // ==========================================
 
   /// Whether the vault is currently in a timed lockout.
+  /// If security state failed to load, returns true to fail closed.
   bool get isInLockout {
+    if (!_isInitialized && _initializationError != null) return true;
     if (_lockoutUntil == null) return false;
     return DateTime.now().isBefore(_lockoutUntil!);
   }
@@ -217,16 +489,26 @@ class VaultSecurityService {
   // AUTO-LOCK MECHANISM
   // ==========================================
 
+  static bool enableAutoLockTimer = false;
+
+  Timer? _autoLockTimer;
+
   void _startAutoLockTimer() {
-    // Check every 30 seconds if vault should be locked
-    Future.delayed(const Duration(seconds: 30), () {
+    if (!enableAutoLockTimer) return;
+    _stopAutoLockTimer();
+    _autoLockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       _checkAutoLock();
-      _startAutoLockTimer();
     });
+  }
+
+  void _stopAutoLockTimer() {
+    _autoLockTimer?.cancel();
+    _autoLockTimer = null;
   }
 
   void _checkAutoLock() {
     if (!_isVaultUnlocked || _lastActivity == null) {
+      _stopAutoLockTimer();
       return;
     }
 
@@ -253,6 +535,7 @@ class VaultSecurityService {
 
   /// Manually lock the vault
   void lockVault() {
+    _stopAutoLockTimer();
     if (!_isVaultUnlocked && _lastActivity == null) return;
     _isVaultUnlocked = false;
     _lastActivity = null;
@@ -310,13 +593,14 @@ class VaultSecurityService {
   /// Call this ONLY after showing a confirmation dialog to the user.
   /// Deletes all vault files and resets keys. This is irreversible.
   Future<bool> confirmEmergencyWipe() async {
+    await ensureInitialized();
     debugPrint('⚠️ Emergency wipe confirmed by user — wiping vault');
     try {
       // Delete files and credentials as one epoch-checked service operation.
       await VaultService.emergencyWipe();
 
       // 3. Reset counters
-      resetFailedAttempts();
+      await resetFailedAttempts();
       _lockoutUntil = null;
 
       // 4. Lock vault
@@ -343,10 +627,12 @@ class VaultSecurityService {
 
   int get remainingAttempts => maxFailedAttempts - _failedAttempts;
 
-  void resetFailedAttempts() {
+  Future<void> resetFailedAttempts() async {
+    await ensureInitialized();
+    // Persist cleared counters BEFORE mutating memory.
+    await _saveFailedAttempts(0, null);
     _failedAttempts = 0;
     _lockoutUntil = null;
-    _saveFailedAttempts();
   }
 
   bool get isLocked => _failedAttempts >= maxFailedAttempts;
@@ -387,5 +673,12 @@ class VaultSecurityService {
 // ==========================================
 
 enum BiometricSupport { notSupported, fingerprint, face, strong }
+
+enum VaultBiometricVerification {
+  authenticated,
+  cancelled,
+  unavailable,
+  error,
+}
 
 enum VaultPinMatch { real, decoy, none }

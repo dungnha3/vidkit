@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -22,17 +22,44 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 val releaseRequested = gradle.startParameter.taskNames.any {
     it.contains("release", ignoreCase = true)
 }
-if (releaseRequested && !keystorePropertiesFile.exists()) {
-    throw GradleException("Release signing requires android/key.properties.")
-}
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.reader(Charsets.UTF_8).use { reader ->
         keystoreProperties.load(reader)
     }
 }
+val requiredSigningProperties = listOf(
+    "storePassword",
+    "keyPassword",
+    "keyAlias",
+    "storeFile",
+)
+val missingSigningProperties = requiredSigningProperties.filter { key ->
+    keystoreProperties.getProperty(key).isNullOrBlank()
+}
+val releaseStoreFilePath = keystoreProperties.getProperty("storeFile")
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+val releaseKeystoreFile = releaseStoreFilePath?.let { file(it) }
+
+if (releaseRequested) {
+    if (!keystorePropertiesFile.isFile) {
+        throw GradleException("Release signing requires android/key.properties.")
+    }
+    if (missingSigningProperties.isNotEmpty()) {
+        throw GradleException(
+            "Release signing configuration is missing required values: " +
+                missingSigningProperties.joinToString(", ") + ".",
+        )
+    }
+    if (releaseKeystoreFile?.isFile != true) {
+        throw GradleException(
+            "Release signing keystore does not exist at the configured storeFile path.",
+        )
+    }
+}
 
 android {
-    namespace = "com.example.video_downloader_app"
+    namespace = "com.nltdstudio.vidkit"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
@@ -49,7 +76,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.video_downloader_app"
+        applicationId = "com.nltdstudio.vidkit"
         minSdk = 24
         targetSdk = 36
         versionCode = flutterVersionCode.toInt()
@@ -58,11 +85,11 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (missingSigningProperties.isEmpty() && releaseKeystoreFile != null) {
             create("release") {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storeFile = releaseKeystoreFile
                 storePassword = keystoreProperties.getProperty("storePassword")
             }
         }
@@ -75,7 +102,11 @@ android {
                 throw GradleException("Release builds require ADMOB_APP_ID_ANDROID.")
             }
             manifestPlaceholders["admobAppId"] = productionAdMobId ?: ""
-            signingConfig = signingConfigs.findByName("release")
+            signingConfig = if (releaseRequested) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.findByName("release")
+            }
         }
     }
 }

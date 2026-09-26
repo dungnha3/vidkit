@@ -1,4 +1,2200 @@
-part of 'browser_screen.dart';
+﻿part of 'browser_screen.dart';
+
+class BrowserAddressBarView extends StatelessWidget {
+  const BrowserAddressBarView({
+    required this.isStartPage,
+    required this.isEditingUrl,
+    required this.isAdBlockActiveForPage,
+    required this.blockedCount,
+    required this.tabCount,
+    required this.displayTitle,
+    required this.isLoading,
+    required this.urlController,
+    required this.onBack,
+    required this.onHome,
+    required this.onAddressTap,
+    required this.onUrlChanged,
+    required this.onSubmitted,
+    required this.onEditingComplete,
+    required this.onShowTabs,
+    required this.onShowMenu,
+    super.key,
+  });
+
+  final bool isStartPage;
+  final bool isEditingUrl;
+  final bool isAdBlockActiveForPage;
+  final int blockedCount;
+  final int tabCount;
+  final String displayTitle;
+  final bool isLoading;
+  final TextEditingController urlController;
+  final VoidCallback onBack;
+  final VoidCallback onHome;
+  final VoidCallback onAddressTap;
+  final ValueChanged<String> onUrlChanged;
+  final ValueChanged<String> onSubmitted;
+  final VoidCallback onEditingComplete;
+  final VoidCallback onShowTabs;
+  final VoidCallback onShowMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Container(
+      color: colors.surface,
+      padding: const EdgeInsets.only(left: 12, right: 12, top: 12, bottom: 8),
+      child: Row(
+        children: [
+          if (!isStartPage)
+            IconButton(
+              padding: const EdgeInsets.all(12),
+              tooltip: l10n.browserBackAction,
+                icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF6B7690), size: 22),
+              onPressed: onBack,
+            ),
+          Expanded(
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                children: [
+                  const SizedBox(width: 12),
+                  Icon(
+                    !isStartPage ? Icons.shield : Icons.search,
+                    color: !isStartPage ? const Color(0xFF17A673) : const Color(0xFF9AA4BD),
+                    size: 16,
+                  ),
+                  if (isAdBlockActiveForPage && blockedCount > 0 && !isStartPage) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      '$blockedCount',
+                      style: const TextStyle(color: Color(0xFF17A673), fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Semantics(
+                      container: true,
+                      label: l10n.browserAddressBarLabel,
+                      excludeSemantics: true,
+                      textField: true,
+                      child: isEditingUrl
+                          ? TextField(
+                              controller: urlController,
+                              autofocus: true,
+                              maxLines: 1,
+                              style: const TextStyle(color: Color(0xFF111827), fontSize: 14),
+                              onChanged: onUrlChanged,
+                              decoration: InputDecoration(
+                                hintText: l10n.browserSearchHint,
+                                hintStyle: const TextStyle(color: Color(0xFF9AA4BD), fontSize: 14),
+                                border: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                errorBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                filled: false,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              onSubmitted: onSubmitted,
+                              onEditingComplete: onEditingComplete,
+                            )
+                          : InkWell(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: onAddressTap,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  isStartPage ? l10n.browserSearchHint : displayTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: isStartPage ? const Color(0xFF9AA4BD) : const Color(0xFF111827),
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
+                  ),
+                  if (urlController.text.isNotEmpty)
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      icon: const Icon(Icons.close, color: Color(0xFF9AA4BD), size: 16),
+                      onPressed: () {
+                        urlController.clear();
+                        onUrlChanged('');
+                        onAddressTap();
+                      },
+                    ),
+                  if (isLoading)
+                    const Padding(
+                      padding: EdgeInsets.only(right: 8),
+                      child: SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2F6BFF)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            padding: const EdgeInsets.all(12),
+            icon: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFF6B7690), width: 1.5),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '$tabCount',
+                style: const TextStyle(color: Color(0xFF6B7690), fontSize: 11, fontWeight: FontWeight.bold),
+              ),
+            ),
+            tooltip: l10n.browserOpenTabsAction(tabCount),
+              onPressed: onShowTabs,
+          ),
+          IconButton(
+            padding: const EdgeInsets.all(12),
+            tooltip: l10n.browserMenuAction,
+              icon: const Icon(Icons.menu, color: Color(0xFF6B7690), size: 24),
+            onPressed: onShowMenu,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class BrowserSuggestionsView extends StatelessWidget {
+  const BrowserSuggestionsView({
+    required this.suggestions,
+    required this.onSelected,
+    super.key,
+  });
+
+  final List<String> suggestions;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: colors.surface,
+      child: suggestions.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  l10n.browserSearchSuggestionsEmpty,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            )
+          : ListView.builder(
+              itemCount: suggestions.length,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              itemBuilder: (context, index) {
+                final suggestion = suggestions[index];
+                return Semantics(
+                  button: true,
+                  label: l10n.browserSuggestionAction(suggestion),
+                  excludeSemantics: true,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                      ),
+                      minVerticalPadding: 12,
+                      leading: Icon(
+                        Icons.search,
+                        color: colors.primary,
+                        size: 20,
+                      ),
+                      title: Text(
+                        suggestion,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurface,
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.north_west,
+                        color: colors.onSurfaceVariant,
+                        size: 16,
+                      ),
+                      onTap: () => onSelected(suggestion),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+class BrowserMainMenuSheet extends StatelessWidget {
+  const BrowserMainMenuSheet({
+    required this.onHistory,
+    required this.onAddBookmark,
+    required this.onManageBookmarks,
+    required this.onDownloadSettings,
+    required this.onUserGuide,
+    required this.onHelpAndLegal,
+    super.key,
+  });
+
+  final VoidCallback onHistory;
+  final VoidCallback onAddBookmark;
+  final VoidCallback onManageBookmarks;
+  final VoidCallback onDownloadSettings;
+  final VoidCallback onUserGuide;
+  final VoidCallback onHelpAndLegal;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+
+    return Material(
+      color: colors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(UiRadius.overlay),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(UiSpacing.section),
+          child: Semantics(
+            container: true,
+            label: l10n.browserMenuAction,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.standard),
+                _BrowserMenuTile(
+                  icon: Icons.history,
+                  label: l10n.browserHistoryAction,
+                  onTap: onHistory,
+                ),
+                _BrowserMenuTile(
+                  icon: Icons.star_border,
+                  label: l10n.browserAddBookmarkAction,
+                  onTap: onAddBookmark,
+                ),
+                _BrowserMenuTile(
+                  icon: Icons.bookmark,
+                  label: l10n.browserManageBookmarksAction,
+                  onTap: onManageBookmarks,
+                ),
+                _BrowserMenuTile(
+                  icon: Icons.settings,
+                  label: l10n.browserDownloadStorageSettingsAction,
+                  onTap: onDownloadSettings,
+                ),
+                _BrowserMenuTile(
+                  icon: Icons.menu_book,
+                  label: l10n.browserUserGuideAction,
+                  onTap: onUserGuide,
+                ),
+                _BrowserMenuTile(
+                  icon: Icons.help,
+                  label: l10n.legalHelpAndLegal,
+                  onTap: onHelpAndLegal,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrowserMenuTile extends StatelessWidget {
+  const _BrowserMenuTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(icon, color: colors.primary),
+          title: Text(
+            label,
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(color: colors.onSurface),
+          ),
+          trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+}
+
+class BrowserLegalMenuSheet extends StatelessWidget {
+  const BrowserLegalMenuSheet({
+    required this.onCopyrightNotice,
+    required this.onTermsOfService,
+    required this.onPrivacyPolicy,
+    super.key,
+  });
+
+  final VoidCallback onCopyrightNotice;
+  final VoidCallback onTermsOfService;
+  final VoidCallback onPrivacyPolicy;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+
+    return Material(
+      color: colors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(UiRadius.large),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(UiSpacing.section),
+          child: Semantics(
+            container: true,
+            label: l10n.legalHelpAndLegal,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.standard),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    l10n.legalHelpAndLegal,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.standard),
+                _BrowserLegalMenuTile(
+                  icon: Icons.copyright,
+                  iconColor: colors.tertiary,
+                  label: l10n.legalCopyrightNoticeTitle,
+                  onTap: onCopyrightNotice,
+                ),
+                const SizedBox(height: UiSpacing.compact),
+                _BrowserLegalMenuTile(
+                  icon: Icons.article,
+                  iconColor: colors.primary,
+                  label: l10n.legalTermsTitle,
+                  onTap: onTermsOfService,
+                ),
+                const SizedBox(height: UiSpacing.compact),
+                _BrowserLegalMenuTile(
+                  icon: Icons.privacy_tip,
+                  iconColor: colors.secondary,
+                  label: l10n.legalPrivacyTitle,
+                  onTap: onPrivacyPolicy,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrowserLegalMenuTile extends StatelessWidget {
+  const _BrowserLegalMenuTile({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(UiRadius.card),
+          side: BorderSide(color: colors.outline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: UiSpacing.related,
+                vertical: UiSpacing.compact,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: iconColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(UiRadius.control),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(icon, color: iconColor, size: 22),
+                  ),
+                  const SizedBox(width: UiSpacing.related),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: UiSpacing.compact),
+                  Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BrowserBookmarkFolder {
+  const BrowserBookmarkFolder({required this.id, required this.title});
+
+  final String id;
+  final String title;
+}
+
+class BrowserAddBookmarkSheet extends StatefulWidget {
+  const BrowserAddBookmarkSheet({
+    required this.initialTitle,
+    required this.foldersState,
+    required this.onRetryFolders,
+    required this.onCancel,
+    required this.onSave,
+    super.key,
+  });
+
+  final String initialTitle;
+  final AsyncValue<List<BrowserBookmarkFolder>> foldersState;
+  final VoidCallback onRetryFolders;
+  final VoidCallback onCancel;
+  final Future<BookmarkAddResult> Function(String title, String? folderId)
+  onSave;
+
+  @override
+  State<BrowserAddBookmarkSheet> createState() =>
+      _BrowserAddBookmarkSheetState();
+}
+
+class _BrowserAddBookmarkSheetState extends State<BrowserAddBookmarkSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _titleController;
+  String? _selectedFolderId;
+  var _isSaving = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.initialTitle);
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_isSaving) return;
+    if (widget.foldersState.isLoading || widget.foldersState.hasError) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
+    try {
+      final result = await widget.onSave(
+        _titleController.text.trim(),
+        _selectedFolderId,
+      );
+      if (!mounted) return;
+      if (result.status == BookmarkAddStatus.duplicate) {
+        setState(() {
+          _isSaving = false;
+          _errorMessage = AppLocalizations.of(
+            context,
+          )!.browserBookmarkDuplicate;
+        });
+        return;
+      }
+      Navigator.of(context).pop(result);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _errorMessage = AppLocalizations.of(context)!.operationFailed;
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant BrowserAddBookmarkSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final folders = widget.foldersState.asData?.value ?? const [];
+    if (_selectedFolderId != null &&
+        !folders.any((folder) => folder.id == _selectedFolderId)) {
+      _selectedFolderId = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+
+    final foldersState = widget.foldersState;
+    final folders =
+        foldersState.asData?.value ?? const <BrowserBookmarkFolder>[];
+    return PopScope(
+      canPop: !_isSaving,
+      child: Material(
+        color: colors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(UiRadius.overlay),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsets.fromLTRB(
+              UiSpacing.section,
+              UiSpacing.section,
+              UiSpacing.section,
+              UiSpacing.standard + MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: Semantics(
+              container: true,
+              label: l10n.browserAddBookmarkAction,
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l10n.browserAddBookmarkAction,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: UiSpacing.standard),
+                    TextFormField(
+                      controller: _titleController,
+                      textInputAction: TextInputAction.done,
+                      style: TextStyle(color: colors.onSurface),
+                      decoration: InputDecoration(
+                        labelText: l10n.browserBookmarkNameLabel,
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? l10n.browserBookmarkNameRequired
+                          : null,
+                      onFieldSubmitted: (_) => _save(),
+                    ),
+                    const SizedBox(height: UiSpacing.standard),
+                    if (foldersState.isLoading)
+                      InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: l10n.browserBookmarkFolderLabel,
+                        ),
+                        child: Row(
+                          children: [
+                            const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: UiSpacing.compact),
+                            Text(l10n.browserBookmarksLoading),
+                          ],
+                        ),
+                      )
+                    else if (foldersState.hasError)
+                      InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: l10n.browserBookmarkFolderLabel,
+                          errorText: l10n.contentLoadFailed,
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            onPressed: _isSaving ? null : widget.onRetryFolders,
+                            icon: const Icon(Icons.refresh),
+                            label: Text(l10n.tabReloadAction),
+                          ),
+                        ),
+                      )
+                    else
+                      DropdownButtonFormField<String?>(
+                        initialValue: _selectedFolderId,
+                        isExpanded: true,
+                        itemHeight: null,
+                        decoration: InputDecoration(
+                          labelText: l10n.browserBookmarkFolderLabel,
+                        ),
+                        dropdownColor: colors.surfaceContainer,
+                        items: [
+                          DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text(l10n.browserBookmarkRootFolder),
+                          ),
+                          ...folders.map(
+                            (folder) => DropdownMenuItem<String?>(
+                              value: folder.id,
+                              child: Text(
+                                folder.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: _isSaving
+                            ? null
+                            : (value) {
+                                setState(() => _selectedFolderId = value);
+                              },
+                      ),
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: UiSpacing.related),
+                      Text(
+                        _errorMessage!,
+                        style: TextStyle(color: colors.error),
+                      ),
+                    ],
+                    const SizedBox(height: UiSpacing.section),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Wrap(
+                        spacing: UiSpacing.compact,
+                        runSpacing: UiSpacing.compact,
+                        alignment: WrapAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: _isSaving ? null : widget.onCancel,
+                            child: Text(l10n.actionCancel),
+                          ),
+                          FilledButton(
+                            onPressed: _isSaving ? null : _save,
+                            child: _isSaving
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(l10n.actionSave),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BrowserDownloadOptionsSheet extends StatelessWidget {
+  const BrowserDownloadOptionsSheet({
+    required this.currentUrl,
+    required this.detectedMedia,
+    required this.onDetectedMedia,
+    required this.onPasteLink,
+    required this.onBatchGrabber,
+    super.key,
+  });
+
+  final String currentUrl;
+  final List<String> detectedMedia;
+  final ValueChanged<String> onDetectedMedia;
+  final VoidCallback onPasteLink;
+  final VoidCallback onBatchGrabber;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final parsedUrl = Uri.tryParse(currentUrl);
+    final currentHost = parsedUrl?.host;
+    final subtitle = currentUrl.isEmpty
+        ? l10n.browserChooseDownloadPrompt
+        : currentHost != null && currentHost.isNotEmpty
+        ? currentHost
+        : currentUrl;
+
+    return Material(
+      color: colors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(UiRadius.overlay),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            UiSpacing.standard,
+            UiSpacing.related,
+            UiSpacing.standard,
+            UiSpacing.section +
+                UiSpacing.compact +
+                MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: UiSpacing.standard),
+              Text(
+                l10n.browserDownloadOptionsTitle,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: UiSpacing.compact),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: UiSpacing.section),
+              if (detectedMedia.isNotEmpty) ...[
+                Row(
+                  children: [
+                    Icon(Icons.auto_awesome, color: colors.primary, size: 18),
+                    const SizedBox(width: UiSpacing.compact),
+                    Expanded(
+                      child: Text(
+                        l10n.browserDetectedVideos(detectedMedia.length),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: UiSpacing.related),
+                ...detectedMedia
+                    .take(3)
+                    .map(
+                      (url) => _BrowserDetectedMediaTile(
+                        url: url,
+                        onTap: () => onDetectedMedia(url),
+                      ),
+                    ),
+                Divider(
+                  color: colors.outlineVariant,
+                  height: UiSpacing.section,
+                ),
+              ],
+              _BrowserDownloadOptionTile(
+                icon: Icons.link,
+                accent: colors.primary,
+                title: l10n.pasteScreenTitle,
+                subtitle: l10n.guidePasteSubtitle,
+                onTap: onPasteLink,
+              ),
+              const SizedBox(height: UiSpacing.compact),
+              _BrowserDownloadOptionTile(
+                icon: Icons.grid_view,
+                accent: colors.tertiary,
+                title: l10n.browserBatchGrabberTitle,
+                subtitle: l10n.browserBatchGrabberSubtitle,
+                onTap: onBatchGrabber,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrowserDetectedMediaTile extends StatelessWidget {
+  const _BrowserDetectedMediaTile({required this.url, required this.onTap});
+
+  final String url;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final title = _browserDetectedMediaTitle(l10n, url);
+    final host = Uri.tryParse(url)?.host;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: UiSpacing.compact),
+      child: Material(
+        color: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(UiRadius.card),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(UiSpacing.related),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.video_file, color: colors.primary, size: 28),
+                  const SizedBox(width: UiSpacing.related),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: colors.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (host != null && host.isNotEmpty)
+                          Text(
+                            host,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: UiSpacing.compact),
+              Semantics(
+                button: true,
+                label: l10n.browserChooseQualityAction,
+                excludeSemantics: true,
+                child: FilledButton.tonal(
+                  onPressed: onTap,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: Text(l10n.browserChooseQualityAction),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BrowserDownloadOptionTile extends StatelessWidget {
+  const _BrowserDownloadOptionTile({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Semantics(
+      button: true,
+      label: title,
+      excludeSemantics: true,
+      child: Material(
+        color: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(UiRadius.card),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: Padding(
+              padding: const EdgeInsets.all(UiSpacing.related),
+              child: Row(
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(UiRadius.control),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(UiSpacing.compact),
+                      child: Icon(icon, color: accent, size: 22),
+                    ),
+                  ),
+                  const SizedBox(width: UiSpacing.related),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: colors.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: UiSpacing.compact),
+                  Icon(
+                    Icons.arrow_forward_ios,
+                    color: colors.onSurfaceVariant,
+                    size: 14,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _browserDetectedMediaTitle(AppLocalizations l10n, String url) {
+  final parsedUrl = Uri.tryParse(url);
+  final host = parsedUrl?.host;
+  final source = host == null || host.isEmpty
+      ? l10n.browserUnknownSource
+      : host;
+  final pathSegments = parsedUrl?.pathSegments ?? const <String>[];
+  final filename = pathSegments.isEmpty ? '' : pathSegments.last;
+  return filename.isEmpty ? l10n.browserVideoFrom(source) : filename;
+}
+
+class BrowserToolsSection extends StatelessWidget {
+  const BrowserToolsSection({
+    required this.onBrowse,
+    required this.onPasteLink,
+    required this.onDownloadAudio,
+    super.key,
+  });
+
+  final VoidCallback onBrowse;
+  final VoidCallback onPasteLink;
+  final VoidCallback onDownloadAudio;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.browserToolsTitle,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: colors.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: UiSpacing.standard),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = isLargeText
+                ? 1
+                : constraints.maxWidth >= 320
+                ? 3
+                : 2;
+            final cardWidth =
+                (constraints.maxWidth - UiSpacing.related * (columns - 1)) /
+                columns;
+            final cards = [
+              _BrowserToolCard(
+                index: 0,
+                title: l10n.guideBrowseTitle,
+                subtitle: l10n.guideBrowseSubtitle,
+                icon: Icons.public,
+                onTap: onBrowse,
+              ),
+              _BrowserToolCard(
+                index: 1,
+                title: l10n.pasteScreenTitle,
+                subtitle: l10n.guidePasteSubtitle,
+                icon: Icons.content_paste,
+                onTap: onPasteLink,
+              ),
+              _BrowserToolCard(
+                index: 2,
+                title: l10n.browserAudioDownloadTitle,
+                subtitle: l10n.browserAudioDownloadSubtitle,
+                icon: Icons.music_note,
+                onTap: onDownloadAudio,
+              ),
+              _BrowserToolCard(
+                index: 3,
+                title: l10n.browserCompressVideoTitle,
+                subtitle: l10n.browserCompressVideoSubtitle,
+                icon: Icons.compress,
+                comingSoonLabel: l10n.browserComingSoon,
+              ),
+            ];
+            return Wrap(
+              spacing: UiSpacing.related,
+              runSpacing: UiSpacing.related,
+              children: [
+                for (final card in cards)
+                  SizedBox(width: cardWidth, child: card),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _BrowserToolCard extends StatelessWidget {
+  const _BrowserToolCard({
+    required this.index,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    this.onTap,
+    this.comingSoonLabel,
+  });
+
+  final int index;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String? comingSoonLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isComingSoon = comingSoonLabel != null;
+
+    return Semantics(
+      button: !isComingSoon,
+      enabled: !isComingSoon,
+      label: title,
+      value: comingSoonLabel,
+      excludeSemantics: true,
+      child: Material(
+        key: ValueKey('browser-tool-$index'),
+        color: VidKitColors.navy,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(UiRadius.overlay),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: isComingSoon ? null : onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: UiSpacing.related,
+              vertical: UiSpacing.standard,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, color: Colors.white, size: 24),
+                    if (isComingSoon) ...[
+                      const Spacer(),
+                      Flexible(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: VidKitColors.pro,
+                            borderRadius: BorderRadius.circular(
+                              UiRadius.control,
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: UiSpacing.compact,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              comingSoonLabel!,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: VidKitColors.ink,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: UiSpacing.related),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: VidKitColors.disabled,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BrowserQuickLinksSection extends StatelessWidget {
+  const BrowserQuickLinksSection({required this.onOpenUrl, super.key});
+
+  final ValueChanged<String> onOpenUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    final links = [
+      (
+        name: 'Facebook',
+        url: 'https://facebook.com',
+        icon: Icons.facebook,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF1877F2), Color(0xFF145CE6)],
+          ),
+        ),
+      ),
+      (
+        name: 'TikTok',
+        url: 'https://tiktok.com',
+        icon: Icons.tiktok,
+        decoration: const BoxDecoration(color: Colors.black),
+      ),
+      (
+        name: 'Instagram',
+        url: 'https://instagram.com',
+        icon: Icons.camera_alt,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.bottomLeft,
+            end: Alignment.topRight,
+            colors: [Color(0xFFF09433), Color(0xFFDC2743), Color(0xFFBC1888)],
+          ),
+        ),
+      ),
+      (
+        name: 'X (Twitter)',
+        url: 'https://twitter.com',
+        icon: Icons.close,
+        decoration: const BoxDecoration(color: Colors.black),
+      ),
+      (
+        name: 'Vimeo',
+        url: 'https://vimeo.com',
+        icon: Icons.ondemand_video,
+        decoration: const BoxDecoration(color: Color(0xFF1AB7EA)),
+      ),
+      (
+        name: 'Dailymotion',
+        url: 'https://dailymotion.com',
+        icon: Icons.play_circle_filled,
+        decoration: const BoxDecoration(color: Color(0xFF0066DC)),
+      ),
+      (
+        name: 'Threads',
+        url: 'https://threads.net',
+        icon: Icons.alternate_email,
+        decoration: const BoxDecoration(color: Colors.black),
+      ),
+      (
+        name: 'Tubidy',
+        url: 'https://tubidy.mobi',
+        icon: Icons.music_note,
+        decoration: const BoxDecoration(color: Color(0xFFE5484D)),
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          "Quick links", // Hardcoded or l10n.browserQuickLinksTitle
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            letterSpacing: -0.5,
+            color: Color(0xFF111827),
+          ),
+        ),
+        const SizedBox(height: 16),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: 16,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.75, // Adjust for tile + text
+          ),
+          itemCount: links.length,
+          itemBuilder: (context, index) {
+            final link = links[index];
+            return GestureDetector(
+              onTap: () => onOpenUrl(link.url),
+              behavior: HitTestBehavior.opaque,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: link.decoration.copyWith(
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 2,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Icon(
+                        link.icon,
+                        color: Colors.white,
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    link.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF111827),
+                      height: 1.1,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class BrowserProtectionStatus extends StatelessWidget {
+  const BrowserProtectionStatus({
+    required this.isEnabled,
+    required this.blockedCount,
+    super.key,
+  });
+
+  final bool isEnabled;
+  final int blockedCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    final statusColor = isEnabled
+        ? VidKitColors.success
+        : colors.onSurfaceVariant;
+
+    return Semantics(
+      container: true,
+      label: '${l10n.browserAdblockTitle}: ${l10n.browserAdblockDesc}',
+      child: Row(
+        children: [
+          Icon(
+            isEnabled ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
+            size: 15,
+            color: statusColor,
+          ),
+          const SizedBox(width: UiSpacing.compact),
+          Expanded(
+            child: Text(
+              '${l10n.browserAdblockTitle} · $blockedCount',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontFamily: 'JetBrains Mono',
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class BrowserProBanner extends StatelessWidget {
+  const BrowserProBanner({required this.onTap, super.key});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Semantics(
+      button: true,
+      label: l10n.settingsUpgradeProTitle,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(UiRadius.overlay),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [VidKitColors.pro, VidKitColors.proDark],
+            ),
+            borderRadius: BorderRadius.circular(UiRadius.overlay),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(UiSpacing.standard),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.workspace_premium_outlined,
+                    color: VidKitColors.ink,
+                    size: 28,
+                  ),
+                  const SizedBox(width: UiSpacing.related),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.settingsUpgradeProTitle,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: VidKitColors.ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.settingsUpgradeProDescription,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: VidKitColors.ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward, color: VidKitColors.ink),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BrowserTabManagerSheetView extends StatelessWidget {
+  const BrowserTabManagerSheetView({
+    required this.tabs,
+    required this.activeTabId,
+    required this.onSelectTab,
+    required this.onCloseTab,
+    required this.onAddTab,
+    super.key,
+  });
+
+  final List<TabInstance> tabs;
+  final String? activeTabId;
+  final ValueChanged<String> onSelectTab;
+  final ValueChanged<String> onCloseTab;
+  final VoidCallback onAddTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final sheetHeight = (MediaQuery.sizeOf(context).height * 0.72)
+        .clamp(280.0, 560.0)
+        .toDouble();
+
+    return SizedBox(
+      height: sheetHeight,
+      child: ColoredBox(
+        color: colors.surface,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  UiSpacing.standard,
+                  UiSpacing.related,
+                  UiSpacing.compact,
+                  UiSpacing.compact,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.browserTabsTitle,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: onAddTab,
+                      tooltip: l10n.browserAddTabAction,
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      icon: Icon(Icons.add, color: colors.primary),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: colors.outlineVariant),
+              Expanded(
+                child: tabs.isEmpty
+                    ? Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(UiSpacing.section),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.tab_unselected_rounded,
+                                size: 48,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(height: UiSpacing.related),
+                              Text(
+                                l10n.browserNoOpenTabs,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: UiSpacing.compact,
+                        ),
+                        itemCount: tabs.length,
+                        separatorBuilder: (_, _) => Divider(
+                          height: 1,
+                          indent: UiSpacing.standard,
+                          endIndent: UiSpacing.standard,
+                          color: colors.outlineVariant,
+                        ),
+                        itemBuilder: (context, index) {
+                          final tab = tabs[index];
+                          final isActive = tab.id == activeTabId;
+                          final title = tab.isSuspended
+                              ? l10n.tabSuspendedTitle
+                              : tab.displayTitle;
+                          return Material(
+                            color: Colors.transparent,
+                            child: Semantics(
+                              button: true,
+                              selected: isActive,
+                              label: title,
+                              child: ListTile(
+                                selected: isActive,
+                                selectedTileColor: colors.primaryContainer,
+                                leading: Icon(
+                                  tab.isSuspended
+                                      ? Icons.pause_circle_outline_rounded
+                                      : Icons.language_rounded,
+                                  color: isActive
+                                      ? colors.onPrimaryContainer
+                                      : colors.onSurfaceVariant,
+                                ),
+                                title: Text(
+                                  title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    color: isActive
+                                        ? colors.onPrimaryContainer
+                                        : colors.onSurface,
+                                    fontWeight: isActive
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  tab.url,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: isActive
+                                        ? colors.onPrimaryContainer.withValues(
+                                            alpha: 0.75,
+                                          )
+                                        : colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                trailing: tabs.length > 1
+                                    ? IconButton(
+                                        onPressed: () => onCloseTab(tab.id),
+                                        tooltip: l10n.browserCloseTabAction,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 48,
+                                          minHeight: 48,
+                                        ),
+                                        icon: Icon(
+                                          Icons.close,
+                                          color: isActive
+                                              ? colors.onPrimaryContainer
+                                              : colors.onSurfaceVariant,
+                                        ),
+                                      )
+                                    : null,
+                                onTap: () => onSelectTab(tab.id),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BrowserTabStripView extends StatelessWidget {
+  const BrowserTabStripView({
+    required this.tabs,
+    required this.activeTabId,
+    required this.onSelectTab,
+    required this.onCloseTab,
+    required this.onAddTab,
+    super.key,
+  });
+
+  final List<TabInstance> tabs;
+  final String? activeTabId;
+  final ValueChanged<String> onSelectTab;
+  final ValueChanged<String> onCloseTab;
+  final VoidCallback onAddTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    return Container(
+      color: colors.surfaceContainer,
+      height: 58,
+      child: Row(
+        children: [
+          Expanded(
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: tabs.length,
+              itemBuilder: (context, index) {
+                final tab = tabs[index];
+                final isActive = tab.id == activeTabId;
+                final label = tab.isSuspended
+                    ? l10n.tabSuspendedTitle
+                    : tab.displayTitle;
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: Semantics(
+                    button: true,
+                    selected: isActive,
+                    label: label,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => onSelectTab(tab.id),
+                        borderRadius: BorderRadius.circular(UiRadius.card),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          constraints: const BoxConstraints(minHeight: 50),
+                          padding: const EdgeInsets.only(
+                            left: UiSpacing.related,
+                          ),
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isActive
+                                ? colors.primaryContainer
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(UiRadius.card),
+                            border: Border.all(
+                              color: isActive
+                                  ? colors.primary
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (tab.isSuspended) ...[
+                                Icon(
+                                  Icons.pause_circle_outline_rounded,
+                                  size: 14,
+                                  color: isActive
+                                      ? colors.onPrimaryContainer
+                                      : colors.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: isActive
+                                        ? colors.onPrimaryContainer
+                                        : colors.onSurfaceVariant,
+                                    fontWeight: isActive
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              IconButton(
+                                onPressed: () => onCloseTab(tab.id),
+                                tooltip: l10n.browserCloseTabAction,
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                iconSize: 16,
+                                icon: Icon(
+                                  Icons.close,
+                                  color: isActive
+                                      ? colors.onPrimaryContainer
+                                      : colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          IconButton(
+            onPressed: onAddTab,
+            tooltip: l10n.browserAddTabAction,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Icon(Icons.add, color: colors.primary, size: 24),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class DetectedMediaDownloadButton extends StatelessWidget {
+  const DetectedMediaDownloadButton({required this.onPressed, super.key});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = AppLocalizations.of(context)!.browserDetectedMediaAction;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24, right: 8),
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: FloatingActionButton(
+          onPressed: onPressed,
+          tooltip: label,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          child: ClipOval(
+            child: SvgPicture.asset(
+              'assets/icon.svg',
+              width: 56,
+              height: 56,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BrowserUserGuideSheet extends StatelessWidget {
+  const BrowserUserGuideSheet({this.scrollController, super.key});
+
+  final ScrollController? scrollController;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Semantics(
+      container: true,
+      label: l10n.browserUserGuideAction,
+      child: Material(
+        key: const Key('browser-user-guide-surface'),
+        color: colors.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(UiRadius.overlay),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              UiSpacing.section,
+              UiSpacing.related,
+              UiSpacing.section,
+              UiSpacing.section,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colors.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.standard),
+                Row(
+                  children: [
+                    Icon(Icons.menu_book, color: colors.primary),
+                    const SizedBox(width: UiSpacing.compact),
+                    Expanded(
+                      child: Text(
+                        l10n.browserUserGuideAction,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: UiSpacing.compact),
+                Text(
+                  l10n.browserUserGuideSubtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.standard),
+                Expanded(
+                  child: ListView(
+                    controller: scrollController,
+                    children: [
+                      Theme(
+                        data: theme.copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          iconColor: colors.primary,
+                          collapsedIconColor: colors.onSurfaceVariant,
+                          leading: Icon(Icons.shield, color: colors.primary),
+                          title: Text(
+                            l10n.browserAdblockTitle,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: UiSpacing.standard,
+                                vertical: UiSpacing.compact,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _BrowserGuideItem(
+                                    title: l10n.browserGuideAdBlockGlobalTitle,
+                                    description: l10n
+                                        .browserGuideAdBlockGlobalDescription,
+                                  ),
+                                  _BrowserGuideItem(
+                                    title: l10n.browserGuideAdBlockStatusTitle,
+                                    description: l10n
+                                        .browserGuideAdBlockStatusDescription,
+                                    addBottomSpacing: false,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(color: colors.outlineVariant),
+                      Theme(
+                        data: theme.copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          iconColor: colors.secondary,
+                          collapsedIconColor: colors.onSurfaceVariant,
+                          leading: Icon(Icons.lock, color: colors.secondary),
+                          title: Text(
+                            l10n.vaultTitle,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: UiSpacing.standard,
+                                vertical: UiSpacing.compact,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _BrowserGuideItem(
+                                    title: l10n.browserGuideVaultStorageTitle,
+                                    description: l10n
+                                        .browserGuideVaultStorageDescription,
+                                  ),
+                                  _BrowserGuideItem(
+                                    title: l10n.browserGuideVaultDecoyTitle,
+                                    description:
+                                        l10n.filesVaultDecoyDescription,
+                                    addBottomSpacing: false,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(color: colors.outlineVariant),
+                      const BrowserDownloadGuideSection(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BrowserDownloadGuideSection extends StatelessWidget {
+  const BrowserDownloadGuideSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Theme(
+      data: theme.copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        iconColor: colors.primary,
+        collapsedIconColor: colors.onSurfaceVariant,
+        leading: Icon(Icons.download, color: colors.primary),
+        title: Text(
+          l10n.guideBrowseTitle,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: colors.onSurface,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: UiSpacing.standard,
+              vertical: UiSpacing.compact,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _BrowserGuideItem(
+                  title: l10n.guideBrowseStep1Title,
+                  description: l10n.guideBrowseStep1Description,
+                ),
+                _BrowserGuideItem(
+                  title: l10n.guideBrowseStep2Title,
+                  description: l10n.guideBrowseStep2Description,
+                ),
+                _BrowserGuideItem(
+                  title: l10n.guideBrowseStep3Title,
+                  description: l10n.guideBrowseStep3Description,
+                ),
+                Divider(
+                  color: colors.outlineVariant,
+                  height: UiSpacing.section,
+                ),
+                Text(
+                  l10n.guidePasteTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.compact),
+                Text(
+                  l10n.guidePasteSubtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.related),
+                _BrowserGuideItem(
+                  title: l10n.guidePasteStep1Title,
+                  description: l10n.guidePasteStep1Description,
+                ),
+                _BrowserGuideItem(
+                  title: l10n.guidePasteStep2Title,
+                  description: l10n.guidePasteStep2Description,
+                ),
+                Divider(
+                  color: colors.outlineVariant,
+                  height: UiSpacing.section,
+                ),
+                _BrowserGuideItem(
+                  title: l10n.browserGuideQueueTitle,
+                  description: l10n.browserGuideQueueDescription,
+                  addBottomSpacing: false,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BrowserGuideItem extends StatelessWidget {
+  const _BrowserGuideItem({
+    required this.title,
+    required this.description,
+    this.addBottomSpacing = true,
+  });
+
+  final String title;
+  final String description;
+  final bool addBottomSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: addBottomSpacing ? UiSpacing.related : 0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: colors.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: UiSpacing.compact),
+          Text(
+            description,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class BrowserScreen extends ConsumerStatefulWidget {
   const BrowserScreen({super.key});
@@ -10,6 +2206,13 @@ class BrowserScreen extends ConsumerStatefulWidget {
 class _BrowserScreenState extends ConsumerState<BrowserScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
+  ProviderSubscription<List<TabInstance>>? _tabsSubscription;
+  ProviderSubscription<SubscriptionState>? _subscriptionSubscription;
+  BannerAd? _bannerAd;
+  bool _isBannerAdLoaded = false;
+  bool _isBannerLoading = false;
+  int _batchScanGeneration = 0;
+  late final AdService _adService;
   bool _isEditingUrl = false;
 
   final TextEditingController _urlController = TextEditingController();
@@ -21,23 +2224,113 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _tabController = TabController(length: 1, vsync: this);
-
-    // Listen to tab changes
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.listen(tabsProvider, (previous, next) {
-        if (next.length != _tabController.length) {
-          setState(() {
-            _tabController = TabController(length: next.length, vsync: this);
-          });
-        }
+    _tabController = TabController(
+      length: ref.read(tabsProvider).length,
+      vsync: this,
+    );
+    _tabsSubscription = ref.listenManual<List<TabInstance>>(tabsProvider, (
+      previous,
+      next,
+    ) {
+      if (!mounted || next.length == _tabController.length) return;
+      final previousController = _tabController;
+      final nextIndex = next.isEmpty
+          ? 0
+          : previousController.index < next.length
+          ? previousController.index
+          : next.length - 1;
+      setState(() {
+        _tabController = TabController(
+          length: next.length,
+          initialIndex: nextIndex,
+          vsync: this,
+        );
       });
+      previousController.dispose();
     });
+
+    _adService = ref.read(adServiceProvider);
+    _adService.addAdAuthorizationListener(_handleAdAuthorizationChanged);
+    _subscriptionSubscription = ref.listenManual<SubscriptionState>(
+      subscriptionProvider,
+      (previous, next) {
+        final previouslyShowedAds =
+            previous != null && FeatureGate.showBannerAds(previous);
+        final shouldShowAds = FeatureGate.showBannerAds(next);
+        if (previouslyShowedAds == shouldShowAds) return;
+        if (shouldShowAds) {
+          _loadBannerAd();
+        } else {
+          _releaseBannerAd();
+        }
+      },
+    );
+    _loadBannerAd();
+  }
+
+  Future<void> _loadBannerAd() async {
+    if (_isBannerLoading ||
+        !FeatureGate.showBannerAds(ref.read(subscriptionProvider))) {
+      return;
+    }
+
+    _isBannerLoading = true;
+    final started = await _adService.loadBannerAd(
+      owner: this,
+      adSize: AdSize.banner,
+      onAdLoaded: (ad, generation) {
+        _isBannerLoading = false;
+        if (!mounted ||
+            !_adService.isAdGenerationAuthorized(generation) ||
+            !FeatureGate.showBannerAds(ref.read(subscriptionProvider))) {
+          _adService.releaseBannerAd(ad);
+          return;
+        }
+        final previousBanner = _bannerAd;
+        setState(() {
+          _bannerAd = ad;
+          _isBannerAdLoaded = true;
+        });
+        if (previousBanner != null) {
+          _adService.releaseBannerAd(previousBanner);
+        }
+      },
+      onAdFailedToLoad: (ad, error) {
+        _isBannerLoading = false;
+        debugPrint('Browser banner ad failed to load: $error');
+      },
+    );
+    if (!started) _isBannerLoading = false;
+  }
+
+  void _releaseBannerAd({bool notify = true}) {
+    final banner = _bannerAd;
+    _bannerAd = null;
+    _isBannerAdLoaded = false;
+    if (banner != null) _adService.releaseBannerAd(banner);
+    if (notify && mounted) setState(() {});
+  }
+
+  void _handleAdAuthorizationChanged() {
+    final keepInFlightLoad = _adService.adsMayBeRequested && _isBannerLoading;
+    _bannerAd = null;
+    _isBannerAdLoaded = false;
+    _isBannerLoading = keepInFlightLoad;
+    if (!mounted) return;
+    setState(() {});
+    if (_adService.adsMayBeRequested && !keepInFlightLoad) {
+      _loadBannerAd();
+    }
   }
 
   @override
   void dispose() {
+    _batchScanGeneration++;
     WidgetsBinding.instance.removeObserver(this);
+    _tabsSubscription?.close();
+    _subscriptionSubscription?.close();
+    _adService.removeAdAuthorizationListener(_handleAdAuthorizationChanged);
+    _releaseBannerAd(notify: false);
     _tabController.dispose();
     _urlController.dispose();
     _debounceTimer?.cancel();
@@ -80,17 +2373,24 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     final activeTabId = ref.watch(activeTabIdProvider);
     final subscription = ref.watch(subscriptionProvider);
     final canMultiTab = FeatureGate.canUseMultiTab(subscription);
-    final maxTabs = FeatureGate.maxTabs(subscription);
+    final showBannerAds = FeatureGate.showBannerAds(subscription);
+    final colors = Theme.of(context).colorScheme;
 
     // Get active tab
     final activeTab = activeTabId != null
         ? tabs.firstWhere((t) => t.id == activeTabId, orElse: () => tabs.first)
         : tabs.firstOrNull;
 
-    final detectedMedia = ref.watch(detectedMediaProvider);
+    final detectedMediaByTab = ref.watch(detectedMediaProvider);
+    final detectedMedia = detectedMediaByTab[activeTab?.id] ?? const <String>[];
+    final isAdBlockEnabled = ref.watch(adBlockerEnabledProvider);
+    final blockedCount = tabs.fold<int>(
+      0,
+      (total, tab) => total + tab.blockedCount,
+    );
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
+      backgroundColor: colors.surface,
       body: SafeArea(
         child: Column(
           children: [
@@ -98,25 +2398,45 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
             _buildAddressBar(activeTab, tabs),
 
             // Tab Bar
-            if (canMultiTab && tabs.length > 1)
-              _buildTabBar(tabs, activeTabId, maxTabs, subscription),
+            if (canMultiTab && tabs.length > 1) _buildTabBar(tabs, activeTabId),
 
             // WebView Content
             Expanded(
               child: Stack(
                 children: [
-                  // 1. Base content (WebView or Home Page)
-                  if (activeTab != null)
-                    activeTab.url == 'homepage' ||
-                            activeTab.url == 'about:blank' ||
-                            activeTab.url.isEmpty
-                        ? _buildEmptyState()
-                        : BrowserView(
-                            tabId: activeTab.id,
-                            initialUrl: activeTab.url,
-                          )
+                  // 1. Base content (IndexedStack of retained WebViews or Home Page)
+                  if (tabs.isEmpty)
+                    _buildEmptyState(
+                      showBannerAds: showBannerAds,
+                      isAdBlockEnabled: isAdBlockEnabled,
+                      blockedCount: blockedCount,
+                      showProBanner: !subscription.isPro,
+                    )
                   else
-                    _buildEmptyState(),
+                    IndexedStack(
+                      index: tabs
+                          .indexWhere((t) => t.id == activeTabId)
+                          .clamp(0, tabs.length - 1),
+                      children: [
+                        for (final tab in tabs)
+                          tab.url == 'homepage' ||
+                                  tab.url == 'about:blank' ||
+                                  tab.url.isEmpty
+                              ? (tab.id == activeTabId
+                                    ? _buildEmptyState(
+                                        showBannerAds: showBannerAds,
+                                        isAdBlockEnabled: isAdBlockEnabled,
+                                        blockedCount: blockedCount,
+                                        showProBanner: !subscription.isPro,
+                                      )
+                                    : const SizedBox.shrink())
+                              : BrowserView(
+                                  key: ValueKey(tab.id),
+                                  tabId: tab.id,
+                                  initialUrl: tab.url,
+                                ),
+                      ],
+                    ),
 
                   // 2. Suggestions overlay
                   if (_isEditingUrl)
@@ -133,35 +2453,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
           // Unused variables removed for clean FAB design
 
           return detectedMedia.isNotEmpty
-              ? GestureDetector(
-                  onTap: _showDownloadOptions,
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    margin: const EdgeInsets.only(bottom: 24, right: 8),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.4),
-                          blurRadius: 16,
-                          spreadRadius: 2,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: ClipOval(
-                      child: SvgPicture.asset(
-                        'assets/icon.svg',
-                        width: 60,
-                        height: 60,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                )
+              ? DetectedMediaDownloadButton(onPressed: _showDownloadOptions)
               : const SizedBox.shrink();
         },
       ),
@@ -185,222 +2477,41 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
         host.isNotEmpty &&
         !_isAdBlockDisabledForHost(host, adBlockDisabledDomains);
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final appBarBg = isDark ? const Color(0xFF172130) : Colors.white;
-    final inputBg = isDark ? const Color(0xFF1B2230) : const Color(0xFFE7EBF2);
-    final iconColor = isDark ? Colors.white : const Color(0xFF172033);
-    final primaryColor = isDark
-        ? const Color(0xFFA9BBFF)
-        : const Color(0xFF3956D8);
-    final borderColor = isDark ? Colors.transparent : const Color(0xFFE2E8F0);
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          color: appBarBg,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              if (!isStartPage) ...[
-                // Back Button
-                GestureDetector(
-                  onTap: () {
-                    final controller = ref
-                        .read(tabsProvider.notifier)
-                        .getController(activeTab.id);
-                    controller?.goBack();
-                  },
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    color: Colors.transparent,
-                    child: Icon(
-                      Icons.arrow_back_ios_new,
-                      color: iconColor,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // Home Button
-                GestureDetector(
-                  onTap: () => _navigateToUrl('about:blank'),
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    color: Colors.transparent,
-                    child: Icon(
-                      Icons.home_outlined,
-                      color: iconColor,
-                      size: 24,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              // Search & URL Input
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _isEditingUrl = true;
-                      _urlController.text = isStartPage ? '' : activeTab.url;
-                      _urlController.selection = TextSelection(
-                        baseOffset: 0,
-                        extentOffset: _urlController.text.length,
-                      );
-                    });
-                    _fetchSuggestions(_urlController.text);
-                  },
-                  child: Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: inputBg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _isEditingUrl ? primaryColor : borderColor,
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        if (!isStartPage) ...[
-                          Icon(
-                            isAdBlockActiveForPage
-                                ? Icons.shield
-                                : Icons.lock_outline,
-                            color: isAdBlockActiveForPage
-                                ? primaryColor
-                                : const Color(0xFF717182),
-                            size: 14,
-                          ),
-                          if (isAdBlockActiveForPage &&
-                              activeTab.blockedCount > 0) ...[
-                            const SizedBox(width: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: primaryColor.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                '${activeTab.blockedCount}',
-                                style: TextStyle(
-                                  color: primaryColor,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(width: 8),
-                        ] else ...[
-                          const SizedBox(width: 12),
-                          Icon(
-                            Icons.search,
-                            color: const Color(0xFF717182),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Expanded(
-                          child: _isEditingUrl
-                              ? TextField(
-                                  controller: _urlController,
-                                  autofocus: true,
-                                  style: TextStyle(
-                                    color: iconColor,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  onChanged: _onUrlChanged,
-                                  decoration: const InputDecoration(
-                                    hintText: 'Tìm kiếm hoặc nhập địa chỉ web',
-                                    hintStyle: TextStyle(
-                                      color: Color(0xFF717182),
-                                      fontSize: 13,
-                                    ),
-                                    border: InputBorder.none,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  onSubmitted: _navigateToUrl,
-                                  onEditingComplete: () =>
-                                      setState(() => _isEditingUrl = false),
-                                )
-                              : Text(
-                                  isStartPage
-                                      ? 'Tìm kiếm hoặc nhập địa chỉ web'
-                                      : activeTab.displayTitle,
-                                  style: TextStyle(
-                                    color: isStartPage
-                                        ? const Color(0xFF717182)
-                                        : iconColor,
-                                    fontSize: 13,
-                                    fontWeight: isStartPage
-                                        ? FontWeight.normal
-                                        : FontWeight.bold,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                        ),
-                        if (activeTab != null && activeTab.isLoading)
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation(
-                                Color(0xFFA9BBFF),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Tab Count Icon
-              GestureDetector(
-                onTap: _showTabManager,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: iconColor, width: 1.5),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '${tabs.length}',
-                    style: TextStyle(
-                      color: iconColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              // Menu Button
-              GestureDetector(
-                onTap: _showMainMenu,
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  color: Colors.transparent,
-                  child: Icon(Icons.menu, color: iconColor, size: 24),
-                ),
-              ),
-            ],
-          ),
+        BrowserAddressBarView(
+          isStartPage: isStartPage,
+          isEditingUrl: _isEditingUrl,
+          isAdBlockActiveForPage: isAdBlockActiveForPage,
+          blockedCount: activeTab?.blockedCount ?? 0,
+          tabCount: tabs.length,
+          displayTitle: activeTab?.displayTitle ?? '',
+          isLoading: activeTab?.isLoading ?? false,
+          urlController: _urlController,
+          onBack: () {
+            final controller = ref
+                .read(tabsProvider.notifier)
+                .getController(activeTab!.id);
+            controller?.goBack();
+          },
+          onHome: () => _navigateToUrl('about:blank'),
+          onAddressTap: () {
+            setState(() {
+              _isEditingUrl = true;
+              _urlController.text = isStartPage ? '' : activeTab.url;
+              _urlController.selection = TextSelection(
+                baseOffset: 0,
+                extentOffset: _urlController.text.length,
+              );
+            });
+            _fetchSuggestions(_urlController.text);
+          },
+          onUrlChanged: _onUrlChanged,
+          onSubmitted: _navigateToUrl,
+          onEditingComplete: () => setState(() => _isEditingUrl = false),
+          onShowTabs: _showTabManager,
+          onShowMenu: _showMainMenu,
         ),
         const RunningDownloadsProgressBar(),
       ],
@@ -410,448 +2521,105 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   void _showTabManager() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0B0F19),
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (context) => const SizedBox(
-        height: 300,
-        child: Center(
-          child: Text('Tab Manager UI', style: TextStyle(color: Colors.white)),
-        ),
+      clipBehavior: Clip.antiAlias,
+      builder: (sheetContext) => Consumer(
+        builder: (context, ref, child) {
+          final tabs = ref.watch(tabsProvider);
+          final activeTabId = ref.watch(activeTabIdProvider);
+          return BrowserTabManagerSheetView(
+            tabs: tabs,
+            activeTabId: activeTabId,
+            onSelectTab: (tabId) {
+              _switchTab(tabId);
+              Navigator.of(sheetContext).pop();
+            },
+            onCloseTab: _closeTab,
+            onAddTab: () {
+              _addNewTab();
+              Navigator.of(sheetContext).pop();
+            },
+          );
+        },
       ),
     );
   }
 
-  Widget _buildTabBar(
-    List<TabInstance> tabs,
-    String? activeTabId,
-    int maxTabs,
-    SubscriptionState subscription,
-  ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      color: isDark ? const Color(0xFF151B2C) : const Color(0xFFF1F5F9),
-      height: 44,
-      child: Row(
-        children: [
-          // Tab list
-          Expanded(
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: tabs.length,
-              itemBuilder: (context, index) {
-                final tab = tabs[index];
-                final isActive = tab.id == activeTabId;
-                return _buildTabButton(tab, isActive);
-              },
-            ),
-          ),
-          // Add tab button
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: _addNewTab,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Icon(
-                  Icons.add,
-                  color: Theme.of(context).colorScheme.primary,
-                  size: 24,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+  Widget _buildTabBar(List<TabInstance> tabs, String? activeTabId) {
+    return BrowserTabStripView(
+      tabs: tabs,
+      activeTabId: activeTabId,
+      onSelectTab: _switchTab,
+      onCloseTab: _closeTab,
+      onAddTab: _addNewTab,
     );
   }
 
-  Widget _buildTabButton(TabInstance tab, bool isActive) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final inactiveTextColor = isDark ? Colors.white70 : const Color(0xFF4B5563);
-    final inactiveIconColor = isDark ? Colors.white38 : const Color(0xFF9CA3AF);
-
-    return GestureDetector(
-      onTap: () => _switchTab(tab.id),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(
-          color: isActive
-              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isActive
-                ? Theme.of(context).colorScheme.primary
-                : Colors.transparent,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (tab.isSuspended) ...[
-              Icon(Icons.circle_outlined, size: 12, color: inactiveIconColor),
-              const SizedBox(width: 4),
-            ],
-            Flexible(
-              child: Text(
-                tab.isSuspended ? 'Tab đang tạm dừng' : tab.displayTitle,
-                style: TextStyle(
-                  color: isActive
-                      ? Theme.of(context).colorScheme.primary
-                      : inactiveTextColor,
-                  fontSize: 13,
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 8),
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => _closeTab(tab.id),
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Icon(Icons.close, size: 14, color: inactiveIconColor),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF000000) : const Color(0xFFF3F4F6);
-    final cardColor = isDark ? const Color(0xFF111111) : Colors.white;
-    final textColor = Theme.of(context).colorScheme.primary;
-
+  Widget _buildEmptyState({
+    required bool showBannerAds,
+    required bool isAdBlockEnabled,
+    required int blockedCount,
+    required bool showProBanner,
+  }) {
     return ColoredBox(
-      color: bgColor,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        padding: const EdgeInsets.all(UiSpacing.content),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Quick Links Title
-            Text(
-              'Lối tắt',
-              style: TextStyle(
-                color: isDark ? Colors.white : Colors.black87,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
+            BrowserProtectionStatus(
+              isEnabled: isAdBlockEnabled,
+              blockedCount: blockedCount,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: UiSpacing.section),
+            BrowserQuickLinksSection(onOpenUrl: _navigateToUrl),
 
-            // Quick Action Grid
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: GridView.count(
-                crossAxisCount: 4,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 16,
-                childAspectRatio: 0.8,
-                children: [
-                  _buildSiteShortcut(
-                    'Facebook',
-                    'https://facebook.com',
-                    Icons.facebook,
-                    Colors.blue,
-                  ),
-                  _buildSiteShortcut(
-                    'Instagram',
-                    'https://instagram.com',
-                    Icons.camera_alt,
-                    Colors.pink,
-                  ),
-                  _buildSiteShortcut(
-                    'WhatsApp',
-                    'https://whatsapp.com',
-                    Icons.chat,
-                    Colors.green,
-                  ),
-                  _buildSiteShortcut(
-                    'TikTok',
-                    'https://tiktok.com',
-                    Icons.tiktok,
-                    textColor,
-                  ),
-                  _buildSiteShortcut(
-                    'Twitter',
-                    'https://twitter.com',
-                    Icons.close,
-                    textColor,
-                  ),
-                  _buildSiteShortcut(
-                    'Dailymotion',
-                    'https://dailymotion.com',
-                    Icons.play_circle_filled,
-                    Colors.blueGrey,
-                  ),
-                  _buildSiteShortcut(
-                    'Vimeo',
-                    'https://vimeo.com',
-                    Icons.ondemand_video,
-                    Colors.lightBlue,
-                  ),
-                  _buildSiteShortcut(
-                    'Tubidy',
-                    'https://tubidy.mobi',
-                    Icons.music_note,
-                    Colors.cyan,
-                  ),
-                ],
-              ),
+            const SizedBox(height: UiSpacing.spacious),
+
+            BrowserToolsSection(
+              onBrowse: () {
+                setState(() {
+                  _isEditingUrl = true;
+                });
+              },
+              onPasteLink: () => Navigator.of(
+                context,
+                rootNavigator: true,
+              ).pushNamed('/paste-download'),
+              onDownloadAudio: () => Navigator.of(
+                context,
+                rootNavigator: true,
+              ).pushNamed('/paste-download'),
             ),
 
-            const SizedBox(height: 32),
-
-            // Core Features Title
-            Text(
-              'Công cụ',
-              style: TextStyle(
-                color: isDark ? Colors.white : Colors.black87,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
+            if (showProBanner) ...[
+              const SizedBox(height: UiSpacing.spacious),
+              BrowserProBanner(
+                onTap: () => Navigator.of(
+                  context,
+                  rootNavigator: true,
+                ).pushNamed('/subscription'),
               ),
-            ),
-            const SizedBox(height: 16),
+            ],
 
-            // Core Features Grid
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 16,
-              crossAxisSpacing: 16,
-              childAspectRatio: 1.5,
-              children: [
-                _buildCoreFeatureCard(
-                  title: 'Dán Link',
-                  subtitle: 'Tải nhanh từ URL',
-                  icon: Icons.content_paste,
-                  color: Colors.orange,
-                  onTap: () => Navigator.pushNamed(context, '/paste-download'),
-                ),
-                _buildCoreFeatureCard(
-                  title: 'Tải Âm Thanh',
-                  subtitle: 'Trích xuất MP3',
-                  icon: Icons.music_note,
-                  color: Colors.purple,
-                  onTap: () => Navigator.pushNamed(context, '/paste-download'),
-                ),
-                _buildCoreFeatureCard(
-                  title: 'Trình Duyệt',
-                  subtitle: 'Tự động bắt link',
-                  icon: Icons.public,
-                  color: Colors.blue,
-                  onTap: () {
-                    // Focus on search bar to start browsing
-                    setState(() {
-                      _isEditingUrl = true;
-                    });
-                  },
-                ),
-                _buildCoreFeatureCard(
-                  title: 'Nén Video',
-                  subtitle: 'Giảm dung lượng',
-                  icon: Icons.compress,
-                  color: Colors.grey,
-                  isComingSoon: true,
-                  onTap: () {},
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 48),
-
-            // Banner Placeholder at bottom
-            Container(
-              height: 60,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF1E293B)
-                    : const Color(0xFFDDF3FB),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Center(
-                child: Text(
-                  'Banner Quảng Cáo',
-                  style: TextStyle(
-                    color: isDark ? Colors.white54 : Colors.black54,
-                    fontWeight: FontWeight.bold,
-                  ),
+            if (showBannerAds && _isBannerAdLoaded && _bannerAd != null) ...[
+              const SizedBox(height: 48),
+              Center(
+                child: SizedBox(
+                  width: _bannerAd!.size.width.toDouble(),
+                  height: _bannerAd!.size.height.toDouble(),
+                  child: AdWidget(ad: _bannerAd!),
                 ),
               ),
-            ),
-
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
+            ],
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildCoreFeatureCard({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-    bool isComingSoon = false,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF151B2C) : Colors.white;
-
-    return GestureDetector(
-      onTap: isComingSoon ? null : onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-          border: isComingSoon
-              ? Border.all(color: Colors.grey.withValues(alpha: 0.3))
-              : null,
-        ),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: isComingSoon
-                          ? Colors.grey.withValues(alpha: 0.2)
-                          : color.withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      icon,
-                      color: isComingSoon ? Colors.grey : color,
-                      size: 24,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: isComingSoon
-                          ? Colors.grey
-                          : (isDark ? Colors.white : Colors.black87),
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(color: Colors.grey, fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            if (isComingSoon)
-              Positioned(
-                top: 12,
-                right: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.orange,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Text(
-                    'Sắp ra mắt',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSiteShortcut(
-    String name,
-    String url,
-    IconData icon,
-    Color iconColor,
-  ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF111111) : Colors.white;
-    final textColor = Theme.of(context).colorScheme.primary;
-
-    return GestureDetector(
-      onTap: () => _navigateToUrl(url),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(8), // 8px border radius!
-              border: Border.all(
-                color: isDark ? Colors.white12 : Colors.black12,
-              ),
-            ),
-            child: Icon(icon, color: iconColor, size: 28),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            name,
-            style: TextStyle(
-              color: textColor,
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
       ),
     );
   }
@@ -859,9 +2627,53 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   // Navigation methods
   void _navigateToUrl(String url) {
     final activeTabId = ref.read(activeTabIdProvider);
+    final trimmed = url.trim();
+
+    if (trimmed == 'about:blank') {
+      if (activeTabId != null) {
+        ref.read(tabsProvider.notifier).updateUrl(activeTabId, 'about:blank');
+        ref.read(tabsProvider.notifier).updateTitle(activeTabId, 'New Tab');
+        ref.read(tabsProvider.notifier).setLoading(activeTabId, false);
+
+        final controller = ref
+            .read(tabsProvider.notifier)
+            .getController(activeTabId);
+        if (controller != null) {
+          controller.loadUrl(
+            urlRequest: URLRequest(url: WebUri('about:blank')),
+          );
+        }
+      } else {
+        ref.read(tabsProvider.notifier).addTab('about:blank');
+      }
+      setState(() => _isEditingUrl = false);
+      return;
+    }
+
     final normalized = _normalizeUrl(url);
+    final uri = Uri.tryParse(normalized);
+    if (uri == null || !NetworkDestinationPolicy.isSyntacticallyAllowed(uri)) {
+      if (mounted) {
+        final l10n = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n?.operationFailed ?? 'Invalid URL')),
+        );
+      }
+      setState(() => _isEditingUrl = false);
+      return;
+    }
+
+    if (LegalComplianceService.instance.shouldBlockNavigation(normalized)) {
+      if (mounted) {
+        LegalComplianceService.instance.showYouTubeBlockedDialog(context);
+      }
+      setState(() => _isEditingUrl = false);
+      return;
+    }
+
     if (activeTabId != null) {
       ref.read(tabsProvider.notifier).updateUrl(activeTabId, normalized);
+      ref.read(tabsProvider.notifier).setLoading(activeTabId, true);
 
       // Load the URL using the active tab webview controller
       final controller = ref
@@ -879,6 +2691,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   String _normalizeUrl(String input) {
     input = input.trim();
     if (input.isEmpty) return 'https://www.google.com';
+    if (input == 'about:blank') return 'about:blank';
 
     // Check if it's a URL
     if (input.contains('.') &&
@@ -917,42 +2730,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   }
 
   Widget _buildSuggestionsList() {
-    return ColoredBox(
-      color: const Color(0xFF0B0F19),
-      child: _suggestions.isEmpty
-          ? const Center(
-              child: Text(
-                'Nhập để tìm kiếm...',
-                style: TextStyle(color: Colors.white38, fontSize: 14),
-              ),
-            )
-          : ListView.builder(
-              itemCount: _suggestions.length,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemBuilder: (context, index) {
-                final suggestion = _suggestions[index];
-                return ListTile(
-                  leading: Icon(
-                    Icons.search,
-                    color: Theme.of(context).colorScheme.primary,
-                    size: 20,
-                  ),
-                  title: Text(
-                    suggestion,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                  ),
-                  trailing: const Icon(
-                    Icons.north_west,
-                    color: Colors.white24,
-                    size: 16,
-                  ),
-                  onTap: () {
-                    _urlController.text = suggestion;
-                    _navigateToUrl(suggestion);
-                  },
-                );
-              },
-            ),
+    return BrowserSuggestionsView(
+      suggestions: _suggestions,
+      onSelected: (suggestion) {
+        _urlController.text = suggestion;
+        _navigateToUrl(suggestion);
+      },
     );
   }
 
@@ -962,174 +2745,194 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     final activeTab = activeTabId != null
         ? tabs.firstWhere((t) => t.id == activeTabId, orElse: () => tabs.first)
         : tabs.firstOrNull;
-    final detectedMedia = ref.read(detectedMediaProvider);
+    final detectedMedia = activeTabId == null
+        ? const <String>[]
+        : ref.read(detectedMediaProvider)[activeTabId] ?? const <String>[];
     final currentUrl = activeTab?.url ?? '';
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => BrowserDownloadOptionsSheet(
+        currentUrl: currentUrl,
+        detectedMedia: detectedMedia,
+        onDetectedMedia: (url) => _showQualityPickerForDetected(
+          context,
+          url,
+          _browserDetectedMediaTitle(AppLocalizations.of(context)!, url),
+        ),
+        onPasteLink: () {
+          Navigator.pop(sheetContext);
+          Navigator.of(
+            context,
+            rootNavigator: true,
+          ).pushNamed('/paste-download');
+        },
+        onBatchGrabber: () {
+          Navigator.pop(sheetContext);
+          _showBatchGrabber();
+        },
+      ),
+    );
+  }
+
+  Future<void> _showBatchGrabber() async {
+    final activeTabId = ref.read(activeTabIdProvider);
+    final tabs = ref.read(tabsProvider);
+    final activeTab = activeTabId == null || tabs.isEmpty
+        ? null
+        : tabs.firstWhere(
+            (tab) => tab.id == activeTabId,
+            orElse: () => tabs.first,
+          );
+    final pageUrl = activeTab?.url ?? '';
+    final generation = ++_batchScanGeneration;
+    final controller = activeTabId == null
+        ? null
+        : ref.read(tabsProvider.notifier).getController(activeTabId);
+    if (controller == null) {
+      _showBatchScanError();
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context)!.browserBatchScanning),
+        backgroundColor: Theme.of(context).colorScheme.tertiary,
+      ),
+    );
+    List<MediaItem> items;
+    try {
+      items = await BatchGrabber.scanPage(controller);
+    } catch (_) {
+      if (mounted && generation == _batchScanGeneration) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        _showBatchScanError();
+      }
+      return;
+    }
+    if (mounted && generation == _batchScanGeneration) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    }
+    final currentTabId = ref.read(activeTabIdProvider);
+    final currentTabs = ref.read(tabsProvider);
+    final currentTab = currentTabId == null || currentTabs.isEmpty
+        ? null
+        : currentTabs.firstWhere(
+            (tab) => tab.id == currentTabId,
+            orElse: () => currentTabs.first,
+          );
+    if (!mounted ||
+        generation != _batchScanGeneration ||
+        currentTabId != activeTabId ||
+        currentTab?.url != pageUrl) {
+      if (mounted && generation == _batchScanGeneration) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context)!.batchScanStale)),
+        );
+      }
+      return;
+    }
 
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF151B2C),
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      builder: (_) => BatchDownloadSheet(
+        items: items,
+        sourcePageLabel: pageUrl,
+        onRescan: () {
+          Navigator.of(context).pop();
+          _showBatchGrabber();
+        },
+        onViewProgress: () => ref.read(tabIndexProvider.notifier).setIndex(1),
+        onDownload: _queueBatchDownloads,
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle bar
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[700],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Download Options',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              currentUrl.isEmpty
-                  ? 'Choose what to download'
-                  : Uri.tryParse(currentUrl)?.host ?? currentUrl,
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 20),
+    );
+  }
 
-            // Auto-detected videos section
-            if (detectedMedia.isNotEmpty) ...[
+  void _showBatchScanError() {
+    final l10n = AppLocalizations.of(context)!;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(UiSpacing.section),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.batchScanError),
+              const SizedBox(height: UiSpacing.standard),
               Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Icon(
-                    Icons.auto_awesome,
-                    color: Theme.of(context).colorScheme.primary,
-                    size: 16,
+                  TextButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    child: Text(l10n.batchScanClose),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${detectedMedia.length} video(s) detected',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  FilledButton(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _showBatchGrabber();
+                    },
+                    child: Text(l10n.batchScanRetry),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              ...detectedMedia
-                  .take(3)
-                  .map((url) => _buildDetectedVideoTile(ctx, url)),
-              const Divider(color: Colors.white12, height: 24),
             ],
-
-            // Manual options
-            _buildDownloadOptionTile(
-              ctx,
-              icon: Icons.link,
-              color: Theme.of(context).colorScheme.primary,
-              title: 'Paste & Download Link',
-              subtitle: 'Enter or paste a video URL manually',
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.pushNamed(context, '/paste-download');
-              },
-            ),
-            const SizedBox(height: 8),
-            _buildDownloadOptionTile(
-              ctx,
-              icon: Icons.grid_view,
-              color: const Color(0xFFF59E0B),
-              title: 'Batch Grabber',
-              subtitle: 'Grab all media on this page',
-              onTap: () {
-                Navigator.pop(ctx);
-                final subscription = ref.read(subscriptionProvider);
-                if (!FeatureGate.canUseBatchGrab(subscription)) {
-                  Navigator.pushNamed(context, '/subscription');
-                  return;
-                }
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Batch Grabber scanning page...'),
-                    backgroundColor: Color(0xFFF59E0B),
-                  ),
-                );
-              },
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildDetectedVideoTile(BuildContext ctx, String url) {
-    final host = Uri.tryParse(url)?.host ?? 'Unknown source';
-    final filename = url.split('/').last.split('?').first;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0B0F19),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFFF3B30).withValues(alpha: 0.3),
-        ),
-      ),
-      child: ListTile(
-        leading: const Icon(
-          Icons.video_file,
-          color: Color(0xFFFF3B30),
-          size: 28,
-        ),
-        title: Text(
-          filename.isNotEmpty ? filename : 'Video from $host',
-          style: const TextStyle(color: Colors.white, fontSize: 13),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          host,
-          style: const TextStyle(color: Colors.white38, fontSize: 11),
-        ),
-        trailing: ElevatedButton(
-          onPressed: () {
-            _showQualityPickerForDetected(
-              context,
-              url,
-              filename.isNotEmpty ? filename : 'Video từ $host',
-            );
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF4F46E5), // Indigo
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          child: const Text(
-            'Chọn chất lượng',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
+  Future<BatchQueueResult> _queueBatchDownloads(
+    List<MediaItem> selected,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    // The awaiting sheet owns preparation errors and retry, so every queue
+    // attempt stays inside its single-flight and accepted-result boundary.
+    final consentOk = await LegalComplianceService.instance
+        .checkAndShowCopyrightConsent(context);
+    if (!consentOk || !mounted) {
+      return const BatchQueueResult(
+        accepted: [],
+        failures: [],
+        cancelled: true,
+      );
+    }
+
+    try {
+      await DownloadNotificationPermissionPrompt.prepareForDownload(
+        context,
+        ref,
+      );
+    } catch (_) {
+      // Optional notification preparation failure never blocks download
+    }
+    if (!mounted) {
+      return const BatchQueueResult(
+        accepted: [],
+        failures: [],
+        cancelled: true,
+      );
+    }
+
+    final coordinator = BatchDownloadCoordinator(
+      addTask: ref.read(downloadsListProvider.notifier).add,
+      nextTaskId: TaskIdGenerator.generateId,
     );
+    final result = await coordinator.queue(selected);
+    if (result.failures.isNotEmpty && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.downloadsFailed)));
+    }
+    return result;
   }
 
   void _showQualityPickerForDetected(
@@ -1137,11 +2940,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     String url,
     String defaultTitle,
   ) {
-    // Interception supplies a URL only; the rest of this metadata is unknown.
+    final hint = FeatureGate.inferQualityFromUrl(url);
     final baseFormat = ExtractFormat(
       url: url,
-      ext: 'unknown',
-      quality: 'unknown',
+      ext: PasteLinkController.extensionFor(url),
+      quality: hint,
+      isAuthoritative: false,
+      displayHint: hint,
       size: null,
     );
 
@@ -1165,319 +2970,108 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     );
   }
 
-  Widget _buildDownloadOptionTile(
-    BuildContext ctx, {
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0B0F19),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: color, size: 22),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.arrow_forward_ios,
-              color: Colors.white24,
-              size: 14,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _showAddBookmarkSheet() async {
     final activeTabId = ref.read(activeTabIdProvider);
     if (activeTabId == null) return;
     final tabs = ref.read(tabsProvider);
-    final activeTab = tabs.firstWhere((t) => t.id == activeTabId);
+    final activeTab = tabs.firstWhere((tab) => tab.id == activeTabId);
+    final l10n = AppLocalizations.of(context)!;
 
-    final url = activeTab.url;
-    final title = activeTab.title.isNotEmpty ? activeTab.title : url;
-    final titleCtrl = TextEditingController(text: title);
-
-    // We get all folders to let user select
-    final bookmarksAsync = ref.read(bookmarksProvider);
-    List<BookmarkItem> folders = [];
-    if (bookmarksAsync is AsyncData) {
-      folders = bookmarksAsync.value!.where((b) => b.isFolder).toList();
-    }
-
-    String? selectedFolderId; // null = Thư mục gốc
-
-    showModalBottomSheet(
+    final result = await showModalBottomSheet<BookmarkAddResult>(
       context: context,
-      backgroundColor: const Color(0xFF151B2C),
+      backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(UiRadius.overlay),
+        ),
       ),
       isScrollControlled: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setStateSheet) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom,
-                left: 24,
-                right: 24,
-                top: 24,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Thêm Dấu trang',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+      builder: (sheetContext) => Consumer(
+        builder: (context, sheetRef, child) {
+          final bookmarksAsync = sheetRef.watch(bookmarksProvider);
+          final foldersState = bookmarksAsync.when(
+            loading: () => const AsyncLoading<List<BrowserBookmarkFolder>>(),
+            error: (error, stackTrace) =>
+                AsyncError<List<BrowserBookmarkFolder>>(error, stackTrace),
+            data: (bookmarks) => AsyncData(
+              bookmarks
+                  .where((bookmark) => bookmark.isFolder)
+                  .map(
+                    (folder) => BrowserBookmarkFolder(
+                      id: folder.id,
+                      title: folder.title,
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: titleCtrl,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      labelText: 'Tên',
-                      labelStyle: TextStyle(color: Colors.white54),
-                      focusedBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String?>(
-                    initialValue: selectedFolderId,
-                    dropdownColor: const Color(0xFF1E293B),
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      labelText: 'Thư mục',
-                      labelStyle: TextStyle(color: Colors.white54),
-                      focusedBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                    items: [
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text('Thư mục gốc'),
-                      ),
-                      ...folders.map(
-                        (f) =>
-                            DropdownMenuItem(value: f.id, child: Text(f.title)),
-                      ),
-                    ],
-                    onChanged: (val) {
-                      setStateSheet(() {
-                        selectedFolderId = val;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        child: const Text(
-                          'Hủy',
-                          style: TextStyle(color: Colors.white54),
-                        ),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(
-                            context,
-                          ).colorScheme.primary,
-                        ),
-                        child: const Text(
-                          'Lưu',
-                          style: TextStyle(color: Colors.black),
-                        ),
-                        onPressed: () {
-                          final name = titleCtrl.text.trim();
-                          if (name.isNotEmpty) {
-                            final newItem = BookmarkItem(
-                              id: DateTime.now().millisecondsSinceEpoch
-                                  .toString(),
-                              url: url,
-                              title: name,
-                              createdAt: DateTime.now(),
-                              isFolder: false,
-                              parentId: selectedFolderId,
-                            );
-                            ref
-                                .read(bookmarksProvider.notifier)
-                                .addBookmark(newItem);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Đã lưu dấu trang')),
-                            );
-                          }
-                          Navigator.pop(ctx);
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                ],
-              ),
-            );
-          },
-        );
-      },
+                  )
+                  .toList(growable: false),
+            ),
+          );
+          return BrowserAddBookmarkSheet(
+            initialTitle: activeTab.title.isNotEmpty
+                ? activeTab.title
+                : activeTab.url,
+            foldersState: foldersState,
+            onRetryFolders: () =>
+                sheetRef.read(bookmarksProvider.notifier).reload(),
+            onCancel: () => Navigator.pop(sheetContext),
+            onSave: (title, folderId) {
+              final bookmark = BookmarkItem(
+                id: '${DateTime.now().microsecondsSinceEpoch}',
+                url: activeTab.url,
+                title: title,
+                createdAt: DateTime.now(),
+                isFolder: false,
+                parentId: folderId,
+              );
+              return sheetRef
+                  .read(bookmarksProvider.notifier)
+                  .addBookmark(bookmark);
+            },
+          );
+        },
+      ),
     );
+    if (result?.status == BookmarkAddStatus.added && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.browserBookmarkSaved)));
+    }
   }
 
   void _showMainMenu() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF151B2C),
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[700],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: Icon(
-                Icons.history,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text(
-                'Lịch sử',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushNamed(context, '/history');
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.star_border,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text(
-                'Thêm vào Dấu trang',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                _showAddBookmarkSheet();
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.bookmark,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text(
-                'Quản lý Dấu trang',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushNamed(context, '/bookmarks');
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.settings,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text(
-                'Cài đặt tải & bộ nhớ',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.pushNamed(context, '/settings');
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.menu_book,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text(
-                'Hướng dẫn sử dụng',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                _showUserGuide();
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.help,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text(
-                'Trợ giúp & Pháp lý',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                _showLegalMenu();
-              },
-            ),
-          ],
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(UiRadius.overlay),
         ),
+      ),
+      builder: (sheetContext) => BrowserMainMenuSheet(
+        onHistory: () {
+          Navigator.pop(sheetContext);
+          Navigator.of(context, rootNavigator: true).pushNamed('/history');
+        },
+        onAddBookmark: () {
+          Navigator.pop(sheetContext);
+          _showAddBookmarkSheet();
+        },
+        onManageBookmarks: () {
+          Navigator.pop(sheetContext);
+          Navigator.of(context, rootNavigator: true).pushNamed('/bookmarks');
+        },
+        onDownloadSettings: () {
+          Navigator.pop(sheetContext);
+          Navigator.of(context, rootNavigator: true).pushNamed('/settings');
+        },
+        onUserGuide: () {
+          Navigator.pop(sheetContext);
+          _showUserGuide();
+        },
+        onHelpAndLegal: () {
+          Navigator.pop(sheetContext);
+          _showLegalMenu();
+        },
       ),
     );
   }
@@ -1485,275 +3079,15 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   void _showUserGuide() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF151B2C),
+      backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => DraggableScrollableSheet(
+      builder: (_) => DraggableScrollableSheet(
         initialChildSize: 0.65,
         minChildSize: 0.5,
         maxChildSize: 0.9,
         expand: false,
         builder: (context, scrollController) {
-          return Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[700],
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.menu_book,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Hướng dẫn sử dụng',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Các tính năng quan trọng và cách sử dụng chi tiết',
-                  style: TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-                const SizedBox(height: 16),
-                Expanded(
-                  child: ListView(
-                    controller: scrollController,
-                    children: [
-                      // Section 1: AdBlocker
-                      Theme(
-                        data: Theme.of(
-                          ctx,
-                        ).copyWith(dividerColor: Colors.transparent),
-                        child: const ExpansionTile(
-                          iconColor: Color(0xFF10B981),
-                          collapsedIconColor: Colors.white70,
-                          leading: Icon(Icons.shield, color: Color(0xFF10B981)),
-                          title: Text(
-                            'Chặn quảng cáo & Khiên bảo vệ',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '• Bật/Tắt toàn cục:',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Vào Menu -> Settings -> Bật/Tắt "Chặn quảng cáo" để kích hoạt bộ lọc toàn cục cho trình duyệt.',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  SizedBox(height: 8),
-                                  Text(
-                                    '• Chiếc khiên trên thanh địa chỉ:',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Khi duyệt web, nhấn vào icon chiếc khiên bên cạnh URL để Bật/Tắt chặn quảng cáo hoặc popup cho RIÊNG trang đó. Hữu ích khi trang web bị lỗi hiển thị do chặn quảng cáo.',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Divider(color: Colors.white12),
-
-                      // Section 2: Vault
-                      Theme(
-                        data: Theme.of(
-                          ctx,
-                        ).copyWith(dividerColor: Colors.transparent),
-                        child: const ExpansionTile(
-                          iconColor: Color(0xFFEF4444),
-                          collapsedIconColor: Colors.white70,
-                          leading: Icon(Icons.lock, color: Color(0xFFEF4444)),
-                          title: Text(
-                            'Kho bảo mật & PIN ngụy trang',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '• Kho chứa video riêng tư:',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Vào Menu -> Files -> Chọn tệp tin -> Chuyển vào Vault. Tệp tin sẽ được mã hóa AES-256 an toàn tuyệt đối và ẩn khỏi thư viện hệ thống.',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  SizedBox(height: 8),
-                                  Text(
-                                    '• PIN ngụy trang (Decoy PIN):',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Khi thiết lập mã PIN của Vault, bạn có thể tạo thêm một "Mã PIN giả". Nếu người khác yêu cầu mở kho, hãy nhập mã PIN giả này. App sẽ mở ra một kho giả lập chứa các video phong cảnh thông thường để bảo vệ dữ liệu gốc của bạn.',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Divider(color: Colors.white12),
-
-                      // Section 3: Downloader
-                      Theme(
-                        data: Theme.of(
-                          ctx,
-                        ).copyWith(dividerColor: Colors.transparent),
-                        child: ExpansionTile(
-                          iconColor: Theme.of(context).colorScheme.primary,
-                          collapsedIconColor: Colors.white70,
-                          leading: Icon(
-                            Icons.download,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          title: Text(
-                            'Tải video tốc độ cao',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '• Tải tự động từ trình duyệt:',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Khi xem video tại bất cứ trang web nào, một nút tải nổi màu đỏ "Download" sẽ xuất hiện. Nhấn nút để chọn các tùy chọn tải lưu trữ.',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  SizedBox(height: 8),
-                                  Text(
-                                    '• Paste & Download:',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Nếu có link video sao chép sẵn, hãy vào Menu -> Downloader -> Dán link và bấm Tải về để bắt link tự động.',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  SizedBox(height: 8),
-                                  Text(
-                                    '• Giới hạn hàng đợi tải:',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  Text(
-                                    'App hỗ trợ tải tối đa 3 tệp cùng lúc để tối ưu băng thông. Các tệp tiếp theo sẽ tự động nằm trong hàng chờ (Queue) và được bắt đầu tải lần lượt khi tệp trước hoàn tất.',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
+          return BrowserUserGuideSheet(scrollController: scrollController);
         },
       ),
     );
@@ -1764,63 +3098,33 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF151B2C),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[700],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: const Icon(Icons.copyright, color: Color(0xFFF59E0B)),
-              title: const Text(
-                'Thông báo Bản quyền',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                legalService.showCopyrightDisclaimer(context);
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.article,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              title: const Text(
-                'Điều khoản Dịch vụ',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                legalService.showTermsOfService(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.privacy_tip, color: Color(0xFF10B981)),
-              title: const Text(
-                'Chính sách Bảo mật',
-                style: TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                legalService.showPrivacyPolicy(context);
-              },
-            ),
-          ],
-        ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => BrowserLegalMenuSheet(
+        onCopyrightNotice: () {
+          Navigator.pop(sheetContext);
+          legalService.showCopyrightDisclaimer(context);
+        },
+        onTermsOfService: () {
+          Navigator.pop(sheetContext);
+          legalService.showTermsOfService(context);
+        },
+        onPrivacyPolicy: () {
+          Navigator.pop(sheetContext);
+          legalService.showPrivacyPolicy(context);
+        },
       ),
     );
   }
 }
+
+
+
+
+
+
+
+
+
+
+

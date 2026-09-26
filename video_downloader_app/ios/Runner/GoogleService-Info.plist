@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyCcfOmGrb2OiXHpJgnmzMuZvhs0MsGuuP8</string>
+	<key>GCM_SENDER_ID</key>
+	<string>439658372202</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.nltdstudio.vidkit</string>
+	<key>PROJECT_ID</key>
+	<string>videodownloader-app-dmluc</string>
+	<key>STORAGE_BUCKET</key>
+	<string>videodownloader-app-dmluc.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:439658372202:ios:83cec0c7afa05113e83e13</string>
+</dict>
+</plist>

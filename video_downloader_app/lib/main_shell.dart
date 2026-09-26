@@ -1,13 +1,13 @@
 part of 'app.dart';
 
-class _VaultRouteGuard extends StatefulWidget {
+class _VaultRouteGuard extends ConsumerStatefulWidget {
   const _VaultRouteGuard();
 
   @override
-  State<_VaultRouteGuard> createState() => _VaultRouteGuardState();
+  ConsumerState<_VaultRouteGuard> createState() => _VaultRouteGuardState();
 }
 
-class _VaultRouteGuardState extends State<_VaultRouteGuard> {
+class _VaultRouteGuardState extends ConsumerState<_VaultRouteGuard> {
   late final Future<bool> _authorization = VaultAccessController.instance
       .requireUnlocked(operation: VaultOperation.list);
   bool _handledDenial = false;
@@ -17,10 +17,16 @@ class _VaultRouteGuardState extends State<_VaultRouteGuard> {
     _handledDenial = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const MainShell(initialTabIndex: 2)),
-        (_) => false,
-      );
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop();
+      } else {
+        navigator.pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => const MainShell(initialTabIndex: 2),
+          ),
+        );
+      }
     });
   }
 
@@ -30,7 +36,11 @@ class _VaultRouteGuardState extends State<_VaultRouteGuard> {
       future: _authorization,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.done) {
-          if (snapshot.data == true) return const VaultScreen();
+          if (snapshot.data == true) {
+            return VaultScreen(
+              mutationCoordinator: ref.read(fileMutationCoordinatorProvider),
+            );
+          }
           _returnToFiles();
         }
         return const Scaffold(
@@ -103,7 +113,26 @@ class _MainShellState extends ConsumerState<MainShell>
     GlobalKey<NavigatorState>(),
   ];
   final List<DownloadTask> _completedTasksQueue = [];
+  final Map<String, DownloadStatus> _observedDownloadStatuses = {};
+  ProviderSubscription<List<DownloadTask>>? _downloadsSubscription;
+  Listenable? _downloadStatusesListenable;
+  List<DownloadTask> _observedDownloads = const [];
   Timer? _queueClearTimer;
+
+  Future<void> _routeIncomingMedia(String path) async {
+    final file = File(path);
+    if (file.isAbsolute && await file.exists()) {
+      if (!mounted) return;
+      await Navigator.pushNamed(
+        context,
+        '/player',
+        arguments: {'filePath': file.path, 'title': file.uri.pathSegments.last},
+      );
+      return;
+    }
+    if (!mounted) return;
+    await Navigator.pushNamed(context, '/paste-download', arguments: path);
+  }
 
   @override
   void initState() {
@@ -111,8 +140,17 @@ class _MainShellState extends ConsumerState<MainShell>
     WidgetsBinding.instance.addObserver(this);
     final initialTabIndex = widget.initialTabIndex;
     if (initialTabIndex != null) {
-      ref.read(tabIndexProvider.notifier).setIndex(initialTabIndex);
+      Future.microtask(() {
+        if (mounted) {
+          ref.read(tabIndexProvider.notifier).setIndex(initialTabIndex);
+        }
+      });
     }
+    _downloadsSubscription = ref.listenManual<List<DownloadTask>>(
+      downloadsListProvider,
+      (_, downloads) => _syncCompletionObserver(downloads),
+      fireImmediately: true,
+    );
 
     if (!kIsWeb) {
       _intentDataStreamSubscription = ReceiveSharingIntent.instance
@@ -120,14 +158,9 @@ class _MainShellState extends ConsumerState<MainShell>
           .listen(
             (value) {
               if (value.isNotEmpty && mounted) {
-                // Navigate to paste-download with shared URL
                 final sharedUrl = value.first.path;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  Navigator.pushNamed(
-                    context,
-                    '/paste-download',
-                    arguments: sharedUrl,
-                  );
+                  _routeIncomingMedia(sharedUrl);
                 });
               }
             },
@@ -140,11 +173,7 @@ class _MainShellState extends ConsumerState<MainShell>
         if (value.isNotEmpty && mounted) {
           final sharedUrl = value.first.path;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            Navigator.pushNamed(
-              context,
-              '/paste-download',
-              arguments: sharedUrl,
-            );
+            _routeIncomingMedia(sharedUrl);
           });
         }
       });
@@ -153,10 +182,56 @@ class _MainShellState extends ConsumerState<MainShell>
 
   @override
   void dispose() {
-    // Remove observer
+    _downloadStatusesListenable?.removeListener(_onDownloadStatusChanged);
+    _downloadsSubscription?.close();
+    _queueClearTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _intentDataStreamSubscription?.cancel();
     super.dispose();
+  }
+
+  void _syncCompletionObserver(List<DownloadTask> downloads) {
+    _downloadStatusesListenable?.removeListener(_onDownloadStatusChanged);
+
+    _observedDownloads = List<DownloadTask>.of(downloads);
+    final activeIds = downloads.map((task) => task.id).toSet();
+    _observedDownloadStatuses.removeWhere((id, _) => !activeIds.contains(id));
+    for (final task in downloads) {
+      _observedDownloadStatuses.putIfAbsent(task.id, () => task.status.value);
+    }
+
+    if (downloads.isEmpty) {
+      _downloadStatusesListenable = null;
+      return;
+    }
+
+    _downloadStatusesListenable = Listenable.merge(
+      downloads.map((task) => task.status).toList(),
+    )..addListener(_onDownloadStatusChanged);
+  }
+
+  void _onDownloadStatusChanged() {
+    var newlyCompleted = false;
+    for (final task in _observedDownloads) {
+      final previousStatus = _observedDownloadStatuses[task.id];
+      final nextStatus = task.status.value;
+      _observedDownloadStatuses[task.id] = nextStatus;
+
+      if (nextStatus == DownloadStatus.completed &&
+          previousStatus != DownloadStatus.completed) {
+        newlyCompleted = true;
+        if (_completedTasksQueue.firstWhereOrNull(
+              (completedTask) => completedTask.id == task.id,
+            ) ==
+            null) {
+          _completedTasksQueue.add(task);
+        }
+      }
+    }
+
+    if (newlyCompleted && _completedTasksQueue.isNotEmpty && mounted) {
+      _showCompletionNotification(_completedTasksQueue.last);
+    }
   }
 
   // FIXED: This method is called when app lifecycle changes (e.g., resume)
@@ -178,6 +253,17 @@ class _MainShellState extends ConsumerState<MainShell>
   void _dismissSensitiveVaultRoutes() {
     final access = VaultAccessController.instance;
     if (!access.hasSensitiveSurface) return;
+    try {
+      final player = ref.read(playerProvider);
+      final medias = player.state.playlist.medias;
+      final index = player.state.playlist.index;
+      if (index >= 0 && index < medias.length) {
+        final uri = medias[index].uri;
+        if (uri.contains('vault_plain_') || uri.contains('.vault_')) {
+          player.stop();
+        }
+      }
+    } catch (_) {}
     Navigator.of(
       context,
       rootNavigator: true,
@@ -189,43 +275,30 @@ class _MainShellState extends ConsumerState<MainShell>
     final enabled = ref.read(clipboardSniffingProvider);
     if (!enabled) return;
 
+    final l10n = AppLocalizations.of(context)!;
+
     final clipboardText = await ClipboardService.getClipboardText();
     if (clipboardText != null &&
         ClipboardService.hasVideoUrl(clipboardText) &&
         mounted) {
-      final domain = Uri.tryParse(clipboardText)?.host ?? 'link';
+      final domain =
+          Uri.tryParse(clipboardText)?.host ?? l10n.clipboardUnknownLink;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: const Color(0xFF1E293B),
-          content: Text(
-            'PhÃ¡t hiá»‡n liÃªn káº¿t trong bá»™ nhá»› táº¡m: $domain',
-            style: const TextStyle(color: Colors.white),
+          content: VidKitTransientNotice(
+            message: l10n.clipboardLinkDetected(domain),
+            icon: Icons.link_rounded,
+            iconColor: Theme.of(context).colorScheme.primary,
           ),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          margin: const EdgeInsets.all(12),
           action: SnackBarAction(
-            label: 'Má»ž',
-            textColor: Theme.of(context).colorScheme.primary,
+            label: l10n.pastePreviewAction,
             onPressed: () {
-              // Navigate to browser tab and load URL
-              ref.read(tabIndexProvider.notifier).setIndex(0);
-              final activeTabId = ref.read(activeTabIdProvider);
-              final webViewController = ref.read(webViewControllerProvider);
-
-              if (webViewController != null) {
-                webViewController.loadUrl(
-                  urlRequest: URLRequest(url: WebUri(clipboardText)),
-                );
-              } else if (activeTabId != null) {
-                // If controller not ready, update the URL for when it is created
-                ref
-                    .read(tabsProvider.notifier)
-                    .updateUrl(activeTabId, clipboardText);
-              }
+              Navigator.pushNamed(
+                context,
+                '/paste-download',
+                arguments: clipboardText,
+              );
             },
           ),
         ),
@@ -240,83 +313,77 @@ class _MainShellState extends ConsumerState<MainShell>
     required bool isSelected,
     required int badgeCount,
   }) {
-    const activeColor = Color(0xFFA9BBFF);
-    const inactiveColor = Color(0xFF717182);
-    return GestureDetector(
-      onTap: () => ref.read(tabIndexProvider.notifier).setIndex(index),
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 80,
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            Column(
+    const activeColor = Color(0xFF2F6BFF);
+    const inactiveColor = Color(0xFF9AA4BD);
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: ExcludeSemantics(
+        child: InkResponse(
+          onTap: () => ref.read(tabIndexProvider.notifier).setIndex(index),
+          radius: 40,
+          child: SizedBox(
+            width: 80,
+            height: 60,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? const Color(0xFF1B2230)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: isSelected ? activeColor : inactiveColor,
-                    size: 20,
-                  ),
+                Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    AnimatedScale(
+                      duration: const Duration(milliseconds: 150),
+                      scale: isSelected ? 1 : 0.94,
+                      child: Icon(
+                        icon,
+                        color: isSelected ? activeColor : inactiveColor,
+                        size: 24,
+                      ),
+                    ),
+                    if (badgeCount > 0)
+                      Positioned(
+                        top: -6,
+                        right: -10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE5484D),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          constraints: const BoxConstraints(
+                            minWidth: 16,
+                            minHeight: 16,
+                          ),
+                          child: Center(
+                            child: Text(
+                              '$badgeCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
                   label,
                   style: TextStyle(
                     color: isSelected ? activeColor : inactiveColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Inter',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
-            if (badgeCount > 0)
-              Positioned(
-                top: 4,
-                right: 12,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: activeColor,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: activeColor.withValues(alpha: 0.3),
-                        blurRadius: 6,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  constraints: const BoxConstraints(
-                    minWidth: 16,
-                    minHeight: 16,
-                  ),
-                  child: Center(
-                    child: Text(
-                      '$badgeCount',
-                      style: const TextStyle(
-                        color: Color(0xFF090D14),
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -324,6 +391,7 @@ class _MainShellState extends ConsumerState<MainShell>
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final tabIndex = ref.watch(tabIndexProvider);
     final detectedCount = ref.watch(detectedMediaProvider).length;
 
@@ -336,26 +404,6 @@ class _MainShellState extends ConsumerState<MainShell>
               d.status.value == DownloadStatus.queued,
         )
         .length;
-
-    // Listen for download completion
-    ref.listen<List<DownloadTask>>(downloadsListProvider, (previous, next) {
-      if (previous == null) return;
-      var newlyCompleted = false;
-      for (final nextTask in next) {
-        final prevTask = previous.firstWhereOrNull((t) => t.id == nextTask.id);
-        if (nextTask.status.value == DownloadStatus.completed &&
-            (prevTask == null ||
-                prevTask.status.value != DownloadStatus.completed)) {
-          newlyCompleted = true;
-          if (!_completedTasksQueue.any((t) => t.id == nextTask.id)) {
-            _completedTasksQueue.add(nextTask);
-          }
-        }
-      }
-      if (newlyCompleted && _completedTasksQueue.isNotEmpty) {
-        _showCompletionNotification(_completedTasksQueue.last);
-      }
-    });
 
     return PopScope(
       canPop: false,
@@ -399,78 +447,89 @@ class _MainShellState extends ConsumerState<MainShell>
         SystemNavigator.pop();
       },
       child: Scaffold(
-        extendBody: true,
-        body: IndexedStack(
+        body: Column(children: [
+          const FileMutationRecoveryBanner(),
+          Expanded(child: IndexedStack(
           index: tabIndex,
           children: [
             Navigator(
               key: _navKeys[0],
-              onGenerateRoute: (route) => MaterialPageRoute(
-                settings: route,
-                builder: (context) => const BrowserScreen(),
-              ),
+              onGenerateRoute: (route) {
+                if (route.name == '/' || route.name == null) {
+                  return MaterialPageRoute(
+                    settings: route,
+                    builder: (context) => const BrowserScreen(),
+                  );
+                }
+                return onGenerateAppRoute(route);
+              },
             ),
             Navigator(
               key: _navKeys[1],
-              onGenerateRoute: (route) => MaterialPageRoute(
-                settings: route,
-                builder: (context) => const DownloadsScreen(),
-              ),
+              onGenerateRoute: (route) {
+                if (route.name == '/' || route.name == null) {
+                  return MaterialPageRoute(
+                    settings: route,
+                    builder: (context) => const DownloadsScreen(),
+                  );
+                }
+                return onGenerateAppRoute(route);
+              },
             ),
             Navigator(
               key: _navKeys[2],
-              onGenerateRoute: (route) => MaterialPageRoute(
-                settings: route,
-                builder: (context) => const FilesScreen(),
-              ),
+              onGenerateRoute: (route) {
+                if (route.name == '/' || route.name == null) {
+                  return MaterialPageRoute(
+                    settings: route,
+                    builder: (context) => const FilesScreen(),
+                  );
+                }
+                return onGenerateAppRoute(route);
+              },
             ),
           ],
         ),
+        )]),
         bottomNavigationBar: Container(
+          key: const ValueKey('main-bottom-navigation'),
           decoration: BoxDecoration(
-            color: const Color(0xFF101722).withValues(alpha: 0.96),
+            color: colorScheme.surface,
             border: Border(
-              top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+              top: BorderSide(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.72),
+              ),
             ),
           ),
-          child: ClipRRect(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: SafeArea(
-                top: false,
-                child: Container(
-                  height: 72,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 4,
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              height: 76,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildNavItem(
+                    index: 0,
+                    icon: Icons.explore_outlined,
+                    label: AppLocalizations.of(context)!.navBrowser,
+                    isSelected: tabIndex == 0,
+                    badgeCount: detectedCount,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildNavItem(
-                        index: 0,
-                        icon: Icons.home,
-                        label: AppLocalizations.of(context)!.navBrowser,
-                        isSelected: tabIndex == 0,
-                        badgeCount: detectedCount,
-                      ),
-                      _buildNavItem(
-                        index: 1,
-                        icon: Icons.download,
-                        label: AppLocalizations.of(context)!.navDownloads,
-                        isSelected: tabIndex == 1,
-                        badgeCount: activeDownloads,
-                      ),
-                      _buildNavItem(
-                        index: 2,
-                        icon: Icons.folder,
-                        label: AppLocalizations.of(context)!.navVault,
-                        isSelected: tabIndex == 2,
-                        badgeCount: 0,
-                      ),
-                    ],
+                  _buildNavItem(
+                    index: 1,
+                    icon: Icons.download_rounded,
+                    label: AppLocalizations.of(context)!.navDownloads,
+                    isSelected: tabIndex == 1,
+                    badgeCount: activeDownloads,
                   ),
-                ),
+                  _buildNavItem(
+                    index: 2,
+                    icon: Icons.video_library_outlined,
+                    label: AppLocalizations.of(context)!.navFiles,
+                    isSelected: tabIndex == 2,
+                    badgeCount: 0,
+                  ),
+                ],
               ),
             ),
           ),
@@ -480,6 +539,7 @@ class _MainShellState extends ConsumerState<MainShell>
   }
 
   void _showCompletionNotification(DownloadTask task) {
+    final l10n = AppLocalizations.of(context)!;
     _queueClearTimer?.cancel();
     _queueClearTimer = Timer(
       const Duration(seconds: 11),
@@ -488,180 +548,165 @@ class _MainShellState extends ConsumerState<MainShell>
 
     final additionalCount = _completedTasksQueue.length - 1;
     final displayText = additionalCount > 0
-        ? 'Đã tải xong: ${task.title}\nvà +$additionalCount video khác'
-        : 'Đã tải xong: ${task.title}';
-
-    // Show interstitial ad if applicable
-    final subscription = ref.read(subscriptionProvider);
-    AdService.instance.showInterstitialAfterDownload(
-      subscription: subscription,
-    );
+        ? l10n.downloadCompletedMultiple(task.title, additionalCount)
+        : l10n.downloadCompletedSingle(task.title);
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
+    final controller = ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: const Color(0xFF1E293B),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        margin: const EdgeInsets.only(bottom: 80, left: 16, right: 16),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.all(UiSpacing.related),
+        padding: const EdgeInsets.all(UiSpacing.standard),
         duration: const Duration(seconds: 10),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.check_circle,
-                  color: Color(0xFF10B981),
-                  size: 22,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    displayText,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
+        content: VidKitTransientNotice(
+          message: displayText,
+          icon: Icons.check_circle,
+          iconColor: VidKitColors.success,
+          actions: Wrap(
+            alignment: WrapAlignment.end,
+            spacing: UiSpacing.compact,
+            runSpacing: UiSpacing.compact,
+            children: [
+              if (task.mediaType != DownloadMediaType.image)
                 _buildNotificationButton(
                   icon: Icons.play_arrow,
-                  label: 'PhÃ¡t',
-                  onTap: () {
-                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                    _completedTasksQueue.clear();
-                    if (task.filePath != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => PlayerScreen(
-                            filePath: task.filePath!,
-                            title: task.title,
-                          ),
+                  label: l10n.actionPlay,
+                  onTap: () async {
+                    final file = await downloadFileStore.existingFileFor(
+                      recordedPath: task.filePath,
+                      title: task.title,
+                      sourceUrl: task.url,
+                      mediaType: task.mediaType,
+                    );
+                    if (!context.mounted) return;
+                    if (file == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(l10n.downloadsPlaybackFileMissing),
                         ),
                       );
+                      return;
                     }
-                  },
-                ),
-                const SizedBox(width: 8),
-                _buildNotificationButton(
-                  icon: Icons.share,
-                  label: 'Chia sáº»',
-                  onTap: () {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
                     _completedTasksQueue.clear();
-                    if (task.filePath != null) {
-                      SocialFeaturesService.instance.showShareSheet(
-                        context,
-                        filePath: task.filePath!,
-                        title: task.title,
-                      );
-                    }
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => PlayerScreen(
+                          filePath: file.path,
+                          title: task.title,
+                        ),
+                      ),
+                    );
                   },
                 ),
-                const SizedBox(width: 8),
-                _buildNotificationButton(
-                  icon: Icons.lock,
-                  label: 'Báº£o máº­t',
-                  onTap: () async {
-                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                    final subscription = ref.read(subscriptionProvider);
-                    if (FeatureGate.canUseVault(subscription)) {
-                      if (task.filePath != null) {
-                        final file = File(task.filePath!);
-                        if (await file.exists()) {
-                          final pinConfigured = await VaultService.hasPin();
-                          if (pinConfigured) {
-                            showDialog(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                backgroundColor: const Color(0xFF1E293B),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                title: const Text(
-                                  'Di chuyá»ƒn vÃ o Vault',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                content: const Text(
-                                  'Di chuyá»ƒn vÃ o Vault sáº½ mÃ£ hÃ³a video vÃ  xÃ³a báº£n cÃ´ng khai khá»i Files.',
-                                  style: TextStyle(color: Colors.white70),
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx),
-                                    child: const Text(
-                                      'Há»§y',
-                                      style: TextStyle(color: Colors.white54),
-                                    ),
-                                  ),
-                                  ElevatedButton(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Theme.of(
-                                        context,
-                                      ).colorScheme.primary,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                    ),
-                                    onPressed: () {
-                                      Navigator.pop(ctx);
-                                      _completedTasksQueue.clear();
-                                      _moveFileToVaultDirectly(context, file);
-                                    },
-                                    child: const Text(
-                                      'Di chuyá»ƒn',
-                                      style: TextStyle(
-                                        color: Colors.black,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Vui lÃ²ng vÃ o CÃ i Ä‘áº·t Ä‘á»ƒ thiáº¿t láº­p mÃ£ PIN cho ThÆ° má»¥c báº£o máº­t trÆ°á»›c.',
+              _buildNotificationButton(
+                icon: Icons.share,
+                label: l10n.actionShare,
+                onTap: () async {
+                  final file = await downloadFileStore.existingFileFor(
+                    recordedPath: task.filePath,
+                    title: task.title,
+                    sourceUrl: task.url,
+                    mediaType: task.mediaType,
+                  );
+                  if (!context.mounted) return;
+                  if (file == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.downloadsShareFileMissing)),
+                    );
+                    return;
+                  }
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                  _completedTasksQueue.clear();
+                  await SocialFeaturesService.instance.showShareSheet(
+                    context,
+                    filePath: file.path,
+                    title: task.title,
+                  );
+                },
+              ),
+              _buildNotificationButton(
+                icon: Icons.lock,
+                label: l10n.actionSecure,
+                onTap: () async {
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                  final subscription = ref.read(subscriptionProvider);
+                  if (FeatureGate.canUseVault(subscription)) {
+                    if (task.filePath != null) {
+                      final file = File(task.filePath!);
+                      if (await file.exists()) {
+                        final pinConfigured = await VaultService.hasPin();
+                        if (pinConfigured) {
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text(
+                                l10n.vaultMoveTitle,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                            );
-                          }
+                              content: Text(l10n.vaultMoveDescription),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: Text(l10n.actionCancel),
+                                ),
+                                ElevatedButton(
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    _completedTasksQueue.clear();
+                                    _moveFileToVaultDirectly(context, file);
+                                  },
+                                  child: Text(
+                                    l10n.actionMove,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(l10n.vaultPinSetupRequired)),
+                          );
                         }
                       }
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'TÃ­nh nÄƒng báº£o máº­t Vault yÃªu cáº§u kÃ­ch hoáº¡t VIP/Pro.',
-                          ),
-                        ),
-                      );
                     }
-                  },
-                ),
-              ],
-            ),
-          ],
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.vaultProRequired)),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
         ),
       ),
+    );
+    controller.closed.then((reason) {
+      if (reason == SnackBarClosedReason.timeout) {
+        unawaited(_considerCompletionInterstitial());
+      }
+    });
+  }
+
+  Future<void> _considerCompletionInterstitial() async {
+    if (!mounted ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        ref.read(tabIndexProvider) != 1 ||
+        _navKeys[1].currentState?.canPop() == true ||
+        VaultAccessController.instance.hasSensitiveSurface) {
+      return;
+    }
+
+    final subscription = ref.read(subscriptionProvider);
+    await AdService.instance.showInterstitialAfterDownload(
+      subscription: subscription,
     );
   }
 
@@ -670,53 +715,63 @@ class _MainShellState extends ConsumerState<MainShell>
     required String label,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0F172A),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFF334155)),
+    final colorScheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.08),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(UiRadius.control),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(UiRadius.control),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: UiSpacing.related,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 18, color: colorScheme.inversePrimary),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
   Future<void> _moveFileToVaultDirectly(BuildContext context, File file) async {
+    final l10n = AppLocalizations.of(context)!;
     try {
       if (!await VaultAccessController.instance.authenticateForOperation(
         context,
         operation: VaultOperation.move,
-        title: 'Xác thực di chuyển vào Vault',
+        title: l10n.vaultMoveAuthenticationTitle,
         routeName: '/vault/move-auth',
       )) {
         return;
       }
-      await VaultService.moveToVault(file);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'ÄÃ£ di chuyá»ƒn video vÃ o ThÆ° má»¥c báº£o máº­t thÃ nh cÃ´ng!',
-          ),
-        ),
-      );
+      await ref.read(fileMutationCoordinatorProvider).moveToVault(file);
+      ref.read(downloadLibraryRevisionProvider.notifier).markChanged();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.vaultMoveSuccess)));
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.fileMoveFailed)),

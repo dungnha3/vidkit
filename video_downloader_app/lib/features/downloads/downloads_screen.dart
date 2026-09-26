@@ -2,6 +2,10 @@ import 'package:video_downloader_app/widgets/no_ads_button.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:video_downloader_app/services/download_file_store.dart';
+import 'package:video_downloader_app/widgets/flat_ui.dart';
+import 'package:video_downloader_app/theme/app_theme.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:path_provider/path_provider.dart';
@@ -69,8 +73,9 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     if (!FeatureGate.showBannerAds(subscription)) return;
 
     _adService.loadBannerAd(
+      owner: 'downloads',
       adSize: AdSize.banner,
-      onAdLoaded: (ad) {
+      onAdLoaded: (ad, generation) {
         if (mounted) {
           setState(() {
             _bannerAd = ad as BannerAd;
@@ -269,7 +274,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(
-                      AppLocalizations.of(context)?.downloadsProTip ??
+                      AppLocalizations.of(context)?.settingsUpgradeProDescription ??
                           'Tip: Upgrade to Pro to boost download speed up to 8x!',
                       style: const TextStyle(
                         color: Colors.white,
@@ -309,8 +314,9 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
           Expanded(
             child: filteredDownloads.isEmpty
                 ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
                           padding: const EdgeInsets.all(28),
@@ -376,6 +382,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                           ),
                         ),
                       ],
+                      ),
                     ),
                   )
                 : Builder(

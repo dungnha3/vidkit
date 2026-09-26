@@ -1,195 +1,129 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
 
-/// Battery Optimization Dialog Service
-/// 
-/// Shows dialog to request battery optimization exemption for background downloads
+typedef BatteryPlatformCheck = bool Function();
+typedef BatteryExemptionCheck = Future<bool> Function();
+typedef OpenBatterySettings = Future<void> Function();
+
+enum BatteryOptimizationAction { alreadyEnabled, settingsOpened, unsupported }
+
+bool _isAndroidPlatform() =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
 class BatteryOptimizationService {
+  BatteryOptimizationService({
+    BatteryPlatformCheck? isPlatformSupported,
+    BatteryExemptionCheck? readIsIgnoringOptimizations,
+    OpenBatterySettings? openBatterySettings,
+  }) : _isPlatformSupported = isPlatformSupported ?? _isAndroidPlatform,
+       _readIsIgnoringOptimizations =
+           readIsIgnoringOptimizations ?? _readPlatformExemption,
+       _openBatterySettings = openBatterySettings ?? _openPlatformSettings;
 
-  BatteryOptimizationService._();
-  static BatteryOptimizationService? _instance;
-  static BatteryOptimizationService get instance {
-    _instance ??= BatteryOptimizationService._();
-    return _instance!;
+  static final BatteryOptimizationService instance =
+      BatteryOptimizationService();
+  static const _channel = MethodChannel(
+    'com.example.video_downloader_app/battery_optimization',
+  );
+  static const _dialogShownKey = 'battery_dialog_shown';
+
+  final BatteryPlatformCheck _isPlatformSupported;
+  final BatteryExemptionCheck _readIsIgnoringOptimizations;
+  final OpenBatterySettings _openBatterySettings;
+
+  static Future<bool> _readPlatformExemption() async {
+    return await _channel.invokeMethod<bool>(
+          'isIgnoringBatteryOptimizations',
+        ) ??
+        false;
   }
 
-  static const String _dialogShownKey = 'battery_dialog_shown';
-  static const String _permissionGrantedKey = 'battery_permission_granted';
+  static Future<void> _openPlatformSettings() {
+    return _channel.invokeMethod<void>('openBatteryOptimizationSettings');
+  }
 
-  // ==========================================
-  // PUBLIC METHODS
-  // ==========================================
+  Future<BatteryOptimizationAction> openSettingsIfNeeded() async {
+    if (!_isPlatformSupported()) {
+      return BatteryOptimizationAction.unsupported;
+    }
+    if (await _readIsIgnoringOptimizations()) {
+      return BatteryOptimizationAction.alreadyEnabled;
+    }
+    await _openBatterySettings();
+    return BatteryOptimizationAction.settingsOpened;
+  }
 
-  /// Show dialog if needed (only on Android and for large downloads > 100MB)
-  Future<void> showDialogIfNeeded(BuildContext context, {int? fileSizeMb}) async {
-    if (kIsWeb) return;
-    if (!Platform.isAndroid) return; // Android-only check
-
-    // Only prompt for large downloads (>100MB) to avoid annoying users on small files
-    if (fileSizeMb == null || fileSizeMb <= 100) {
-      debugPrint('BatteryOptimizationService: skip prompt, fileSizeMb=$fileSizeMb');
+  Future<void> showDialogIfNeeded(
+    BuildContext context, {
+    int? fileSizeMb,
+  }) async {
+    if (!_isPlatformSupported() || fileSizeMb == null || fileSizeMb <= 100) {
       return;
     }
 
-    final prefs = await SharedPreferences.getInstance();
-    final dialogShown = prefs.getBool(_dialogShownKey) ?? false;
-    final permissionGranted = prefs.getBool(_permissionGrantedKey) ?? false;
+    final preferences = await SharedPreferences.getInstance();
+    if (preferences.getBool(_dialogShownKey) ?? false) return;
+    if (await _readIsIgnoringOptimizations()) return;
+    if (!context.mounted) return;
 
-    // Don't show if already granted or dialog shown
-    if (permissionGranted || dialogShown) return;
-
-    // Check if already exempted
-    if (await _isIgnoringBatteryOptimizations()) {
-      await _markPermissionGranted();
-      return;
-    }
-
-    // Show dialog
-    await _showDialog(context);
-    await _markDialogShown();
-  }
-
-  /// Check if app is ignoring battery optimizations
-  Future<bool> _isIgnoringBatteryOptimizations() async {
-    if (kIsWeb) return false;
-    if (Platform.isAndroid) {
-      try {
-        final status = await Permission.ignoreBatteryOptimizations.status;
-        return status.isGranted;
-      } catch (e) {
-        return false;
-      }
-    }
-    return false;
-  }
-
-  Future<void> _markDialogShown() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_dialogShownKey, true);
-  }
-
-  Future<void> _markPermissionGranted() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_permissionGrantedKey, true);
-  }
-
-  Future<void> _showDialog(BuildContext context) async {
-    return showDialog<void>(
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    await showDialog<void>(
       context: context,
-      barrierDismissible: false,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E293B),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3), width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
-                blurRadius: 30,
-                spreadRadius: 5,
-              )
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.rocket_launch_rounded, color: Color(0xFFF59E0B), size: 48),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Chế độ Tải Ngầm Không Giới Hạn',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Manrope',
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Kích hoạt Background Keep-Alive để duy trì Động cơ Tải đa luồng x8 hoạt động với công suất tối đa ngay cả khi bạn thoát ứng dụng hoặc tắt màn hình.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 13,
-                  height: 1.5,
-                  fontFamily: 'Manrope',
-                ),
-              ),
-              const SizedBox(height: 28),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Bỏ qua', style: TextStyle(color: Colors.white54)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      onPressed: () async {
-                        Navigator.pop(ctx);
-                        await _openBatterySettings();
-                        await Permission.notification.request();
-                        
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Đã kích hoạt Tải ngầm & Thông báo thành công!'),
-                              backgroundColor: Color(0xFF1E293B),
-                              behavior: SnackBarBehavior.floating,
-                              duration: Duration(seconds: 3),
-                            ),
-                          );
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFF59E0B),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        'KÍCH HOẠT',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            ],
-          ),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: colors.surface,
+        surfaceTintColor: colors.surfaceTint,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        scrollable: true,
+        title: Text(l10n.batteryOptimizationDialogTitle),
+        content: Text(
+          l10n.batteryOptimizationDialogDescription,
+          style: TextStyle(color: colors.onSurfaceVariant),
         ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.batteryOptimizationNotNow),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              try {
+                final result = await openSettingsIfNeeded();
+                if (!context.mounted) return;
+                final message = switch (result) {
+                  BatteryOptimizationAction.alreadyEnabled =>
+                    l10n.batteryOptimizationAlreadyEnabled,
+                  BatteryOptimizationAction.settingsOpened =>
+                    l10n.batteryOptimizationSettingsOpened,
+                  BatteryOptimizationAction.unsupported =>
+                    l10n.batteryOptimizationUnsupported,
+                };
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(message)));
+              } catch (_) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.batteryOptimizationOpenFailed)),
+                );
+              }
+            },
+            child: Text(l10n.batteryOptimizationOpenSettings),
+          ),
+        ],
       ),
     );
+    await preferences.setBool(_dialogShownKey, true);
   }
-
-  Future<void> _openBatterySettings() async {
-    if (kIsWeb) return;
-    if (Platform.isAndroid) {
-      await Permission.ignoreBatteryOptimizations.request();
-    }
-  }
-
 }
+
+final batteryOptimizationServiceProvider = Provider<BatteryOptimizationService>(
+  (_) => BatteryOptimizationService.instance,
+);

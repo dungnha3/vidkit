@@ -1,33 +1,35 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:video_downloader_app/core/providers/theme_provider.dart';
+import 'package:video_downloader_app/core/providers/persisted_preference_state.dart';
 import 'package:video_downloader_app/features/browser/providers/adblock_provider.dart';
 import 'package:video_downloader_app/features/browser/providers/browser_settings_provider.dart';
 import 'package:video_downloader_app/features/downloads/providers/download_settings_provider.dart';
 import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
 import 'package:video_downloader_app/features/browser/providers/history_provider.dart';
+import 'package:video_downloader_app/features/browser/history_screen.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
-import 'package:video_downloader_app/features/onboarding/onboarding_screen.dart';
-
-import 'package:video_downloader_app/features/settings/subscription_screen.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/widgets/feedback_dialog.dart';
 import 'package:video_downloader_app/widgets/flat_ui.dart';
 import 'package:video_downloader_app/core/providers/locale_provider.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/services/settings_service.dart';
 import 'package:video_downloader_app/services/legal_compliance_service.dart';
-import 'package:video_downloader_app/widgets/app_logo.dart';
 import 'package:video_downloader_app/widgets/feature_guide_dialog.dart';
 import 'package:video_downloader_app/widgets/feature_guides_data.dart';
 import 'package:video_downloader_app/services/default_browser_service.dart';
+import 'package:video_downloader_app/services/download_file_store.dart';
+import 'package:video_downloader_app/services/browser_cache_service.dart';
+import 'package:video_downloader_app/services/browser_cookie_service.dart';
+import 'package:video_downloader_app/services/battery_optimization_service.dart';
+import 'package:video_downloader_app/theme/app_theme.dart';
+import 'package:video_downloader_app/widgets/download_notification_permission_prompt.dart';
 
 part 'settings_sections.dart';
 
@@ -41,12 +43,20 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _appVersion = '';
   String _saveLocation = '';
+  bool _showAdPrivacyOptions = false;
+  bool _isShowingAdPrivacyOptions = false;
+  bool _isOpeningBatterySettings = false;
+  bool _isRetryingFailedDownloads = false;
+  bool _isClearingCompletedDownloads = false;
+  bool _isUpdatingDiagnosticSharing = false;
+  bool _isUpdatingNotificationPermission = false;
 
   @override
   void initState() {
     super.initState();
     _loadAppVersion();
     _loadSaveLocation();
+    _loadAdPrivacyOptionsAvailability();
   }
 
   Future<void> _loadAppVersion() async {
@@ -57,46 +67,75 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _loadSaveLocation() async {
-    final customPath = await SettingsService.getCustomDownloadDir();
-    if (customPath != null) {
-      setState(() {
-        _saveLocation = customPath;
-      });
-      return;
-    }
-
-    Directory dir;
-    if (Platform.isAndroid) {
-      final extDir = await getExternalStorageDirectory();
-      dir = Directory('${extDir!.path}/Downloads');
-    } else {
-      dir = await getApplicationDocumentsDirectory();
-    }
+    final directories = await downloadFileStore.directories();
+    if (!mounted) return;
     setState(() {
-      _saveLocation = dir.path;
+      _saveLocation = directories
+          .map((directory) => directory.path)
+          .join(' • ');
     });
   }
 
+  Future<void> _loadAdPrivacyOptionsAvailability() async {
+    final isRequired = await AdService.instance.arePrivacyOptionsRequired();
+    if (!mounted) return;
+    setState(() => _showAdPrivacyOptions = isRequired);
+  }
+
+  Future<void> _showAdPrivacyOptionsForm() async {
+    if (_isShowingAdPrivacyOptions) return;
+    setState(() => _isShowingAdPrivacyOptions = true);
+
+    try {
+      final result = await AdService.instance.showPrivacyOptionsForm();
+      if (!mounted) return;
+
+      final l10n = AppLocalizations.of(context)!;
+      final message = switch (result) {
+        PrivacyOptionsFormResult.completed => l10n.adPrivacyOptionsUpdated,
+        PrivacyOptionsFormResult.unavailable =>
+          l10n.adPrivacyOptionsUnavailable,
+        PrivacyOptionsFormResult.failed => l10n.adPrivacyOptionsError,
+      };
+      final backgroundColor = switch (result) {
+        PrivacyOptionsFormResult.completed => const Color(0xFF22C55E),
+        PrivacyOptionsFormResult.unavailable => const Color(0xFFF59E0B),
+        PrivacyOptionsFormResult.failed => const Color(0xFFEF4444),
+      };
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: backgroundColor),
+      );
+      await _loadAdPrivacyOptionsAvailability();
+    } finally {
+      if (mounted) {
+        setState(() => _isShowingAdPrivacyOptions = false);
+      }
+    }
+  }
+
   Future<void> _clearCache() async {
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(
-        child: CircularProgressIndicator(color: Color(0xFFFF3B30)),
+      builder: (_) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Semantics(
+            label: l10n.cacheCleanupInProgress,
+            child: const CircularProgressIndicator(),
+          ),
+        ),
       ),
     );
     try {
-      // Clear app temp directory
-      final tempDir = await getTemporaryDirectory();
-      if (await tempDir.exists()) {
-        tempDir.deleteSync(recursive: true);
-      }
+      await ref.read(browserCacheServiceProvider).clear();
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đã dọn dẹp cache trình duyệt thành công!'),
-            backgroundColor: Color(0xFF22C55E),
+          SnackBar(
+            content: Text(l10n.cacheCleanupSuccess),
+            backgroundColor: const Color(0xFF22C55E),
           ),
         );
       }
@@ -112,10 +151,207 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  void _showClearHistoryDialog() {
+    final l10n = AppLocalizations.of(context)!;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => HistoryClearDialog(
+        onCancel: () => Navigator.pop(dialogContext),
+        onClear: () async {
+          await ref.read(historyProvider.notifier).clear();
+          if (!dialogContext.mounted) return;
+          Navigator.pop(dialogContext);
+          if (!mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.browserHistoryCleared)));
+        },
+      ),
+    );
+  }
+
+  void _showClearCookiesDialog() {
+    final l10n = AppLocalizations.of(context)!;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => SettingsCookieClearDialog(
+        onCancel: () => Navigator.pop(dialogContext),
+        onClear: () async {
+          await ref.read(browserCookieServiceProvider).clear();
+          if (!dialogContext.mounted) return;
+          Navigator.pop(dialogContext);
+          if (!mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.clearCookiesSuccess)));
+        },
+      ),
+    );
+  }
+
+  Future<void> _openBatteryOptimizationSettings() async {
+    if (_isOpeningBatterySettings) return;
+    setState(() => _isOpeningBatterySettings = true);
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final result = await ref
+          .read(batteryOptimizationServiceProvider)
+          .openSettingsIfNeeded();
+      if (!mounted) return;
+      final message = switch (result) {
+        BatteryOptimizationAction.alreadyEnabled =>
+          l10n.batteryOptimizationAlreadyEnabled,
+        BatteryOptimizationAction.settingsOpened =>
+          l10n.batteryOptimizationSettingsOpened,
+        BatteryOptimizationAction.unsupported =>
+          l10n.batteryOptimizationUnsupported,
+      };
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.batteryOptimizationOpenFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _isOpeningBatterySettings = false);
+    }
+  }
+
+  Future<void> _retryAllFailedDownloads() async {
+    if (_isRetryingFailedDownloads) return;
+    setState(() => _isRetryingFailedDownloads = true);
+    final l10n = AppLocalizations.of(context)!;
+
+    try {
+      final result = await ref
+          .read(downloadsListProvider.notifier)
+          .retryAllFailed();
+      if (!mounted) return;
+
+      final message = switch ((result.retriedCount, result.failedCount)) {
+        (0, 0) => l10n.settingsRetryFailedNone,
+        (> 0, 0) => l10n.settingsRetryFailedSuccess(result.retriedCount),
+        (0, > 0) => l10n.settingsRetryFailedError,
+        _ => l10n.settingsRetryFailedPartial(
+          result.retriedCount,
+          result.failedCount,
+        ),
+      };
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.settingsRetryFailedError)));
+    } finally {
+      if (mounted) setState(() => _isRetryingFailedDownloads = false);
+    }
+  }
+
+  Future<void> _setDownloadNotifications(bool value) async {
+    if (_isUpdatingNotificationPermission) return;
+    if (!value) {
+      await ref
+          .read(persistentNotificationEnabledProvider.notifier)
+          .toggle(false);
+      return;
+    }
+
+    setState(() => _isUpdatingNotificationPermission = true);
+    try {
+      final granted = await DownloadNotificationPermissionPrompt.request(
+        context,
+        ref,
+      );
+      if (!mounted) return;
+      if (granted) {
+        await ref
+            .read(persistentNotificationEnabledProvider.notifier)
+            .toggle(true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.notificationPermissionDenied,
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUpdatingNotificationPermission = false);
+      }
+    }
+  }
+
+  Future<void> _clearCompletedDownloads() async {
+    if (_isClearingCompletedDownloads) return;
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await _confirmIrreversibleAction(
+      title: l10n.settingsClearCompletedDialogTitle,
+      description: l10n.settingsClearCompletedDialogDescription,
+      confirmLabel: l10n.settingsClearCompletedConfirm,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isClearingCompletedDownloads = true);
+    try {
+      final result = await ref
+          .read(downloadsListProvider.notifier)
+          .clearCompleted();
+      if (!mounted) return;
+
+      final message = switch ((result.clearedCount, result.failedCount)) {
+        (0, 0) => l10n.settingsClearCompletedNone,
+        (> 0, 0) => l10n.settingsClearCompletedSuccess(result.clearedCount),
+        (0, > 0) => l10n.settingsClearCompletedError,
+        _ => l10n.settingsClearCompletedPartial(
+          result.clearedCount,
+          result.failedCount,
+        ),
+      };
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.settingsClearCompletedError)));
+    } finally {
+      if (mounted) setState(() => _isClearingCompletedDownloads = false);
+    }
+  }
+
+  Future<void> _updateDiagnosticSharing(bool value) async {
+    if (_isUpdatingDiagnosticSharing) return;
+    setState(() => _isUpdatingDiagnosticSharing = true);
+    try {
+      await ref.read(analyticsEnabledProvider.notifier).toggle(value);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!.settingsDiagnosticsUpdateFailed,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isUpdatingDiagnosticSharing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final subscription = ref.watch(subscriptionProvider);
-    final chameleonMode = ref.watch(chameleonModeProvider);
     final clipboardSniffing = ref.watch(clipboardSniffingProvider);
     final adBlockerEnabled = ref.watch(adBlockerEnabledProvider);
     final analyticsEnabled = ref.watch(analyticsEnabledProvider);
@@ -124,207 +360,208 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
 
     // New providers linking
-    final recentSitesEnabled = ref.watch(recentSitesEnabledProvider);
     final wifiOnlyDownload = ref.watch(wifiOnlyDownloadProvider);
-    final saveToGallery = ref.watch(saveToGalleryProvider);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text(
-          'Cài đặt',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-            color: Colors.white,
-            letterSpacing: -0.5,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(80),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            border: Border(
+              bottom: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
           ),
-        ),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.of(context).pop(),
+          padding: const EdgeInsets.fromLTRB(8, 48, 20, 16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                l10n.navSettings,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.5,
+                  color: Color(0xFF111827),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       body: ListView(
+        key: const Key('settings-surface-list'),
         children: [
-          const SizedBox(height: 16),
-          Center(
-            child: Column(
-              children: [
-                const AppLogo(size: 64),
-                const SizedBox(height: 8),
-                Text(
-                  'Video Downloader Pro',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // 1. Giao diện Section
-          _buildSectionHeader('Giao diện'),
+          const SizedBox(height: UiSpacing.standard),
+          _buildSubscriptionCard(subscription, context),
+          _buildSectionHeader(l10n.settingsTheme),
           _buildThemeSelector(),
           _buildSettingTile(
             icon: Icons.language_outlined,
-            iconColor: const Color(0xFF6B7280),
-            title: AppLocalizations.of(context)!.settingsLanguage,
-            subtitle: ref.watch(localeProvider).languageCode == 'vi'
-                ? 'Tiếng Việt'
-                : ref.watch(localeProvider).languageCode == 'en'
-                ? 'English'
-                : ref.watch(localeProvider).languageCode == 'es'
-                ? 'Español'
-                : ref.watch(localeProvider).languageCode == 'zh'
-                ? '中文 (Chinese)'
-                : 'हिन्दी (Hindi)',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
+            iconColor: colors.onSurfaceVariant,
+            title: l10n.settingsLanguage,
+            subtitle: _settingsLanguageName(l10n, ref.watch(localeProvider)),
+            trailing: null,
             onTap: () {
               showModalBottomSheet(
                 context: context,
-                builder: (ctx) {
-                  return Container(
-                    color: Theme.of(ctx).scaffoldBackgroundColor,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ListTile(
-                          title: const Text('Tiếng Việt'),
-                          onTap: () {
-                            ref
-                                .read(localeProvider.notifier)
-                                .setLocale(const Locale('vi'));
-                            Navigator.pop(ctx);
-                          },
-                        ),
-                        ListTile(
-                          title: const Text('English'),
-                          onTap: () {
-                            ref
-                                .read(localeProvider.notifier)
-                                .setLocale(const Locale('en'));
-                            Navigator.pop(ctx);
-                          },
-                        ),
-                        ListTile(
-                          title: const Text('Español (Spanish)'),
-                          onTap: () {
-                            ref
-                                .read(localeProvider.notifier)
-                                .setLocale(const Locale('es'));
-                            Navigator.pop(ctx);
-                          },
-                        ),
-                        ListTile(
-                          title: const Text('中文 (Chinese)'),
-                          onTap: () {
-                            ref
-                                .read(localeProvider.notifier)
-                                .setLocale(const Locale('zh'));
-                            Navigator.pop(ctx);
-                          },
-                        ),
-                        ListTile(
-                          title: const Text('हिन्दी (Hindi)'),
-                          onTap: () {
-                            ref
-                                .read(localeProvider.notifier)
-                                .setLocale(const Locale('hi'));
-                            Navigator.pop(ctx);
-                          },
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (sheetContext) => FractionallySizedBox(
+                  heightFactor: 0.75,
+                  child: Consumer(
+                    builder: (context, ref, _) {
+                      final preference = ref.watch(localePreferenceProvider);
+                      final l10n = AppLocalizations.of(context)!;
+                      return SettingsLanguageSelectorSheet(
+                        currentLocale: preference.value,
+                        isSaving: preference.isSaving,
+                        failureMessage: preference.failure == null
+                            ? null
+                            : preference.failure == PreferenceFailure.load
+                            ? l10n.settingsPreferenceLoadFailed
+                            : l10n.settingsPreferenceSaveFailed,
+                        onRetry: preference.failure == PreferenceFailure.load
+                            ? () => ref
+                                  .read(localePreferenceProvider.notifier)
+                                  .retryLoad()
+                            : preference.pendingValue == null
+                            ? null
+                            : () async {
+                                try {
+                                  await ref
+                                      .read(localePreferenceProvider.notifier)
+                                      .setLocale(preference.pendingValue!);
+                                  if (context.mounted) {
+                                    Navigator.pop(sheetContext);
+                                  }
+                                } catch (_) {
+                                  // Keep the failed choice and retry affordance.
+                                }
+                              },
+                        onSelected: (locale) async {
+                          try {
+                            await ref
+                                .read(localePreferenceProvider.notifier)
+                                .setLocale(locale);
+                            if (context.mounted) Navigator.pop(sheetContext);
+                          } catch (_) {
+                            // The detailed provider state keeps the sheet open
+                            // and exposes the localized retry affordance.
+                          }
+                        },
+                      );
+                    },
+                  ),
+                ),
               );
             },
           ),
-          // Pro Subscription Section
-          _buildSectionHeader('Gói tài khoản Pro'),
-          _buildSubscriptionCard(subscription, context),
-          const SizedBox(height: 24),
+          const SizedBox(height: UiSpacing.section),
 
-          // Section: HƯỚNG DẪN SỬ DỤNG
-          _buildSectionHeader('Hướng Dẫn Sử Dụng'),
+          _buildSectionHeader(l10n.settingsHelpAboutSection),
+
           _buildSettingTile(
             icon: Icons.public,
             iconColor: const Color(0xFF00B074),
-            title: FeatureGuidesData.browserGuide.title,
-            subtitle: FeatureGuidesData.browserGuide.subtitle,
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
+            title: FeatureGuidesData.browseDownloadGuide(l10n).title,
+            subtitle: FeatureGuidesData.browseDownloadGuide(l10n).subtitle,
+            trailing: null,
             onTap: () {
-              FeatureGuideDialog.show(context, FeatureGuidesData.browserGuide);
+              FeatureGuideDialog.show(
+                context,
+                FeatureGuidesData.browseDownloadGuide(l10n),
+              );
             },
           ),
           _buildSettingTile(
             icon: Icons.lock_outline,
             iconColor: const Color(0xFF3B82F6),
-            title: FeatureGuidesData.vaultGuide.title,
-            subtitle: FeatureGuidesData.vaultGuide.subtitle,
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
+            title: FeatureGuidesData.vaultGuide(l10n).title,
+            subtitle: FeatureGuidesData.vaultGuide(l10n).subtitle,
+            trailing: null,
             onTap: () {
-              FeatureGuideDialog.show(context, FeatureGuidesData.vaultGuide);
+              FeatureGuideDialog.show(
+                context,
+                FeatureGuidesData.vaultGuide(l10n),
+              );
             },
           ),
           _buildSettingTile(
             icon: Icons.music_note,
             iconColor: const Color(0xFFEC4899),
-            title: FeatureGuidesData.audioGuide.title,
-            subtitle: FeatureGuidesData.audioGuide.subtitle,
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
+            title: FeatureGuidesData.audioGuide(l10n).title,
+            subtitle: FeatureGuidesData.audioGuide(l10n).subtitle,
+            trailing: null,
             onTap: () {
-              FeatureGuideDialog.show(context, FeatureGuidesData.audioGuide);
+              FeatureGuideDialog.show(
+                context,
+                FeatureGuidesData.audioGuide(l10n),
+              );
             },
           ),
           _buildSettingTile(
             icon: Icons.content_paste_go,
             iconColor: const Color(0xFF8B5CF6),
-            title: FeatureGuidesData.clipboardGuide.title,
-            subtitle: FeatureGuidesData.clipboardGuide.subtitle,
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
+            title: FeatureGuidesData.pasteLinkGuide(l10n).title,
+            subtitle: FeatureGuidesData.pasteLinkGuide(l10n).subtitle,
+            trailing: null,
             onTap: () {
               FeatureGuideDialog.show(
                 context,
-                FeatureGuidesData.clipboardGuide,
+                FeatureGuidesData.pasteLinkGuide(l10n),
               );
             },
           ),
-          const SizedBox(height: 24),
+          _buildSettingTile(
+            icon: Icons.chat_bubble_outline,
+            iconColor: const Color(0xFF10B981),
+            title: l10n.settingsFeedbackTitle,
+            subtitle: l10n.settingsFeedbackSubtitle,
+            trailing: null,
+            onTap: () => FeedbackDialog.show(context),
+          ),
+          _buildSettingTile(
+            icon: Icons.info,
+            iconColor: Theme.of(context).colorScheme.primary,
+            title: l10n.settingsAppVersion,
+            subtitle: _appVersion.isEmpty ? l10n.settingsLoading : _appVersion,
+            trailing: null,
+            onTap: null,
+          ),
+          _buildSettingTile(
+            icon: Icons.code,
+            iconColor: colors.onSurfaceVariant,
+            title: l10n.settingsOpenSourceLicenses,
+            subtitle: l10n.settingsOpenSourceLicensesSubtitle,
+            trailing: null,
+            onTap: () {
+              showLicensePage(
+                context: context,
+                applicationName: l10n.appTitle,
+                applicationVersion: _appVersion,
+              );
+            },
+          ),
+          const SizedBox(height: UiSpacing.section),
 
-          // 2. Trình duyệt Section
-          _buildSectionHeader('Trình duyệt'),
+          _buildSectionHeader(l10n.settingsBrowserSection),
           _buildSettingTile(
             icon: Icons.content_paste_search,
             iconColor: const Color(0xFF10B981),
-            title: 'Phát hiện từ bộ nhớ tạm',
-            subtitle: '',
+            title: l10n.clipboardTitle,
+            subtitle: l10n.clipboardSub,
             trailing: FlatToggle(
               value: clipboardSniffing,
               onChanged: (value) {
@@ -336,8 +573,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildSettingTile(
             icon: Icons.block,
             iconColor: const Color(0xFFEF4444),
-            title: 'Chặn quảng cáo',
-            subtitle: '',
+            title: l10n.browserAdblockTitle,
+            subtitle: l10n.browserAdblockDesc,
             trailing: FlatToggle(
               value: adBlockerEnabled,
               onChanged: (value) {
@@ -347,40 +584,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: null,
           ),
           _buildSettingTile(
-            icon: Icons.history_toggle_off,
-            iconColor: Theme.of(context).colorScheme.primary,
-            title: 'Trang web gần đây',
-            subtitle: '',
-            trailing: FlatToggle(
-              value: recentSitesEnabled,
-              onChanged: (value) {
-                ref.read(recentSitesEnabledProvider.notifier).toggle(value);
-              },
-            ),
-            onTap: null,
-          ),
-          _buildSettingTile(
-            icon: Icons.search,
-            iconColor: const Color(0xFF8B5CF6),
-            title: 'Công cụ tìm kiếm',
-            subtitle: 'Google',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: null,
-          ),
-          _buildSettingTile(
             icon: Icons.open_in_browser,
             iconColor: const Color(0xFF3B82F6),
-            title: 'Đặt làm trình duyệt mặc định',
-            subtitle: 'Tự động mở link video trong app',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
+            title: l10n.settingsDefaultBrowserTitle,
+            subtitle: l10n.settingsDefaultBrowserSubtitle,
+            trailing: null,
             onTap: () {
               DefaultBrowserService.openDefaultBrowserSettings();
             },
@@ -388,114 +596,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildSettingTile(
             icon: Icons.delete_outline,
             iconColor: const Color(0xFFF59E0B),
-            title: 'Xóa cache',
-            subtitle: 'Giải phóng dữ liệu tạm',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
+            title: l10n.settingsClearCacheTitle,
+            subtitle: l10n.settingsClearCacheSubtitle,
+            trailing: null,
             onTap: _confirmClearCache,
           ),
           _buildSettingTile(
             icon: Icons.history_rounded,
             iconColor: const Color(0xFFEF4444),
-            title: 'Xóa lịch sử duyệt web',
-            subtitle: 'Không thể hoàn tác',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: () {
-              ref.read(historyProvider.notifier).clear();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Đã xóa lịch sử duyệt web thành công!'),
-                  backgroundColor: Color(0xFF22C55E),
-                ),
-              );
-            },
+            title: l10n.browserHistoryClearAction,
+            subtitle: l10n.settingsBrowserHistorySubtitle,
+            trailing: null,
+            onTap: _showClearHistoryDialog,
           ),
           _buildSettingTile(
             icon: Icons.cookie_outlined,
             iconColor: const Color(0xFF3B82F6),
-            title: 'Xóa cookie',
-            subtitle: 'Bạn có thể cần đăng nhập lại',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: () async {
-              await CookieManager.instance().deleteAllCookies();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Đã dọn dẹp cookie trình duyệt thành công!'),
-                    backgroundColor: Color(0xFF22C55E),
-                  ),
-                );
-              }
-            },
+            title: l10n.settingsClearCookiesTitle,
+            subtitle: l10n.settingsClearCookiesSubtitle,
+            trailing: null,
+            onTap: _showClearCookiesDialog,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: UiSpacing.section),
 
-          // Banner Pro
-          if (!ref.watch(subscriptionProvider).isPro)
-            Container(
-              margin: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-                ),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 8,
-                ),
-                leading: const Icon(Icons.star, color: Colors.white, size: 32),
-                title: const Text(
-                  'Nâng cấp PRO',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                subtitle: const Text(
-                  'Tải nhạc MP3 320kbps, Xóa Quảng Cáo',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-                trailing: const Icon(
-                  Icons.arrow_forward_ios,
-                  color: Colors.white,
-                  size: 16,
-                ),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const SubscriptionScreen(),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-          // 3. Tải xuống Section
-          _buildSectionHeader('Tải xuống'),
+          _buildSectionHeader(l10n.settingsDownloadsStorageSection),
           _buildSettingTile(
             icon: Icons.folder_open,
-            iconColor: Theme.of(context).colorScheme.primary,
-            title: 'Vị trí lưu tệp',
-            subtitle: _saveLocation.isEmpty ? 'Đang tải...' : _saveLocation,
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
+            iconColor: colors.primary,
+            title: l10n.settingsSaveLocationTitle,
+            subtitle: _saveLocation.isEmpty
+                ? l10n.settingsLoading
+                : _saveLocation,
+            trailing: null,
             onTap: () async {
               final selectedPath = await FilePicker.platform.getDirectoryPath();
               if (selectedPath != null) {
@@ -504,8 +636,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Đã đổi vị trí lưu sang: $selectedPath'),
-                      backgroundColor: const Color(0xFF22C55E),
+                      content: Text(
+                        l10n.settingsSaveLocationChanged(selectedPath),
+                      ),
                     ),
                   );
                 }
@@ -515,25 +648,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildSettingTile(
             icon: Icons.wifi,
             iconColor: const Color(0xFF3B82F6),
-            title: 'Chỉ tải bằng Wi‑Fi',
-            subtitle: '',
+            title: l10n.wifiOnlyDownloadTitle,
+            subtitle: l10n.wifiOnlyDownloadSubtitle,
             trailing: FlatToggle(
-              value: wifiOnlyDownload,
+              value: wifiOnlyDownload.value ?? false,
               onChanged: (value) {
+                if (wifiOnlyDownload.isLoading) return;
                 ref.read(wifiOnlyDownloadProvider.notifier).toggle(value);
-              },
-            ),
-            onTap: null,
-          ),
-          _buildSettingTile(
-            icon: Icons.photo_library_outlined,
-            iconColor: const Color(0xFF10B981),
-            title: 'Lưu vào thư viện thiết bị',
-            subtitle: '',
-            trailing: FlatToggle(
-              value: saveToGallery,
-              onChanged: (value) {
-                ref.read(saveToGalleryProvider.notifier).toggle(value);
               },
             ),
             onTap: null,
@@ -541,392 +662,135 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildSettingTile(
             icon: Icons.notifications_active_outlined,
             iconColor: const Color(0xFFF59E0B),
-            title: 'Thông báo tải xuống',
-            subtitle: 'Hiển thị trên thanh trạng thái',
+            title: l10n.settingsDownloadNotificationsTitle,
+            subtitle: l10n.settingsDownloadNotificationsSubtitle,
             trailing: FlatToggle(
               value: persistentNotificationEnabled,
-              onChanged: (value) {
-                ref
-                    .read(persistentNotificationEnabledProvider.notifier)
-                    .toggle(value);
-              },
+              onChanged: _setDownloadNotifications,
             ),
             onTap: null,
           ),
           _buildSettingTile(
             icon: Icons.battery_saver,
             iconColor: const Color(0xFFF59E0B),
-            title: 'Tải nền',
-            subtitle: 'Tối ưu pin cho tệp lớn',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: () async {
-              await Permission.ignoreBatteryOptimizations.request();
-            },
+            title: l10n.settingsBackgroundDownloadsTitle,
+            subtitle: l10n.settingsBackgroundDownloadsSubtitle,
+            trailing: _isOpeningBatterySettings
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    Icons.arrow_forward_ios,
+                    size: 16,
+                    color: colors.onSurfaceVariant,
+                  ),
+            onTap: _isOpeningBatterySettings
+                ? null
+                : _openBatteryOptimizationSettings,
           ),
 
           _buildSettingTile(
             icon: Icons.refresh_rounded,
             iconColor: const Color(0xFF10B981),
-            title: 'Tải lại tất cả tác vụ lỗi',
-            subtitle: 'Đưa các video tải lỗi vào lại hàng chờ',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: () {
-              ref.read(downloadsListProvider.notifier).retryAllFailed();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Đã đưa tất cả video lỗi vào lại hàng chờ tải.',
+            title: l10n.settingsRetryFailedTitle,
+            subtitle: l10n.settingsRetryFailedSubtitle,
+            trailing: _isRetryingFailedDownloads
+                ? Semantics(
+                    label: l10n.settingsRetryFailedInProgress,
+                    child: const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : Icon(
+                    Icons.arrow_forward_ios,
+                    size: 16,
+                    color: colors.onSurfaceVariant,
                   ),
-                  backgroundColor: Color(0xFF22C55E),
-                ),
-              );
-            },
+            onTap: _isRetryingFailedDownloads ? null : _retryAllFailedDownloads,
           ),
           _buildSettingTile(
             icon: Icons.clear_all_rounded,
             iconColor: const Color(0xFFFF3B30),
-            title: 'Xóa lịch sử tải hoàn thành',
-            subtitle: 'Dọn sạch danh sách video đã tải xong',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: () {
-              ref.read(downloadsListProvider.notifier).clearCompleted();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Đã dọn dẹp danh sách tải xuống hoàn thành.'),
-                  backgroundColor: Color(0xFF22C55E),
-                ),
-              );
-            },
+            title: l10n.settingsClearCompletedTitle,
+            subtitle: l10n.settingsClearCompletedSubtitle,
+            trailing: _isClearingCompletedDownloads
+                ? Semantics(
+                    label: l10n.settingsClearCompletedInProgress,
+                    child: const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : Icon(
+                    Icons.arrow_forward_ios,
+                    size: 16,
+                    color: colors.onSurfaceVariant,
+                  ),
+            onTap: _isClearingCompletedDownloads
+                ? null
+                : _clearCompletedDownloads,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: UiSpacing.section),
 
-          // 4. Bảo mật & hỗ trợ Section
-          _buildSectionHeader('Bảo mật & hỗ trợ'),
+          _buildSectionHeader(l10n.settingsPrivacySecuritySection),
 
-          _buildSettingTile(
-            icon: Icons.visibility_off,
-            iconColor: Theme.of(context).colorScheme.primary,
-            title: 'Chế độ ngụy trang',
-            subtitle: '',
-            trailing: FlatToggle(
-              value: chameleonMode,
-              onChanged: (value) {
-                ref.read(chameleonModeProvider.notifier).toggle(value);
-              },
-            ),
-            onTap: null,
-          ),
-          _buildSettingTile(
-            icon: Icons.help_outline,
-            iconColor: const Color(0xFF3B82F6),
-            title: 'Cách tải video',
-            subtitle: 'Duyệt web, phát video và lưu tệp',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: () => Navigator.of(context).pushNamed('/help'),
-          ),
-          _buildSettingTile(
-            icon: Icons.chat_bubble_outline,
-            iconColor: const Color(0xFF10B981),
-            title: 'Gửi phản hồi',
-            subtitle: 'Cho chúng tôi biết trải nghiệm của bạn',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: () => FeedbackDialog.show(context),
-          ),
           _buildSettingTile(
             icon: Icons.analytics_outlined,
             iconColor: const Color(0xFF8B5CF6),
-            title: 'Chia sẻ dữ liệu chẩn đoán',
-            subtitle: '',
-            trailing: FlatToggle(
-              value: analyticsEnabled,
-              onChanged: (value) {
-                ref.read(analyticsEnabledProvider.notifier).toggle(value);
-              },
-            ),
+            title: l10n.diagnosticsConsentTitle,
+            subtitle: l10n.settingsDiagnosticsSubtitle,
+            trailing: _isUpdatingDiagnosticSharing
+                ? Semantics(
+                    label: l10n.settingsDiagnosticsUpdating,
+                    child: const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : FlatToggle(
+                    value: analyticsEnabled,
+                    onChanged: _updateDiagnosticSharing,
+                  ),
             onTap: null,
           ),
+          if (_showAdPrivacyOptions)
+            _buildSettingTile(
+              icon: Icons.ads_click_outlined,
+              iconColor: const Color(0xFF0EA5E9),
+              title: l10n.adPrivacyOptionsTitle,
+              subtitle: l10n.adPrivacyOptionsSubtitle,
+              trailing: _isShowingAdPrivacyOptions
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      Icons.arrow_forward_ios,
+                      size: 16,
+                      color: colors.onSurfaceVariant,
+                    ),
+              onTap: _showAdPrivacyOptionsForm,
+            ),
           _buildSettingTile(
             icon: Icons.gavel,
             iconColor: const Color(0xFF6366F1),
-            title: 'Điều khoản dịch vụ',
-            subtitle: 'Quy định sử dụng & Bản quyền',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
+            title: l10n.legalTermsTitle,
+            subtitle: l10n.legalTermsSubtitle,
+            trailing: null,
             onTap: () =>
                 LegalComplianceService.instance.showTermsOfService(context),
           ),
           _buildSettingTile(
             icon: Icons.privacy_tip_outlined,
             iconColor: const Color(0xFF10B981),
-            title: 'Chính sách bảo mật',
-            subtitle: 'Cam kết bảo vệ dữ liệu người dùng',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
+            title: l10n.legalPrivacyTitle,
+            subtitle: l10n.legalPrivacySubtitle,
+            trailing: null,
             onTap: () =>
                 LegalComplianceService.instance.showPrivacyPolicy(context),
-          ),
-
-          // About Section
-          _buildSectionHeader('Thông tin'),
-          _buildSettingTile(
-            icon: Icons.info,
-            iconColor: Theme.of(context).colorScheme.primary,
-            title: 'Phiên bản ứng dụng',
-            subtitle: _appVersion.isEmpty ? 'Đang tải...' : _appVersion,
-            trailing: null,
-            onTap: null,
-          ),
-          _buildSettingTile(
-            icon: Icons.privacy_tip,
-            iconColor: const Color(0xFF6B7280),
-            title: 'Chính sách bảo mật',
-            subtitle: 'Đọc cam kết bảo vệ dữ liệu',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: () {
-              showDialog(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  backgroundColor: const Color(0xFF1E293B),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  title: const Text(
-                    'Chính sách bảo mật & Quyền riêng tư',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  content: SizedBox(
-                    width: double.maxFinite,
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Cam kết chung',
-                            style: TextStyle(
-                              color: Color(0xFFF59E0B),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Chúng tôi không yêu cầu tài khoản và không bán dữ liệu cá nhân. Một số dữ liệu kỹ thuật ẩn danh có thể được xử lý bởi các dịch vụ bên thứ ba để cải thiện độ ổn định, phục vụ quảng cáo và xử lý thanh toán.',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          SizedBox(height: 12),
-                          Text(
-                            '1. Dữ liệu lưu trên thiết bị',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Mọi lịch sử duyệt web, danh mục ưa thích (Bookmarks), tệp tin đã tải xuống và các khóa mật mã hoàn toàn được lưu trữ cục bộ trên thiết bị của bạn.',
-                            style: TextStyle(
-                              color: Color(0xFFA8B0BA),
-                              fontSize: 12,
-                            ),
-                          ),
-                          SizedBox(height: 12),
-                          Text(
-                            '2. Thư mục bảo mật & Không khôi phục mật khẩu trực tuyến',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Khóa giải mã AES-256 được bảo mật bởi Android Keystore/iOS Keychain. Ứng dụng không lưu mật khẩu trên máy chủ, do đó không hỗ trợ khôi phục mật khẩu trực tuyến để bảo vệ tính riêng tư tuyệt đối.',
-                            style: TextStyle(
-                              color: Color(0xFFA8B0BA),
-                              fontSize: 12,
-                            ),
-                          ),
-                          SizedBox(height: 12),
-                          Text(
-                            '3. Kết nối mạng khi tải',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Ứng dụng phát hiện và tải nội dung trực tiếp trên thiết bị. Không có địa chỉ URL video nào được gửi tới máy chủ VidShield; trang web nguồn vẫn có thể nhận các yêu cầu cần thiết để duyệt và tải nội dung.',
-                            style: TextStyle(
-                              color: Color(0xFFA8B0BA),
-                              fontSize: 12,
-                            ),
-                          ),
-                          SizedBox(height: 12),
-                          Text(
-                            '4. Analytics & Báo cáo lỗi (Crash Reports)',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Ứng dụng sử dụng Firebase Analytics và Crashlytics để thu thập thông số hiệu năng và ghi nhận báo cáo crash ẩn danh nhằm sửa lỗi phần mềm.',
-                            style: TextStyle(
-                              color: Color(0xFFA8B0BA),
-                              fontSize: 12,
-                            ),
-                          ),
-                          SizedBox(height: 12),
-                          Text(
-                            '5. Quảng cáo & Subscription',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Google AdMob hiển thị quảng cáo cho tài khoản Free và sử dụng mã định danh quảng cáo ẩn danh. RevenueCat được tích hợp để đồng bộ và quản lý hóa đơn mua gói VIP/Pro.',
-                            style: TextStyle(
-                              color: Color(0xFFA8B0BA),
-                              fontSize: 12,
-                            ),
-                          ),
-                          SizedBox(height: 12),
-                          Text(
-                            '6. Quyền kiểm soát của người dùng',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Bạn có quyền bật hoặc tắt tính năng chia sẻ dữ liệu chẩn đoán và báo cáo lỗi bất kỳ lúc nào thông qua công tắc tương ứng trong phần Cài đặt này.',
-                            style: TextStyle(
-                              color: Color(0xFFA8B0BA),
-                              fontSize: 12,
-                            ),
-                          ),
-                          SizedBox(height: 12),
-                          Text(
-                            '7. Liên hệ hỗ trợ',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Mọi ý kiến đóng góp hoặc yêu cầu giải đáp thắc mắc bảo mật, vui lòng liên hệ với đội ngũ kỹ thuật thông qua mục "Gửi phản hồi" trong Cài đặt.',
-                            style: TextStyle(
-                              color: Color(0xFFA8B0BA),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: Text(
-                        'Đóng',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-
-          _buildSettingTile(
-            icon: Icons.help_outline,
-            iconColor: const Color(0xFFF59E0B),
-            title: 'Cách tải về (Hướng dẫn)',
-            subtitle: 'Xem hướng dẫn các bước tải video',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) =>
-                      const OnboardingScreen(isTutorialOnly: true),
-                ),
-              );
-            },
-          ),
-          _buildSettingTile(
-            icon: Icons.code,
-            iconColor: const Color(0xFF6B7280),
-            title: 'Giấy phép mã nguồn mở',
-            subtitle: 'Xem thư viện bên thứ ba',
-            trailing: const Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Color(0xFF6B7280),
-            ),
-            onTap: () {
-              showLicensePage(
-                context: context,
-                applicationName: 'VideoDowload',
-                applicationVersion: _appVersion,
-              );
-            },
           ),
 
           const SizedBox(height: 32),

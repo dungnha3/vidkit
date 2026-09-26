@@ -1,95 +1,67 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:video_downloader_app/config/monetization_config.dart';
 
-/// IMPROVED Subscription State with Free Trial, Rewarded Unlock Expiry, and Referral
+enum ProAccessType { none, recurring, lifetime, other }
+
+/// Subscription state backed by RevenueCat plus local rewarded-ad state.
 class SubscriptionState {
-
   const SubscriptionState({
     this.isPro = false,
-    this.hasRewardedUnlock = false,
-    this.rewardedUnlockExpiry,
-    this.hasUsedFreeTrial = false,
-    this.freeTrialStartDate,
-    this.freeTrialEndDate,
-    this.referralCount = 0,
-    this.referralProExpiry,
+    this.proAccessType = ProAccessType.none,
+    this.videoProPasses = 0,
+    this.videoProPassReservationTaskId,
+    this.isEntitlementLoaded = false,
   });
 
   factory SubscriptionState.fromJson(Map<String, dynamic> json) {
-    return SubscriptionState(
-      isPro: json['isPro'] ?? false,
-      hasRewardedUnlock: json['hasRewardedUnlock'] ?? false,
-      rewardedUnlockExpiry: json['rewardedUnlockExpiry'] != null
-          ? DateTime.parse(json['rewardedUnlockExpiry'])
-          : null,
-      hasUsedFreeTrial: json['hasUsedFreeTrial'] ?? false,
-      freeTrialStartDate: json['freeTrialStartDate'] != null
-          ? DateTime.parse(json['freeTrialStartDate'])
-          : null,
-      freeTrialEndDate: json['freeTrialEndDate'] != null
-          ? DateTime.parse(json['freeTrialEndDate'])
-          : null,
-      referralCount: json['referralCount'] ?? 0,
-      referralProExpiry: json['referralProExpiry'] != null
-          ? DateTime.parse(json['referralProExpiry'])
-          : null,
-    );
+    final persistedPasses = json['videoProPasses'];
+    if (persistedPasses is num) {
+      return SubscriptionState(
+        videoProPasses: persistedPasses > 0 ? 1 : 0,
+        videoProPassReservationTaskId:
+            json['videoProPassReservationTaskId'] as String?,
+      );
+    }
+
+    // Preserve one earned reward when migrating the former timed ad-free model.
+    final now = DateTime.now().toUtc();
+    final legacyExpiry = _tryParseDateTime(
+      json['rewardedUnlockExpiry'],
+    )?.toUtc();
+    final hasActiveLegacyReward =
+        json['hasRewardedUnlock'] == true &&
+        legacyExpiry != null &&
+        legacyExpiry.isAfter(now);
+    return SubscriptionState(videoProPasses: hasActiveLegacyReward ? 1 : 0);
   }
+
+  static DateTime? _tryParseDateTime(Object? value) {
+    return value is String ? DateTime.tryParse(value) : null;
+  }
+
   final bool isPro;
-  final bool hasRewardedUnlock;
-  final DateTime? rewardedUnlockExpiry;
-  
-  // Free trial fields
-  final bool hasUsedFreeTrial;
-  final DateTime? freeTrialStartDate;
-  final DateTime? freeTrialEndDate;
-  
-  // Referral program
-  final int referralCount;
-  final DateTime? referralProExpiry;
+  final ProAccessType proAccessType;
+  final int videoProPasses;
+  final String? videoProPassReservationTaskId;
+  final bool isEntitlementLoaded;
 
   // ==========================================
   // COMPUTED PROPERTIES
   // ==========================================
 
-  /// Is user currently in free trial period?
-  bool get isInFreeTrial {
-    if (!hasUsedFreeTrial || freeTrialEndDate == null) return false;
-    return DateTime.now().isBefore(freeTrialEndDate!);
-  }
+  bool get hasVideoProPass => videoProPasses > 0;
 
-  /// Is rewarded unlock still valid?
-  bool get isRewardedUnlockExpired {
-    if (!hasRewardedUnlock || rewardedUnlockExpiry == null) return true;
-    return DateTime.now().isAfter(rewardedUnlockExpiry!);
-  }
+  bool get hasActiveRecurringSubscription =>
+      isPro && proAccessType == ProAccessType.recurring;
 
-  /// Is user Pro (either paid or from referral)?
-  bool get hasProAccess {
-    if (isPro) return true;
-    if (isInFreeTrial) return true;
-    if (referralProExpiry != null && DateTime.now().isBefore(referralProExpiry!)) {
-      return true;
-    }
-    return false;
-  }
+  bool get hasLifetimePurchase =>
+      isPro && proAccessType == ProAccessType.lifetime;
 
-  /// Days remaining in free trial
-  int get freeTrialDaysRemaining {
-    if (!isInFreeTrial || freeTrialEndDate == null) return 0;
-    final remaining = freeTrialEndDate!.difference(DateTime.now()).inDays;
-    return remaining > 0 ? remaining : 0;
-  }
-
-  /// Hours remaining for rewarded unlock
-  int get rewardedUnlockHoursRemaining {
-    if (isRewardedUnlockExpired || rewardedUnlockExpiry == null) return 0;
-    final remaining = rewardedUnlockExpiry!.difference(DateTime.now()).inHours;
-    return remaining > 0 ? remaining : 0;
-  }
+  /// Paid Pro access is authoritative only when RevenueCat says it is active.
+  bool get hasProAccess => isPro;
 
   // ==========================================
   // COPY WITH
@@ -97,23 +69,20 @@ class SubscriptionState {
 
   SubscriptionState copyWith({
     bool? isPro,
-    bool? hasRewardedUnlock,
-    DateTime? rewardedUnlockExpiry,
-    bool? hasUsedFreeTrial,
-    DateTime? freeTrialStartDate,
-    DateTime? freeTrialEndDate,
-    int? referralCount,
-    DateTime? referralProExpiry,
+    ProAccessType? proAccessType,
+    int? videoProPasses,
+    String? videoProPassReservationTaskId,
+    bool clearVideoProPassReservation = false,
+    bool? isEntitlementLoaded,
   }) {
     return SubscriptionState(
       isPro: isPro ?? this.isPro,
-      hasRewardedUnlock: hasRewardedUnlock ?? this.hasRewardedUnlock,
-      rewardedUnlockExpiry: rewardedUnlockExpiry ?? this.rewardedUnlockExpiry,
-      hasUsedFreeTrial: hasUsedFreeTrial ?? this.hasUsedFreeTrial,
-      freeTrialStartDate: freeTrialStartDate ?? this.freeTrialStartDate,
-      freeTrialEndDate: freeTrialEndDate ?? this.freeTrialEndDate,
-      referralCount: referralCount ?? this.referralCount,
-      referralProExpiry: referralProExpiry ?? this.referralProExpiry,
+      proAccessType: proAccessType ?? this.proAccessType,
+      videoProPasses: videoProPasses ?? this.videoProPasses,
+      videoProPassReservationTaskId: clearVideoProPassReservation
+          ? null
+          : videoProPassReservationTaskId ?? this.videoProPassReservationTaskId,
+      isEntitlementLoaded: isEntitlementLoaded ?? this.isEntitlementLoaded,
     );
   }
 
@@ -123,14 +92,9 @@ class SubscriptionState {
 
   Map<String, dynamic> toJson() {
     return {
-      'isPro': isPro,
-      'hasRewardedUnlock': hasRewardedUnlock,
-      'rewardedUnlockExpiry': rewardedUnlockExpiry?.toIso8601String(),
-      'hasUsedFreeTrial': hasUsedFreeTrial,
-      'freeTrialStartDate': freeTrialStartDate?.toIso8601String(),
-      'freeTrialEndDate': freeTrialEndDate?.toIso8601String(),
-      'referralCount': referralCount,
-      'referralProExpiry': referralProExpiry?.toIso8601String(),
+      'videoProPasses': videoProPasses,
+      if (videoProPassReservationTaskId != null)
+        'videoProPassReservationTaskId': videoProPassReservationTaskId,
     };
   }
 }
@@ -140,135 +104,143 @@ class SubscriptionState {
 // ==========================================
 
 final subscriptionProvider =
-    NotifierProvider<SubscriptionNotifier, SubscriptionState>(SubscriptionNotifier.new);
+    NotifierProvider<SubscriptionNotifier, SubscriptionState>(
+      SubscriptionNotifier.new,
+    );
 
 class SubscriptionNotifier extends Notifier<SubscriptionState> {
   static const String _storageKey = 'subscription_state_v2';
+  Future<void>? _initialization;
 
   @override
   SubscriptionState build() {
-    _loadFromStorage();
+    _initialization = _loadFromStorage();
     return const SubscriptionState();
+  }
+
+  Future<void> _ensureInitialized() async {
+    final initialization = _initialization;
+    if (initialization != null) {
+      await initialization;
+    }
   }
 
   // ==========================================
   // PRO SUBSCRIPTION
   // ==========================================
 
-  /// Set Pro entitlement (from RevenueCat listener)
-  Future<void> setPro(bool isPro) async {
-    state = state.copyWith(isPro: isPro);
-    await _saveToStorage();
+  /// Applies the RevenueCat entitlement that controls the implemented Pro gates.
+  Future<void> updateFromCustomerInfo(CustomerInfo customerInfo) async {
+    await _ensureInitialized();
+    final entitlement = customerInfo.entitlements.active['pro_access'];
+    final isPro = entitlement?.isActive ?? false;
+    final productIdentifier = entitlement?.productIdentifier;
+    final isRecurring =
+        isPro &&
+        productIdentifier != null &&
+        entitlement?.periodType != PeriodType.prepaid &&
+        customerInfo.activeSubscriptions.contains(productIdentifier);
+    final isLifetime =
+        isPro &&
+        !isRecurring &&
+        entitlement?.expirationDate == null &&
+        productIdentifier != null &&
+        customerInfo.nonSubscriptionTransactions.any(
+          (transaction) => transaction.productIdentifier == productIdentifier,
+        );
+    final accessType = !isPro
+        ? ProAccessType.none
+        : isRecurring
+        ? ProAccessType.recurring
+        : isLifetime
+        ? ProAccessType.lifetime
+        : ProAccessType.other;
+
+    state = state.copyWith(
+      isPro: isPro,
+      proAccessType: accessType,
+      isEntitlementLoaded: true,
+    );
   }
 
   // ==========================================
-  // FREE TRIAL
+  // ONE-VIDEO PRO PASS
   // ==========================================
 
-  /// Start free trial for new users
-  Future<bool> startFreeTrial() async {
-    if (state.hasUsedFreeTrial || state.isPro) {
-      return false; // Already used or already Pro
+  /// Stores at most one pass earned from a rewarded ad.
+  Future<void> grantVideoProPass() async {
+    await _ensureInitialized();
+    final previous = state;
+    state = state.copyWith(videoProPasses: 1);
+    if (!await _saveToStorage()) {
+      state = previous;
+      throw StateError('Could not persist the earned video Pro pass.');
     }
+  }
 
-    final now = DateTime.now();
-    final endDate = now.add(const Duration(days: MonetizationConfig.freeTrialDays));
-
+  /// Durably reserves the pass for a task before that task is persisted.
+  Future<bool> reserveVideoProPass(String taskId) async {
+    await _ensureInitialized();
+    if (!state.hasVideoProPass || state.videoProPassReservationTaskId != null) {
+      return false;
+    }
+    final previous = state;
     state = state.copyWith(
-      hasUsedFreeTrial: true,
-      freeTrialStartDate: now,
-      freeTrialEndDate: endDate,
+      videoProPasses: 0,
+      videoProPassReservationTaskId: taskId,
     );
-
-    await _saveToStorage();
+    if (!await _saveToStorage()) {
+      state = previous;
+      return false;
+    }
     return true;
   }
 
-  /// Check if trial has expired and update state
-  Future<void> checkTrialExpiry() async {
-    if (state.isInFreeTrial) {
-      if (state.freeTrialEndDate != null &&
-          DateTime.now().isAfter(state.freeTrialEndDate!)) {
-        // Trial expired, trigger UI notification
-        await _saveToStorage();
-      }
-    }
-  }
+  /// Commits a reservation when its task exists, otherwise refunds the pass.
+  Future<void> resolveVideoProPassReservation({
+    required String taskId,
+    required bool taskExists,
+  }) async {
+    await _ensureInitialized();
+    if (state.videoProPassReservationTaskId != taskId) return;
 
-  // ==========================================
-  // REWARDED AD UNLOCK
-  // ==========================================
-
-  /// Grant temporary unlock after watching rewarded ad
-  Future<void> grantRewardedUnlock() async {
-    final expiry = DateTime.now().add(
-      const Duration(hours: MonetizationConfig.rewardedAdUnlockHours),
-    );
-
+    final previous = state;
     state = state.copyWith(
-      hasRewardedUnlock: true,
-      rewardedUnlockExpiry: expiry,
+      videoProPasses: taskExists ? state.videoProPasses : 1,
+      clearVideoProPassReservation: true,
     );
-
-    await _saveToStorage();
+    if (!await _saveToStorage()) state = previous;
   }
 
-  /// Clear rewarded unlock
-  Future<void> clearRewardedUnlock() async {
-    state = state.copyWith(
-      hasRewardedUnlock: false,
+  /// Repairs an interrupted reserve/insert sequence after app restart.
+  Future<void> reconcileVideoProPassReservation(
+    Iterable<String> persistedTaskIds,
+  ) async {
+    await _ensureInitialized();
+    final taskId = state.videoProPassReservationTaskId;
+    if (taskId == null) return;
+    await resolveVideoProPassReservation(
+      taskId: taskId,
+      taskExists: persistedTaskIds.contains(taskId),
     );
-    await _saveToStorage();
-  }
-
-  /// Check if rewarded unlock has expired
-  Future<void> checkRewardedUnlockExpiry() async {
-    if (state.hasRewardedUnlock && state.isRewardedUnlockExpired) {
-      await clearRewardedUnlock();
-    }
-  }
-
-  // ==========================================
-  // REFERRAL PROGRAM
-  // ==========================================
-
-  /// User successfully referred a friend
-  Future<void> recordReferral() async {
-    final newCount = state.referralCount + 1;
-    
-    // Grant 30 days of Pro access
-    final now = DateTime.now();
-    final currentExpiry = state.referralProExpiry;
-    
-    final newExpiry = currentExpiry != null && currentExpiry.isAfter(now)
-        ? currentExpiry.add(const Duration(days: MonetizationConfig.referralRewardDays))
-        : now.add(const Duration(days: MonetizationConfig.referralRewardDays));
-
-    state = state.copyWith(
-      referralCount: newCount,
-      referralProExpiry: newExpiry,
-    );
-
-    await _saveToStorage();
-  }
-
-  /// Get user's referral code (based on device ID or generated)
-  String getReferralCode() {
-    // In real implementation, this would be generated from user ID or device ID
-    return 'REF';
   }
 
   // ==========================================
   // PERSISTENCE
   // ==========================================
 
-  Future<void> _saveToStorage() async {
+  void setEntitlementLoadFailed() {
+    state = state.copyWith(isEntitlementLoaded: true);
+  }
+
+  Future<bool> _saveToStorage() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final jsonString = jsonEncode(state.toJson());
-      await prefs.setString(_storageKey, jsonString);
+      return prefs.setString(_storageKey, jsonString);
     } catch (e) {
       debugPrint('SubscriptionNotifier: failed to save state: $e');
+      return false;
     }
   }
 
@@ -279,7 +251,11 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
       if (jsonString != null && jsonString.isNotEmpty) {
         final decoded = jsonDecode(jsonString) as Map<String, dynamic>;
         state = SubscriptionState.fromJson(decoded);
-        debugPrint('SubscriptionNotifier: restored state isPro=${state.isPro}, trial=${state.isInFreeTrial}');
+        final sanitizedJson = jsonEncode(state.toJson());
+        if (sanitizedJson != jsonString) {
+          await prefs.setString(_storageKey, sanitizedJson);
+        }
+        debugPrint('SubscriptionNotifier: restored local subscription state');
       }
     } catch (e) {
       debugPrint('SubscriptionNotifier: failed to load state: $e');
@@ -290,16 +266,18 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
   // LIFECYCLE
   // ==========================================
 
-  /// Call this periodically (e.g., on app resume) to check expiries
+  /// Ensures persisted local access has been restored on app resume.
   Future<void> refreshSubscriptionState() async {
-    await checkTrialExpiry();
-    await checkRewardedUnlockExpiry();
+    await _ensureInitialized();
   }
 
   /// For debugging/testing - reset all subscription data
   Future<void> resetSubscriptionForTesting() async {
+    await _ensureInitialized();
     state = const SubscriptionState();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_storageKey);
   }
 }
+
+

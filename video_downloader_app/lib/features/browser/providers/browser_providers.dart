@@ -8,7 +8,9 @@ class TabIndexNotifier extends Notifier<int> {
   void setIndex(int value) => state = value;
 }
 
-final tabIndexProvider = NotifierProvider<TabIndexNotifier, int>(TabIndexNotifier.new);
+final tabIndexProvider = NotifierProvider<TabIndexNotifier, int>(
+  TabIndexNotifier.new,
+);
 
 class WebViewControllerNotifier extends Notifier<InAppWebViewController?> {
   @override
@@ -17,21 +19,85 @@ class WebViewControllerNotifier extends Notifier<InAppWebViewController?> {
   void setController(InAppWebViewController? controller) => state = controller;
 }
 
-final webViewControllerProvider = NotifierProvider<WebViewControllerNotifier, InAppWebViewController?>(WebViewControllerNotifier.new);
+final webViewControllerProvider =
+    NotifierProvider<WebViewControllerNotifier, InAppWebViewController?>(
+      WebViewControllerNotifier.new,
+    );
 
+final detectedMediaProvider =
+    NotifierProvider<DetectedMediaNotifier, Map<String, List<String>>>(
+      DetectedMediaNotifier.new,
+    );
 
-final detectedMediaProvider = NotifierProvider<DetectedMediaNotifier, List<String>>(DetectedMediaNotifier.new);
-
-class DetectedMediaNotifier extends Notifier<List<String>> {
+class DetectedMediaNotifier extends Notifier<Map<String, List<String>>> {
   @override
-  List<String> build() => [];
+  Map<String, List<String>> build() => const {};
 
-  void add(String url) {
-    if (!state.contains(url)) {
-      state = [...state, url];
+  bool add({
+    required String tabId,
+    required String url,
+    String contentType = '',
+    String resourceType = '',
+  }) {
+    if (!_isDownloadableMediaCandidate(
+      url,
+      contentType: contentType,
+      resourceType: resourceType,
+    )) {
+      return false;
     }
+
+    final current = state[tabId] ?? const <String>[];
+    if (current.contains(url)) return false;
+    state = Map<String, List<String>>.unmodifiable({
+      ...state,
+      tabId: List<String>.unmodifiable([...current, url]),
+    });
+    return true;
   }
 
-  void clear() => state = [];
-}
+  void beginNavigation(String tabId) {
+    state = Map<String, List<String>>.unmodifiable({
+      ...state,
+      tabId: const <String>[],
+    });
+  }
 
+  void removeTab(String tabId) {
+    if (!state.containsKey(tabId)) return;
+    final next = Map<String, List<String>>.from(state)..remove(tabId);
+    state = Map<String, List<String>>.unmodifiable(next);
+  }
+
+  static bool _isDownloadableMediaCandidate(
+    String url, {
+    required String contentType,
+    required String resourceType,
+  }) {
+    final lower = url.toLowerCase();
+    if (lower.startsWith('blob:') ||
+        lower.startsWith('data:') ||
+        RegExp(r'\.(?:m3u8|ts|m4s)(?:\?|$)').hasMatch(lower)) {
+      return false;
+    }
+
+    final normalizedType = contentType.toLowerCase();
+    if (normalizedType.contains('mpegurl') || normalizedType.contains('mp2t')) {
+      return false;
+    }
+
+    final normalizedResource = resourceType.toLowerCase();
+    if (normalizedType.startsWith('video/') ||
+        normalizedResource == 'media' ||
+        normalizedResource == 'video') {
+      return true;
+    }
+
+    return RegExp(
+      r'\.(?:mp4|webm|mov|avi|mkv)(?:\?|$)|'
+      r'googlevideo\.com|video\.twimg\.com|fbcdn\.net.*video|'
+      r'(?:tiktokcdn|tiktokv)\.com|mime(?:_type)?=video',
+      caseSensitive: false,
+    ).hasMatch(url);
+  }
+}

@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:video_downloader_app/widgets/feature_guides_data.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/services/settings_service.dart';
+import 'package:video_downloader_app/theme/app_theme.dart';
 
 class FeatureGuideDialog extends StatefulWidget {
+  static final Set<String> _presentingGuideIds = <String>{};
   final FeatureGuideSet guideSet;
 
-  const FeatureGuideDialog({
-    super.key,
-    required this.guideSet,
-  });
+  const FeatureGuideDialog({super.key, required this.guideSet});
 
   static Future<void> show(BuildContext context, FeatureGuideSet guideSet) {
     return showDialog<void>(
@@ -15,6 +16,27 @@ class FeatureGuideDialog extends StatefulWidget {
       barrierDismissible: true,
       builder: (context) => FeatureGuideDialog(guideSet: guideSet),
     );
+  }
+
+  static Future<void> showFirstTime(
+    BuildContext context,
+    FeatureGuideSet guideSet,
+  ) async {
+    if (_presentingGuideIds.contains(guideSet.id) ||
+        await SettingsService.hasShownFeatureGuide(guideSet.id)) {
+      return;
+    }
+    _presentingGuideIds.add(guideSet.id);
+    await SettingsService.setFeatureGuideShown(guideSet.id);
+    if (!context.mounted) {
+      _presentingGuideIds.remove(guideSet.id);
+      return;
+    }
+    try {
+      await show(context, guideSet);
+    } finally {
+      _presentingGuideIds.remove(guideSet.id);
+    }
   }
 
   @override
@@ -51,58 +73,65 @@ class _FeatureGuideDialogState extends State<FeatureGuideDialog> {
   @override
   Widget build(BuildContext context) {
     final steps = widget.guideSet.steps;
+    final l10n = AppLocalizations.of(context)!;
     final isLastPage = _currentPage == steps.length - 1;
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final availableHeight = MediaQuery.sizeOf(context).height - 48;
+    final dialogHeight = availableHeight.clamp(0.0, 620.0);
 
     return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 380),
-        height: 520,
-        decoration: BoxDecoration(
-          color: const Color(0xFFF7F7F9),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: const [
-            BoxShadow(
-              color: Colors.black26,
-              blurRadius: 20,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: UiSpacing.standard,
+        vertical: UiSpacing.section,
+      ),
+      child: SizedBox(
+        key: const Key('feature-guide-surface'),
+        width: 380,
+        height: dialogHeight,
         child: Column(
           children: [
-            // Top Header Bar with Close 'X'
             Padding(
-              padding: const EdgeInsets.only(top: 12, right: 12, left: 16),
+              padding: const EdgeInsets.only(
+                top: UiSpacing.compact,
+                right: UiSpacing.compact,
+                left: UiSpacing.standard,
+              ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(widget.guideSet.icon,
-                      size: 20, color: const Color(0xFF00B074)),
-                  const SizedBox(width: 8),
+                  Icon(widget.guideSet.icon, size: 20, color: colors.primary),
+                  const SizedBox(width: UiSpacing.compact),
                   Expanded(
                     child: Text(
                       widget.guideSet.title,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   IconButton(
-                    icon:
-                        const Icon(Icons.close, color: Colors.grey, size: 22),
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                    icon: Icon(
+                      Icons.close,
+                      color: colors.onSurfaceVariant,
+                      size: 22,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
                   ),
                 ],
               ),
             ),
 
-            // Main PageView Area
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
@@ -114,84 +143,92 @@ class _FeatureGuideDialogState extends State<FeatureGuideDialog> {
                 },
                 itemBuilder: (context, index) {
                   final step = steps[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 8),
-                        // Mockup Illustration Frame
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: step.mockupWidget,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Step Number Badge + Title
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF00B074),
-                                shape: BoxShape.circle,
+                  return Semantics(
+                    container: true,
+                    label: '${step.title}. ${step.description}',
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: UiSpacing.standard,
+                      ),
+                      child: Column(
+                        children: [
+                          const SizedBox(height: UiSpacing.compact),
+                          SizedBox(
+                            height: textScale > 1.3 ? 140 : 260,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                UiRadius.card,
                               ),
-                              child: Center(
-                                child: Text(
-                                  '${step.stepNumber}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
+                              child: step.mockupWidget,
+                            ),
+                          ),
+                          const SizedBox(height: UiSpacing.standard),
+
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: colors.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: FittedBox(
+                                    child: Text(
+                                      '${step.stepNumber}',
+                                      style: textTheme.labelLarge?.copyWith(
+                                        color: colors.onPrimary,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    step.title,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.black87,
+                              const SizedBox(width: UiSpacing.related),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      step.title,
+                                      style: textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.onSurface,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    step.description,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.black54,
-                                      height: 1.4,
+                                    const SizedBox(height: UiSpacing.compact),
+                                    Text(
+                                      step.description,
+                                      style: textTheme.bodyMedium?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                        height: 1.4,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                      ],
+                            ],
+                          ),
+                          const SizedBox(height: UiSpacing.standard),
+                        ],
+                      ),
                     ),
                   );
                 },
               ),
             ),
 
-            // Bottom Indicators & Action Button
             Padding(
               padding: const EdgeInsets.only(
-                  left: 20, right: 20, bottom: 20, top: 8),
+                left: UiSpacing.standard,
+                right: UiSpacing.standard,
+                bottom: UiSpacing.standard,
+                top: UiSpacing.compact,
+              ),
               child: Column(
                 children: [
-                  // Dot Page Indicator
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(
@@ -203,35 +240,23 @@ class _FeatureGuideDialogState extends State<FeatureGuideDialog> {
                         height: 8,
                         decoration: BoxDecoration(
                           color: _currentPage == index
-                              ? const Color(0xFF00B074)
-                              : Colors.grey[300],
+                              ? colors.primary
+                              : colors.outlineVariant,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: UiSpacing.standard),
 
-                  // NEXT / DONE Full-width Pill Button
                   SizedBox(
                     width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
+                    child: FilledButton(
                       onPressed: _onNext,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00B074),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                      ),
                       child: Text(
-                        isLastPage ? 'HOÀN THÀNH' : 'TIẾP THEO',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
+                        isLastPage ? l10n.guideDone : l10n.guideNext,
+                        style: textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),

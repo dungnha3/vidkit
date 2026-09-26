@@ -1,23 +1,39 @@
 import 'dart:io';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+final notificationServiceProvider = Provider<NotificationService>(
+  (_) => NotificationService(),
+);
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
   NotificationService._internal();
 
-  final FlutterLocalNotificationsPlugin _flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _flutterLocalNotificationsPlugin =
+      FlutterLocalNotificationsPlugin();
   bool _isInitialized = false;
 
   Future<void> initialize() async {
     if (_isInitialized) return;
 
     const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('@mipmap/ic_launcher'); // Ensure you have this icon or change it
+        AndroidInitializationSettings(
+          '@mipmap/ic_launcher',
+        ); // Ensure you have this icon or change it
+    const DarwinInitializationSettings initializationSettingsDarwin =
+        DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestSoundPermission: false,
+          requestBadgePermission: false,
+        );
 
-    const InitializationSettings initializationSettings = InitializationSettings(
-      android: initializationSettingsAndroid,
-    );
+    const InitializationSettings initializationSettings =
+        InitializationSettings(
+          android: initializationSettingsAndroid,
+          iOS: initializationSettingsDarwin,
+        );
 
     await _flutterLocalNotificationsPlugin.initialize(
       initializationSettings,
@@ -31,14 +47,49 @@ class NotificationService {
     _isInitialized = true;
   }
 
-  Future<void> requestPermissions() async {
+  Future<bool> areNotificationsAllowed() async {
     if (Platform.isAndroid) {
       final AndroidFlutterLocalNotificationsPlugin? androidImplementation =
-          _flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>();
+          _flutterLocalNotificationsPlugin
+              .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin
+              >();
 
-      await androidImplementation?.requestNotificationsPermission();
+      return await androidImplementation?.areNotificationsEnabled() ?? true;
     }
+    if (Platform.isIOS) {
+      final iosImplementation = _flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      final settings = await iosImplementation?.checkPermissions();
+      return settings?.isEnabled ?? false;
+    }
+    return true;
+  }
+
+  Future<bool> requestPermissions() async {
+    if (Platform.isAndroid) {
+      final androidImplementation = _flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      return await androidImplementation?.requestNotificationsPermission() ??
+          true;
+    }
+    if (Platform.isIOS) {
+      final iosImplementation = _flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      return await iosImplementation?.requestPermissions(
+            alert: true,
+            badge: true,
+            sound: true,
+          ) ??
+          false;
+    }
+    return true;
   }
 
   Future<void> showPersistentNotification({
@@ -53,21 +104,23 @@ class NotificationService {
       }
     }
 
-    const AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
-      'persistent_channel', // channelId
-      'Thao tác nhanh', // channelName
-      channelDescription: 'Thông báo thao tác nhanh và tiến trình',
-      importance: Importance.low, // Low importance so it doesn't pop up and make sound
-      priority: Priority.low,
-      ongoing: true, // Cannot be dismissed
-      autoCancel: false,
-      showWhen: false,
-      actions: <AndroidNotificationAction>[
-        AndroidNotificationAction('action_browser', 'Trình duyệt'),
-        AndroidNotificationAction('action_download', 'Tải xuống'),
-        AndroidNotificationAction('action_files', 'Thư mục'),
-      ],
-    );
+    const AndroidNotificationDetails androidPlatformChannelSpecifics =
+        AndroidNotificationDetails(
+          'persistent_channel', // channelId
+          'Thao tác nhanh', // channelName
+          channelDescription: 'Thông báo thao tác nhanh và tiến trình',
+          importance: Importance
+              .low, // Low importance so it doesn't pop up and make sound
+          priority: Priority.low,
+          ongoing: true, // Cannot be dismissed
+          autoCancel: false,
+          showWhen: false,
+          actions: <AndroidNotificationAction>[
+            AndroidNotificationAction('action_browser', 'Trình duyệt'),
+            AndroidNotificationAction('action_download', 'Tải xuống'),
+            AndroidNotificationAction('action_files', 'Thư mục'),
+          ],
+        );
 
     const NotificationDetails platformChannelSpecifics = NotificationDetails(
       android: androidPlatformChannelSpecifics,
@@ -75,7 +128,7 @@ class NotificationService {
 
     await _flutterLocalNotificationsPlugin.show(
       0, // notificationId
-      'Video Downloader',
+      'VidKit - Video Downloader & Tool',
       progressText,
       platformChannelSpecifics,
     );
@@ -86,13 +139,14 @@ class NotificationService {
   }
 
   Future<void> showCompletionNotification(String title, String body) async {
-    const AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
-      'completion_channel',
-      'Hoàn tất',
-      channelDescription: 'Thông báo khi tải hoặc xử lý xong',
-      importance: Importance.high,
-      priority: Priority.high,
-    );
+    const AndroidNotificationDetails androidPlatformChannelSpecifics =
+        AndroidNotificationDetails(
+          'completion_channel',
+          'Hoàn tất',
+          channelDescription: 'Thông báo khi tải hoặc xử lý xong',
+          importance: Importance.high,
+          priority: Priority.high,
+        );
 
     const NotificationDetails platformChannelSpecifics = NotificationDetails(
       android: androidPlatformChannelSpecifics,

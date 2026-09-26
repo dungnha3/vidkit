@@ -1,256 +1,363 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/features/browser/providers/history_provider.dart';
 import 'package:video_downloader_app/features/browser/providers/tabs_provider.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/theme/app_theme.dart';
+
+class HistoryClearDialog extends StatefulWidget {
+  const HistoryClearDialog({
+    required this.onCancel,
+    required this.onClear,
+    super.key,
+  });
+
+  final VoidCallback onCancel;
+  final Future<void> Function() onClear;
+
+  @override
+  State<HistoryClearDialog> createState() => _HistoryClearDialogState();
+}
+
+class _HistoryClearDialogState extends State<HistoryClearDialog> {
+  var _isClearing = false;
+  String? _errorMessage;
+
+  Future<void> _clear() async {
+    if (_isClearing) return;
+    setState(() {
+      _isClearing = true;
+      _errorMessage = null;
+    });
+    try {
+      await widget.onClear();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isClearing = false;
+        _errorMessage = AppLocalizations.of(context)!.operationFailed;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+
+    return PopScope(
+      canPop: !_isClearing,
+      child: AlertDialog(
+        scrollable: true,
+        title: Text(l10n.browserHistoryClearTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.browserHistoryClearConfirmation),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: UiSpacing.related),
+              Text(_errorMessage!, style: TextStyle(color: colors.error)),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: _isClearing ? null : widget.onCancel,
+            child: Text(l10n.actionCancel),
+          ),
+          FilledButton(
+            onPressed: _isClearing ? null : _clear,
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: colors.onError,
+              minimumSize: const Size(48, 48),
+            ),
+            child: _isClearing
+                ? SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colors.onError,
+                    ),
+                  )
+                : Text(l10n.browserHistoryClearAction),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
 
-  String _formatDateGroup(DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    final target = DateTime(date.year, date.month, date.day);
+  String? _faviconUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return null;
+    return 'https://www.google.com/s2/favicons?domain=${uri.host}&sz=64';
+  }
 
-    if (target == today) return 'Hôm nay';
-    if (target == yesterday) return 'Hôm qua';
-    return '${target.day}/${target.month}/${target.year}';
+  Future<bool> _removeHistoryItem(
+    BuildContext context,
+    WidgetRef ref,
+    String id,
+  ) async {
+    try {
+      await ref.read(historyProvider.notifier).remove(id);
+      return true;
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.operationFailed),
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  void _showClearDialog(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => HistoryClearDialog(
+        onCancel: () => Navigator.pop(dialogContext),
+        onClear: () async {
+          await ref.read(historyProvider.notifier).clear();
+          if (!dialogContext.mounted) return;
+          Navigator.pop(dialogContext);
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.browserHistoryCleared)));
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
     final historyAsync = ref.watch(historyProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onSurfaceColor = isDark ? const Color(0xFFF9FAFB) : Colors.black87;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text(
-          'Lịch sử duyệt web',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        title: Text(
+          l10n.browserHistory,
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
-        backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
-        iconTheme: IconThemeData(color: onSurfaceColor),
         actions: [
           historyAsync.maybeWhen(
             data: (history) => history.isNotEmpty
-                ? IconButton(
-                    icon: Icon(
-                      Icons.delete_sweep,
-                      size: 20,
-                      color: onSurfaceColor,
-                    ),
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          backgroundColor: const Color(0xFF151B2C),
-                          title: const Text(
-                            'Xóa toàn bộ lịch sử?',
-                            style: TextStyle(color: Colors.white),
-                          ),
-                          actions: [
-                            TextButton(
-                              child: const Text(
-                                'Hủy',
-                                style: TextStyle(color: Colors.white54),
-                              ),
-                              onPressed: () => Navigator.pop(ctx),
-                            ),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFEF4444),
-                              ),
-                              child: const Text(
-                                'Xóa',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                              onPressed: () {
-                                ref.read(historyProvider.notifier).clear();
-                                Navigator.pop(ctx);
-                              },
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                ? TextButton(
+                    key: const Key('history-clear-button'),
+                    onPressed: () => _showClearDialog(context, ref),
+                    style: TextButton.styleFrom(foregroundColor: colors.error),
+                    child: Text(l10n.browserHistoryClearShort),
                   )
-                : const SizedBox(),
-            orElse: () => const SizedBox(),
+                : const SizedBox.shrink(),
+            orElse: () => const SizedBox.shrink(),
           ),
         ],
       ),
       body: historyAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(
-          child: Text(AppLocalizations.of(context)!.contentLoadFailed),
+        loading: () => Center(
+          child: Semantics(
+            label: l10n.browserHistoryLoading,
+            child: const CircularProgressIndicator(),
+          ),
+        ),
+        error: (_, _) => Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(UiSpacing.section),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.contentLoadFailed,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+                const SizedBox(height: UiSpacing.related),
+                FilledButton.icon(
+                  key: const Key('history-retry-button'),
+                  onPressed: () => ref.read(historyProvider.notifier).reload(),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(l10n.tabReloadAction),
+                ),
+              ],
+            ),
+          ),
         ),
         data: (history) {
           if (history.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.history, size: 48, color: Colors.grey[600]),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Chưa có lịch sử duyệt web',
-                    style: TextStyle(
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
-                      fontSize: 16,
-                    ),
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                UiSpacing.content,
+                96,
+                UiSpacing.content,
+                UiSpacing.section,
+              ),
+              child: Center(
+                child: Text(
+                  l10n.browserHistoryEmpty,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
-                ],
+                ),
               ),
             );
           }
 
-          // Group by date
-          final Map<String, List<BrowserHistoryItem>> grouped = {};
-          for (var item in history) {
-            final groupKey = _formatDateGroup(item.visitedAt);
-            grouped.putIfAbsent(groupKey, () => []).add(item);
-          }
-
-          final keys = grouped.keys.toList();
-
-          return ListView.builder(
-            itemCount: keys.length,
-            padding: const EdgeInsets.only(bottom: 24),
-            itemBuilder: (ctx, i) {
-              final groupKey = keys[i];
-              final items = grouped[groupKey]!;
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-                    child: Text(
-                      groupKey,
-                      style: TextStyle(
-                        color: isDark ? Colors.grey[400] : Colors.grey[700],
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
+          final groups = groupBrowserHistoryByLocalDate(history);
+          final today = DateUtils.dateOnly(DateTime.now());
+          final yesterday = today.subtract(const Duration(days: 1));
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(
+              UiSpacing.content,
+              UiSpacing.content,
+              UiSpacing.content,
+              UiSpacing.section,
+            ),
+            children: [
+              for (final group in groups) ...[
+                Padding(
+                  padding: const EdgeInsets.only(
+                    top: UiSpacing.compact,
+                    bottom: UiSpacing.related,
+                  ),
+                  child: Text(
+                    group.date == today
+                        ? l10n.browserHistoryToday
+                        : group.date == yesterday
+                        ? l10n.browserHistoryYesterday
+                        : MaterialLocalizations.of(context).formatMediumDate(
+                            group.date,
+                          ),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const Divider(
-                      height: 1,
-                      indent: 16,
-                      endIndent: 16,
-                      color: Colors.white10,
-                    ),
-                    itemBuilder: (ctx, j) {
-                      final item = items[j];
-                      return Dismissible(
-                        key: ValueKey(item.id),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 20),
-                          color: const Color(0xFFEF4444),
-                          child: const Icon(
-                            Icons.delete_outline,
-                            color: Colors.white,
-                          ),
-                        ),
-                        onDismissed: (_) {
-                          ref.read(historyProvider.notifier).remove(item.id);
-                        },
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          title: Text(
-                            item.title,
-                            style: TextStyle(
-                              color: onSurfaceColor,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            item.url,
-                            style: TextStyle(
-                              color: isDark
-                                  ? const Color(0xFF9CA3AF)
-                                  : Colors.grey[600],
-                              fontSize: 12,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: Image.network(
-                              'https://www.google.com/s2/favicons?domain=${Uri.parse(item.url).host}&sz=64',
-                              width: 32,
-                              height: 32,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Icon(
-                                Icons.language,
-                                color: isDark
-                                    ? const Color(0xFF9CA3AF)
-                                    : Colors.grey[700],
-                                size: 24,
-                              ),
-                            ),
-                          ),
-                          trailing: IconButton(
-                            icon: const Icon(
-                              Icons.close,
-                              size: 20,
-                              color: Colors.grey,
-                            ),
-                            onPressed: () {
-                              ref
-                                  .read(historyProvider.notifier)
-                                  .remove(item.id);
-                            },
-                          ),
-                          onTap: () {
-                            ref.read(tabIndexProvider.notifier).setIndex(0);
-                            final activeTabId = ref.read(activeTabIdProvider);
-                            final webViewController = ref.read(
-                              webViewControllerProvider,
-                            );
-
-                            if (activeTabId == null) {
-                              ref.read(tabsProvider.notifier).addTab(item.url);
-                            } else {
-                              if (webViewController != null) {
-                                webViewController.loadUrl(
-                                  urlRequest: URLRequest(url: WebUri(item.url)),
-                                );
-                              } else {
-                                ref
-                                    .read(tabsProvider.notifier)
-                                    .updateUrl(activeTabId, item.url);
-                              }
-                            }
-                            Navigator.of(context).pop();
-                          },
-                        ),
-                      );
-                    },
-                  ),
+                ),
+                for (final item in group.items) ...[
+                  _buildHistoryCard(context, ref, item, l10n, colors),
+                  const SizedBox(height: UiSpacing.compact),
                 ],
-              );
-            },
+              ],
+            ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildHistoryCard(
+    BuildContext context,
+    WidgetRef ref,
+    BrowserHistoryItem item,
+    AppLocalizations l10n,
+    ColorScheme colors,
+  ) {
+    final faviconUrl = _faviconUrl(item.url);
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(UiRadius.card),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Dismissible(
+        key: ValueKey(item.id),
+        direction: DismissDirection.endToStart,
+        background: Semantics(
+          label: l10n.browserHistoryRemoveAction,
+          child: Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: UiSpacing.standard),
+            color: colors.error,
+            child: Icon(Icons.delete_outline, color: colors.onError),
+          ),
+        ),
+        confirmDismiss: (_) => _removeHistoryItem(context, ref, item.id),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: UiSpacing.related,
+            vertical: UiSpacing.compact,
+          ),
+          title: Text(
+            item.title,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: colors.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            item.url,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          leading: ClipRRect(
+            borderRadius: BorderRadius.circular(UiRadius.control),
+            child: faviconUrl == null
+                ? Icon(
+                    Icons.language,
+                    color: colors.onSurfaceVariant,
+                    size: 24,
+                  )
+                : Image.network(
+                    faviconUrl,
+                    width: 32,
+                    height: 32,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Icon(
+                      Icons.language,
+                      color: colors.onSurfaceVariant,
+                      size: 24,
+                    ),
+                  ),
+          ),
+          trailing: IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: l10n.browserHistoryRemoveAction,
+            onPressed: () => _removeHistoryItem(context, ref, item.id),
+          ),
+          onTap: () {
+            ref.read(tabIndexProvider.notifier).setIndex(0);
+            final activeTabId = ref.read(activeTabIdProvider);
+
+            if (activeTabId == null) {
+              ref.read(tabsProvider.notifier).addTab(item.url);
+            } else {
+              ref.read(tabsProvider.notifier).updateUrl(activeTabId, item.url);
+              final controller = ref
+                  .read(tabsProvider.notifier)
+                  .getController(activeTabId);
+              if (controller != null) {
+                controller.loadUrl(
+                  urlRequest: URLRequest(url: WebUri(item.url)),
+                );
+              }
+            }
+            Navigator.of(context).pop();
+          },
+        ),
       ),
     );
   }

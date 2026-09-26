@@ -6,21 +6,83 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// History & Bookmarks Sync Service
-/// 
+///
 /// Manages local storage with optional cloud sync capability
-class HistoryBookmarksService {
+class BookmarkLoadException implements Exception {
+  const BookmarkLoadException();
 
-  HistoryBookmarksService._();
+  @override
+  String toString() => 'Bookmarks could not be loaded.';
+}
+
+abstract interface class BookmarksStore {
+  Future<String?> read({bool reload = false});
+
+  Future<bool> write(String encodedBookmarks);
+}
+
+class SharedPreferencesBookmarksStore implements BookmarksStore {
+  static const key = 'bookmarks_v2';
+
+  @override
+  Future<String?> read({bool reload = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (reload) await prefs.reload();
+    return prefs.getString(key);
+  }
+
+  @override
+  Future<bool> write(String encodedBookmarks) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.setString(key, encodedBookmarks);
+  }
+}
+
+class BookmarkAddResult {
+  const BookmarkAddResult.added(this.item)
+      : status = BookmarkAddStatus.added,
+        existing = null;
+
+  const BookmarkAddResult.duplicate(this.item, this.existing)
+      : status = BookmarkAddStatus.duplicate;
+
+  final BookmarkAddStatus status;
+  final BookmarkItem item;
+  final BookmarkItem? existing;
+}
+
+enum BookmarkAddStatus { added, duplicate }
+
+enum BookmarkUpdateResult { updated, missing }
+
+enum BookmarkDeleteResult { deleted, alreadyAbsent }
+
+class HistoryBookmarksService {
+  HistoryBookmarksService({BookmarksStore? bookmarksStore})
+      : _bookmarksStore = bookmarksStore ?? SharedPreferencesBookmarksStore();
+
+  HistoryBookmarksService._() : _bookmarksStore = SharedPreferencesBookmarksStore();
+
   static HistoryBookmarksService? _instance;
   static HistoryBookmarksService get instance {
     _instance ??= HistoryBookmarksService._();
     return _instance!;
   }
 
+  final BookmarksStore _bookmarksStore;
+  Future<void> _bookmarksTail = Future<void>.value();
+
+  // One read/modify/verify transaction at a time, including provider reads.
+  Future<T> _withBookmarks<T>(Future<T> Function() action) {
+    final result = _bookmarksTail.then((_) => action());
+    _bookmarksTail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
+
   // ==========================================
   // STORAGE KEYS
   // ==========================================
-  
+
   static const String _historyKey = 'download_history_v2';
   static const String _bookmarksKey = 'bookmarks_v2';
   static const String _deviceIdKey = 'device_id';
@@ -28,10 +90,10 @@ class HistoryBookmarksService {
   // ==========================================
   // INITIALIZATION
   // ==========================================
-  
+
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
-    
+
     // Ensure keys exist
     if (!prefs.containsKey(_historyKey)) {
       await prefs.setString(_historyKey, '[]');
@@ -43,7 +105,7 @@ class HistoryBookmarksService {
       final deviceId = _generateDeviceId();
       await prefs.setString(_deviceIdKey, deviceId);
     }
-    
+
     debugPrint('✅ History & Bookmarks service initialized');
   }
 
@@ -64,20 +126,19 @@ class HistoryBookmarksService {
 
   /// Add item to download history
   Future<void> addToHistory(HistoryItem item) async {
-
     final history = await getHistory();
-    
+
     // Remove duplicate if exists (by URL)
     history.removeWhere((h) => h.url == item.url);
-    
+
     // Add to front
     history.insert(0, item);
-    
+
     // Limit to max items
     if (history.length > 1000) {
       history.removeRange(1000, history.length);
     }
-    
+
     await _saveHistory(history);
   }
 
@@ -85,10 +146,12 @@ class HistoryBookmarksService {
   Future<List<HistoryItem>> getHistory() async {
     final prefs = await SharedPreferences.getInstance();
     final jsonString = prefs.getString(_historyKey) ?? '[]';
-    
+
     try {
       final List<dynamic> jsonList = jsonDecode(jsonString) as List<dynamic>;
-      return jsonList.map((e) => HistoryItem.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      return jsonList
+          .map((e) => HistoryItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     } catch (e) {
       debugPrint('Error parsing history: $e');
       return [];
@@ -119,90 +182,158 @@ class HistoryBookmarksService {
   // ==========================================
 
   /// Add bookmark
-  Future<void> addBookmark(BookmarkItem item) async {
-    final bookmarks = await getBookmarks();
-    
+  Future<BookmarkAddResult> addBookmark(BookmarkItem item) => _withBookmarks(() async {
+    final bookmarks = List<BookmarkItem>.of(await _readBookmarks(reload: true));
+
     // If it's not a folder, check if URL is already bookmarked
     if (!item.isFolder && item.url.isNotEmpty) {
-      if (bookmarks.any((b) => b.url == item.url && !b.isFolder)) {
-        return; // Already bookmarked
+      final existing = bookmarks.where((b) => b.url == item.url && !b.isFolder).firstOrNull;
+      if (existing != null) {
+        return BookmarkAddResult.duplicate(item, existing);
       }
     }
-    
+
     bookmarks.insert(0, item);
     await _saveBookmarks(bookmarks);
-  }
+    return BookmarkAddResult.added(item);
+  });
 
   /// Update existing bookmark
-  Future<void> updateBookmark(BookmarkItem updatedItem) async {
-    final bookmarks = await getBookmarks();
+  Future<BookmarkUpdateResult> updateBookmark(BookmarkItem updatedItem) => _withBookmarks(() async {
+    final bookmarks = List<BookmarkItem>.of(await _readBookmarks(reload: true));
     final index = bookmarks.indexWhere((b) => b.id == updatedItem.id);
-    if (index >= 0) {
-      bookmarks[index] = updatedItem;
-      await _saveBookmarks(bookmarks);
+    if (index < 0) return BookmarkUpdateResult.missing;
+    bookmarks[index] = updatedItem;
+    await _saveBookmarks(bookmarks);
+    return BookmarkUpdateResult.updated;
+  });
+
+  /// Get bookmarks
+  Future<List<BookmarkItem>> getBookmarks({bool reload = true}) =>
+      _withBookmarks(() => _readBookmarks(reload: reload));
+
+  Future<List<BookmarkItem>> _readBookmarks({bool reload = false}) async {
+    try {
+      final jsonString = await _bookmarksStore.read(reload: reload);
+      if (jsonString == null) return const [];
+      final decoded = jsonDecode(jsonString);
+      if (decoded is! List) throw const BookmarkLoadException();
+      return List.unmodifiable(decoded.map(_decodeBookmark).toList());
+    } on BookmarkLoadException {
+      rethrow;
+    } catch (_) {
+      throw const BookmarkLoadException();
     }
   }
 
-  /// Get bookmarks
-  Future<List<BookmarkItem>> getBookmarks() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonString = prefs.getString(_bookmarksKey) ?? '[]';
-    
-    try {
-      final List<dynamic> jsonList = jsonDecode(jsonString) as List<dynamic>;
-      return jsonList.map((e) => BookmarkItem.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-    } catch (e) {
-      debugPrint('Error parsing bookmarks: $e');
-      return [];
+  BookmarkItem _decodeBookmark(Object? value) {
+    if (value is! Map) throw const BookmarkLoadException();
+    final id = value['id'];
+    final title = value['title'];
+    final url = value['url'];
+    final isFolder = value['isFolder'];
+    final createdAt = value['createdAt'];
+    final parent = value.containsKey('parentId') ? value['parentId'] : value['folder'];
+    final thumbnail = value['thumbnail'];
+    final iconUrl = value['iconUrl'];
+    final metadata = value['metadata'];
+    if (id is! String || id.isEmpty ||
+        title is! String || title.isEmpty ||
+        url is! String ||
+        isFolder is! bool ||
+        createdAt is! String || createdAt.isEmpty ||
+        (parent != null && parent is! String) ||
+        (thumbnail != null && thumbnail is! String) ||
+        (iconUrl != null && iconUrl is! String) ||
+        !value.containsKey('metadata') ||
+        metadata is! Map) {
+      throw const BookmarkLoadException();
     }
+    final parsedDate = DateTime.tryParse(createdAt);
+    if (parsedDate == null) throw const BookmarkLoadException();
+    final parsedMetadata = Map<String, dynamic>.from(metadata);
+    return BookmarkItem(
+      id: id,
+      title: title,
+      url: url,
+      thumbnail: thumbnail as String?,
+      parentId: parent as String?,
+      isFolder: isFolder,
+      iconUrl: iconUrl as String?,
+      createdAt: parsedDate,
+      metadata: parsedMetadata,
+    );
   }
 
   /// Remove bookmark (and its children if it's a folder)
-  Future<void> removeBookmark(String itemId) async {
-    final bookmarks = await getBookmarks();
-    
+  Future<BookmarkDeleteResult> removeBookmark(String itemId) => _withBookmarks(() async {
+    final bookmarks = List<BookmarkItem>.of(await _readBookmarks(reload: true));
+
     // Find item
     final itemToRemove = bookmarks.where((b) => b.id == itemId).firstOrNull;
-    if (itemToRemove == null) return;
-    
+
+    final toRemoveIds = <String>[itemId];
     // If it's a folder, recursively remove all children
-    if (itemToRemove.isFolder) {
-      final List<String> toRemoveIds = [itemId];
+    if (itemToRemove == null || itemToRemove.isFolder) {
       bool addedNew = true;
       while (addedNew) {
         addedNew = false;
         for (var b in bookmarks) {
-          if (b.parentId != null && toRemoveIds.contains(b.parentId) && !toRemoveIds.contains(b.id)) {
+          if (b.parentId != null &&
+              toRemoveIds.contains(b.parentId) &&
+              !toRemoveIds.contains(b.id)) {
             toRemoveIds.add(b.id);
             addedNew = true;
           }
         }
       }
+      if (itemToRemove == null && toRemoveIds.length == 1) {
+        return BookmarkDeleteResult.alreadyAbsent;
+      }
       bookmarks.removeWhere((b) => toRemoveIds.contains(b.id));
     } else {
       bookmarks.removeWhere((b) => b.id == itemId);
     }
-    
-    await _saveBookmarks(bookmarks);
-  }
+
+    try {
+      await _saveBookmarks(bookmarks);
+    } catch (error) {
+      try {
+        final durable = await _readBookmarks(reload: true);
+        if (durable.every((item) => !toRemoveIds.contains(item.id))) {
+          return BookmarkDeleteResult.deleted;
+        }
+      } catch (_) {
+        // Preserve the original persistence failure when verification is also
+        // unavailable.
+      }
+      rethrow;
+    }
+
+    final verified = await _readBookmarks(reload: true);
+    if (verified.any((item) => toRemoveIds.contains(item.id))) {
+      throw StateError('Bookmark deletion could not be verified');
+    }
+    return BookmarkDeleteResult.deleted;
+  });
 
   /// Check if URL is bookmarked
   Future<bool> isBookmarked(String url) async {
-    final bookmarks = await getBookmarks();
+    final bookmarks = List<BookmarkItem>.of(await getBookmarks());
     return bookmarks.any((b) => b.url == url && !b.isFolder);
   }
 
   Future<void> _saveBookmarks(List<BookmarkItem> bookmarks) async {
-    final prefs = await SharedPreferences.getInstance();
     final jsonString = jsonEncode(bookmarks.map((e) => e.toJson()).toList());
-    await prefs.setString(_bookmarksKey, jsonString);
+    final saved = await _bookmarksStore.write(jsonString);
+    if (!saved) {
+      throw StateError('Failed to persist bookmarks');
+    }
   }
 
   // ==========================================
   // CLOUD SYNC (OPTIONAL)
   // ==========================================
-
-
 
   // ==========================================
   // EXPORT/IMPORT
@@ -212,7 +343,7 @@ class HistoryBookmarksService {
   Future<String> exportData() async {
     final history = await getHistory();
     final bookmarks = await getBookmarks();
-    
+
     final export = {
       'version': 2,
       'exportedAt': DateTime.now().toIso8601String(),
@@ -220,7 +351,7 @@ class HistoryBookmarksService {
       'history': history.map((e) => e.toJson()).toList(),
       'bookmarks': bookmarks.map((e) => e.toJson()).toList(),
     };
-    
+
     return jsonEncode(export);
   }
 
@@ -228,21 +359,25 @@ class HistoryBookmarksService {
   Future<ImportResult> importData(String jsonString) async {
     try {
       final Map<String, dynamic> data = jsonDecode(jsonString);
-      
+
       if (data['history'] != null) {
         final history = (data['history'] as List)
-            .map((e) => HistoryItem.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map(
+              (e) => HistoryItem.fromJson(Map<String, dynamic>.from(e as Map)),
+            )
             .toList();
         await _saveHistory(history);
       }
-      
+
       if (data['bookmarks'] != null) {
         final bookmarks = (data['bookmarks'] as List)
-            .map((e) => BookmarkItem.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map(
+              (e) => BookmarkItem.fromJson(Map<String, dynamic>.from(e as Map)),
+            )
             .toList();
         await _saveBookmarks(bookmarks);
       }
-      
+
       return const ImportResult(success: true);
     } catch (e) {
       return ImportResult(success: false, error: e.toString());
@@ -254,13 +389,19 @@ class HistoryBookmarksService {
 // DATA MODELS
 // ==========================================
 
-class HistoryItem { // 'browser', 'clipboard', 'share', 'batch'
+class HistoryItem {
+  // 'browser', 'clipboard', 'share', 'batch'
 
   const HistoryItem({
     required this.id,
     required this.url,
     required this.title,
-    required this.filePath, required this.fileSize, required this.quality, required this.downloadedAt, required this.duration, this.thumbnail,
+    required this.filePath,
+    required this.fileSize,
+    required this.quality,
+    required this.downloadedAt,
+    required this.duration,
+    this.thumbnail,
     this.source = 'browser',
   });
 
@@ -304,8 +445,10 @@ class HistoryItem { // 'browser', 'clipboard', 'share', 'batch'
 
   String get formattedFileSize {
     if (fileSize < 1024) return '$fileSize B';
-    if (fileSize < 1024 * 1024) return '${(fileSize / 1024).toStringAsFixed(1)} KB';
-    if (fileSize < 1024 * 1024 * 1024) return '${(fileSize / (1024 * 1024)).toStringAsFixed(1)} MB';
+    if (fileSize < 1024 * 1024)
+      return '${(fileSize / 1024).toStringAsFixed(1)} KB';
+    if (fileSize < 1024 * 1024 * 1024)
+      return '${(fileSize / (1024 * 1024)).toStringAsFixed(1)} MB';
     return '${(fileSize / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
   }
 
@@ -343,7 +486,6 @@ class HistoryItem { // 'browser', 'clipboard', 'share', 'batch'
 }
 
 class BookmarkItem {
-
   const BookmarkItem({
     required this.id,
     required this.title,
@@ -362,7 +504,9 @@ class BookmarkItem {
       url: json['url'] ?? '',
       title: json['title'] ?? '',
       thumbnail: json['thumbnail'],
-      parentId: json['parentId'] ?? json['folder'], // Fallback to 'folder' for backward compatibility
+      parentId:
+          json['parentId'] ??
+          json['folder'], // Fallback to 'folder' for backward compatibility
       isFolder: json['isFolder'] ?? false,
       iconUrl: json['iconUrl'],
       createdAt: DateTime.parse(json['createdAt']),
@@ -416,10 +560,7 @@ class BookmarkItem {
   }
 }
 
-
-
 class ImportResult {
-
   const ImportResult({required this.success, this.error});
   final bool success;
   final String? error;

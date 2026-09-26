@@ -1,7 +1,12 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:video_downloader_app/core/security/network_destination_policy.dart';
+import 'package:video_downloader_app/services/direct_media_policy.dart';
 
 enum MediaType { video, audio, image }
+
+class BatchScanException implements Exception {
+  const BatchScanException();
+}
 
 class MediaItem {
   const MediaItem({required this.url, required this.type});
@@ -14,7 +19,7 @@ class MediaItem {
     if (uri == null) return url;
     final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
     if (segments.isEmpty) return uri.host;
-    return Uri.decodeComponent(segments.last);
+    return segments.last;
   }
 }
 
@@ -57,26 +62,48 @@ class BatchGrabber {
 
   /// Parses the raw JS result into a deduplicated list of [MediaItem].
   static List<MediaItem> parseResults(dynamic raw) {
-    if (raw is! List) return [];
+    if (raw is! List) throw const BatchScanException();
     final seen = <String>{};
     final items = <MediaItem>[];
     for (final entry in raw) {
       if (entry is! Map) continue;
       final url = entry['url'];
       if (url is! String || url.isEmpty) continue;
-      if (url.startsWith('blob:') || url.startsWith('data:')) continue;
+      final contentType = entry['contentType'] is String
+          ? entry['contentType'] as String
+          : entry['mimeType'] is String
+          ? entry['mimeType'] as String
+          : '';
+      if (DirectMediaPolicy.isRejected(url, contentType: contentType)) {
+        continue;
+      }
       final uri = Uri.tryParse(url);
       if (uri == null ||
           !NetworkDestinationPolicy.isSyntacticallyAllowed(uri)) {
         continue;
       }
+      final type = _typeFor(entry['type'], url, contentType: contentType);
+      if (type == MediaType.video &&
+          !DirectMediaPolicy.isDirectVideo(
+            url,
+            contentType: contentType,
+            resourceType: entry['type'] is String
+                ? entry['type'] as String
+                : '',
+          )) {
+        continue;
+      }
       if (!seen.add(url)) continue;
-      items.add(MediaItem(url: url, type: _typeFor(entry['type'], url)));
+      items.add(MediaItem(url: url, type: type));
     }
     return items;
   }
 
-  static MediaType _typeFor(dynamic type, String url) {
+  static MediaType _typeFor(
+    dynamic type,
+    String url, {
+    String contentType = '',
+  }) {
     switch (type) {
       case 'video':
         return MediaType.video;
@@ -85,6 +112,9 @@ class BatchGrabber {
       case 'image':
         return MediaType.image;
     }
+    final lowerContentType = contentType.toLowerCase();
+    if (lowerContentType.startsWith('audio/')) return MediaType.audio;
+    if (lowerContentType.startsWith('image/')) return MediaType.image;
     final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
     if (_imageExtensions.any(path.endsWith)) return MediaType.image;
     return MediaType.video;

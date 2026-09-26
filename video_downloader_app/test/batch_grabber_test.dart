@@ -35,9 +35,9 @@ void main() {
       expect(result.first.url, 'https://example.com/ok.mp4');
     });
 
-    test('returns empty list for null or malformed input', () {
-      expect(BatchGrabber.parseResults(null), isEmpty);
-      expect(BatchGrabber.parseResults('not a list'), isEmpty);
+    test('throws BatchScanException for null or non-list input', () {
+      expect(() => BatchGrabber.parseResults(null), throwsA(isA<BatchScanException>()));
+      expect(() => BatchGrabber.parseResults('not a list'), throwsA(isA<BatchScanException>()));
       expect(BatchGrabber.parseResults([1, 'x', null]), isEmpty);
     });
 

@@ -9,11 +9,69 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum AnalyticsConsent { unknown, granted, denied }
 
+abstract interface class AnalyticsConsentService {
+  bool get analyticsEnabled;
+
+  Future<void> setAnalyticsEnabled(bool enabled);
+}
+
+class DiagnosticsCollectionControls {
+  const DiagnosticsCollectionControls({
+    required this.setAnalyticsCollectionEnabled,
+    required this.setCrashlyticsCollectionEnabled,
+    required this.resetAnalyticsData,
+    required this.deleteUnsentCrashReports,
+  });
+
+  final Future<void> Function(bool enabled) setAnalyticsCollectionEnabled;
+  final Future<void> Function(bool enabled) setCrashlyticsCollectionEnabled;
+  final Future<void> Function() resetAnalyticsData;
+  final Future<void> Function() deleteUnsentCrashReports;
+
+  Future<void> applyConsent(bool enabled) async {
+    if (enabled) {
+      // Crashlytics retains reports locally while collection is disabled.
+      // Discard those opt-out reports before allowing future uploads.
+      await deleteUnsentCrashReports();
+      await setAnalyticsCollectionEnabled(true);
+      await setCrashlyticsCollectionEnabled(true);
+      return;
+    }
+
+    Object? firstError;
+    StackTrace? firstStackTrace;
+    Future<void> attempt(Future<void> Function() action) async {
+      try {
+        await action();
+      } catch (error, stackTrace) {
+        firstError ??= error;
+        firstStackTrace ??= stackTrace;
+      }
+    }
+
+    await attempt(() => setAnalyticsCollectionEnabled(false));
+    await attempt(() => setCrashlyticsCollectionEnabled(false));
+    await attempt(resetAnalyticsData);
+    await attempt(deleteUnsentCrashReports);
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError!, firstStackTrace!);
+    }
+  }
+}
+
 /// Analytics & Remote Config Service
 ///
 /// Centralized analytics tracking with Remote Config for A/B testing
-class AnalyticsService {
-  AnalyticsService._();
+class AnalyticsService implements AnalyticsConsentService {
+  AnalyticsService._() {
+    _collectionControls = DiagnosticsCollectionControls(
+      setAnalyticsCollectionEnabled: _analytics.setAnalyticsCollectionEnabled,
+      setCrashlyticsCollectionEnabled:
+          _crashlytics.setCrashlyticsCollectionEnabled,
+      resetAnalyticsData: _analytics.resetAnalyticsData,
+      deleteUnsentCrashReports: _crashlytics.deleteUnsentReports,
+    );
+  }
   static AnalyticsService? _instance;
   static AnalyticsService get instance {
     _instance ??= AnalyticsService._();
@@ -23,6 +81,7 @@ class AnalyticsService {
   final FirebaseAnalytics _analytics = FirebaseAnalytics.instance;
   final FirebaseRemoteConfig _remoteConfig = FirebaseRemoteConfig.instance;
   final FirebaseCrashlytics _crashlytics = FirebaseCrashlytics.instance;
+  late final DiagnosticsCollectionControls _collectionControls;
 
   bool _initialized = false;
   AnalyticsConsent _consent = AnalyticsConsent.unknown;
@@ -31,24 +90,49 @@ class AnalyticsService {
   // INITIALIZATION
   // ==========================================
 
+  @override
   bool get analyticsEnabled => _consent == AnalyticsConsent.granted;
   AnalyticsConsent get consent => _consent;
 
+  @override
   Future<void> setAnalyticsEnabled(bool enabled) async {
-    _consent = enabled ? AnalyticsConsent.granted : AnalyticsConsent.denied;
+    final nextConsent = enabled
+        ? AnalyticsConsent.granted
+        : AnalyticsConsent.denied;
     try {
+      await _collectionControls.applyConsent(enabled);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('analytics_consent', _consent.name);
-      await _analytics.setAnalyticsCollectionEnabled(enabled);
-      await _crashlytics.setCrashlyticsCollectionEnabled(enabled);
-      if (enabled && _initialized) {
-        await _remoteConfig.fetchAndActivate();
-      }
-      debugPrint(
-        '📊 Analytics/Crashlytics collection collection status set to: $enabled',
+      final persisted = await prefs.setString(
+        'analytics_consent',
+        nextConsent.name,
       );
-    } catch (e) {
-      debugPrint('Failed to set analytics enabled: $e');
+      if (!persisted) {
+        throw StateError('Analytics consent could not be persisted');
+      }
+      _consent = nextConsent;
+      if (enabled && _initialized) {
+        try {
+          await _remoteConfig.fetchAndActivate();
+        } catch (error) {
+          debugPrint('Remote Config refresh failed after consent: $error');
+        }
+      }
+      debugPrint('📊 Analytics/Crashlytics collection status set to: $enabled');
+    } catch (error, stackTrace) {
+      if (enabled) {
+        try {
+          await _collectionControls.applyConsent(false);
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(
+            'analytics_consent',
+            AnalyticsConsent.denied.name,
+          );
+          _consent = AnalyticsConsent.denied;
+        } catch (rollbackError) {
+          debugPrint('Failed to roll back diagnostic consent: $rollbackError');
+        }
+      }
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
@@ -85,9 +169,9 @@ class AnalyticsService {
         await _remoteConfig.fetchAndActivate();
       }
 
-      // Enable analytics & crashlytics collection based on user pref
-      await _analytics.setAnalyticsCollectionEnabled(analyticsEnabled);
-      await _crashlytics.setCrashlyticsCollectionEnabled(analyticsEnabled);
+      // Native defaults are off. Apply the persisted opt-in and clear any
+      // reports retained locally during an opt-out period.
+      await _collectionControls.applyConsent(analyticsEnabled);
 
       _initialized = true;
       debugPrint(
@@ -105,17 +189,12 @@ class AnalyticsService {
       'ad_max_per_session': 3,
       'ad_show_after_download': true,
 
-      // Free trial
-      'free_trial_days': 7,
-      'free_trial_enabled': true,
-
       // Feature flags
       'enable_batch_grabber': true,
       'enable_cloud_sync': false,
       'enable_advanced_player': true,
 
       // Monetization
-      'referral_reward_days': 30,
       'lifetime_price_vnd': 599000,
 
       // UI experiments
@@ -142,8 +221,8 @@ class AnalyticsService {
     await _logEvent('onboarding_step', {'step': step, ...?parameters});
   }
 
-  Future<void> trackOnboardingCompleted({bool trialStarted = false}) async {
-    await _logEvent('onboarding_completed', {'trial_started': trialStarted});
+  Future<void> trackOnboardingCompleted() async {
+    await _logEvent('onboarding_completed');
   }
 
   /// Track download events
@@ -207,14 +286,6 @@ class AnalyticsService {
       'price_usd': price,
       'has_referral': referralCode != null,
     });
-  }
-
-  Future<void> trackTrialActivated({String? source}) async {
-    await _logEvent('trial_activated', {'source': source ?? 'onboarding'});
-  }
-
-  Future<void> trackTrialExpired() async {
-    await _logEvent('trial_expired');
   }
 
   /// Track feature usage
@@ -292,7 +363,7 @@ class AnalyticsService {
   // ==========================================
 
   Future<void> setUserProperties({
-    String? subscriptionStatus, // free, trial, pro
+    String? subscriptionStatus, // free, pro
     int? downloadCount,
     int? totalFileSizeMB,
     String? preferredQuality,
@@ -375,17 +446,12 @@ class AnalyticsService {
   bool get showInterstitialAfterDownload =>
       getValue('ad_show_after_download', true);
 
-  // Trial config
-  int get freeTrialDays => getValue('free_trial_days', 7);
-  bool get freeTrialEnabled => getValue('free_trial_enabled', true);
-
   // Feature flags
   bool get enableBatchGrabber => getValue('enable_batch_grabber', true);
   bool get enableCloudSync => getValue('enable_cloud_sync', false);
   bool get enableAdvancedPlayer => getValue('enable_advanced_player', true);
 
   // Monetization
-  int get referralRewardDays => getValue('referral_reward_days', 30);
   int get lifetimePriceVND => getValue('lifetime_price_vnd', 599000);
 
   // Legal
@@ -456,7 +522,6 @@ class AnalyticsService {
     debugPrint('''
 📊 Remote Config Values:
   - interstitial_interval_min: $interstitialIntervalMin
-  - free_trial_days: $freeTrialDays
   - enable_batch_grabber: $enableBatchGrabber
   - onboarding_version: $onboardingVersion
 ''');

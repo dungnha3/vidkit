@@ -10,11 +10,13 @@ extension PumpApp on WidgetTester {
   Future<void> pumpApp(
     Widget widget, {
     List<dynamic> overrides = const [],
+    Locale? locale,
   }) {
     return pumpWidget(
       ProviderScope(
         overrides: overrides.cast(),
         child: MaterialApp(
+          locale: locale,
           localizationsDelegates: const [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,

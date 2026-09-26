@@ -23,11 +23,42 @@ import 'package:video_downloader_app/services/social_features_service.dart';
 import 'package:video_downloader_app/services/thumbnail_service.dart';
 import 'package:video_downloader_app/services/vault_security_service.dart';
 import 'package:video_downloader_app/services/vault_service.dart';
+import 'package:video_downloader_app/theme/app_theme.dart';
+import 'package:video_downloader_app/services/media_file_type.dart';
 
 part 'file_actions.dart';
 
 class FilesScreen extends ConsumerStatefulWidget {
-  const FilesScreen({super.key});
+  const FilesScreen({
+    super.key,
+    this.loadDirectories,
+    this.thumbnailPathFor,
+    this.hasVaultPin,
+    this.setupVault,
+    this.openVault,
+    this.checkVaultBiometricSupport,
+    this.authenticateVaultBiometric,
+    this.initializeVaultPin,
+    this.authenticateVaultPin,
+    this.hasVaultFile,
+    this.authenticateVaultMove,
+    this.moveToVault,
+    this.extractAudio,
+  });
+
+  final Future<List<Directory>> Function()? loadDirectories;
+  final Future<String?> Function(String)? thumbnailPathFor;
+  final Future<bool> Function()? hasVaultPin;
+  final Future<void> Function({required String primaryPin, String? decoyPin})? setupVault;
+  final Future<void> Function()? openVault;
+  final Future<dynamic> Function()? checkVaultBiometricSupport;
+  final Future<dynamic> Function()? authenticateVaultBiometric;
+  final Future<void> Function(String)? initializeVaultPin;
+  final Future<bool> Function(String)? authenticateVaultPin;
+  final Future<bool> Function(dynamic)? hasVaultFile;
+  final Future<bool> Function(File)? authenticateVaultMove;
+  final Future<void> Function(File)? moveToVault;
+  final Future<void> Function(File)? extractAudio;
 
   @override
   ConsumerState<FilesScreen> createState() => _FilesScreenState();
@@ -58,11 +89,12 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     if (!FeatureGate.showBannerAds(subscription)) return;
 
     _adService.loadBannerAd(
+      owner: 'FilesScreen',
       adSize: AdSize.banner,
-      onAdLoaded: (ad) {
+      onAdLoaded: (ad, _) {
         if (mounted) {
           setState(() {
-            _bannerAd = ad as BannerAd;
+            _bannerAd = ad;
             _isBannerAdLoaded = true;
           });
         }
@@ -614,6 +646,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     return ['mp3', 'm4a', 'wav', 'aac', 'flac', 'ogg', 'wma'].contains(ext);
   }
 
+  void _addToPlaylist(File file) {
+    // ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to playlist')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final filteredFiles = _files.where((file) {
@@ -623,184 +659,112 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
       return true;
     }).toList();
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
           children: [
             // Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+            Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                border: Border(
+                  bottom: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
-                    'Thư viện',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.5,
-                    ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Library',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.5,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${filteredFiles.length} videos saved',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          color: Color(0xFF6B7690),
+                        ),
+                      ),
+                    ],
                   ),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       GestureDetector(
                         onTap: _openSecureVault,
                         child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.05),
-                            borderRadius: BorderRadius.circular(12),
+                          width: 32,
+                          height: 32,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF3F4F6),
+                            shape: BoxShape.circle,
                           ),
                           child: const Icon(
                             Icons.lock_outline,
-                            color: Colors.white60,
-                            size: 20,
+                            color: Color(0xFF111827),
+                            size: 16,
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      PopupMenuButton<String>(
-                        icon: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.05),
-                            borderRadius: BorderRadius.circular(12),
+                      GestureDetector(
+                        onTap: () {
+                          // Show filter menu placeholder
+                        },
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF3F4F6),
+                            shape: BoxShape.circle,
                           ),
                           child: const Icon(
-                            Icons.filter_list,
-                            color: Colors.white60,
-                            size: 20,
+                            Icons.sort,
+                            color: Color(0xFF111827),
+                            size: 16,
                           ),
                         ),
-                        color: const Color(0xFF1E293B),
-                        offset: const Offset(0, 48),
-                        onSelected: (value) {
-                          setState(() {
-                            _filterType = value;
-                          });
-                        },
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: 'all',
-                            child: Text(
-                              'Tất cả',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const PopupMenuItem(
-                            value: 'video',
-                            child: Text(
-                              'Video',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          const PopupMenuItem(
-                            value: 'audio',
-                            child: Text(
-                              'Âm thanh (MP3)',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ),
-                        ],
                       ),
                       const SizedBox(width: 8),
-                      PopupMenuButton<String>(
-                        icon: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.05),
-                            borderRadius: BorderRadius.circular(12),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.pushNamed(context, '/settings');
+                        },
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF3F4F6),
+                            shape: BoxShape.circle,
                           ),
                           child: const Icon(
                             Icons.menu,
-                            color: Colors.white60,
-                            size: 20,
+                            color: Color(0xFF111827),
+                            size: 16,
                           ),
                         ),
-                        color: const Color(0xFF1E293B),
-                        offset: const Offset(0, 48),
-                        onSelected: (value) {
-                          if (value == 'device_media') {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const DeviceMediaScreen(),
-                              ),
-                            );
-                          } else if (value == 'playlists') {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const PlaylistScreen(),
-                              ),
-                            );
-                          } else if (value == 'settings') {
-                            Navigator.pushNamed(context, '/settings');
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: 'playlists',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.queue_music,
-                                  color: Colors.white70,
-                                  size: 20,
-                                ),
-                                SizedBox(width: 12),
-                                Text(
-                                  'Danh sách phát',
-                                  style: TextStyle(color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const PopupMenuItem(
-                            value: 'device_media',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.perm_media,
-                                  color: Colors.white70,
-                                  size: 20,
-                                ),
-                                SizedBox(width: 12),
-                                Text(
-                                  'Video trên thiết bị',
-                                  style: TextStyle(color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const PopupMenuItem(
-                            value: 'settings',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.settings,
-                                  color: Colors.white70,
-                                  size: 20,
-                                ),
-                                SizedBox(width: 12),
-                                Text(
-                                  'Cài đặt',
-                                  style: TextStyle(color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
                       ),
                     ],
                   ),
-                  const NoAdsButton(),
                 ],
               ),
             ),
-
             // Content
             Expanded(
               child: _loading
@@ -865,83 +829,41 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                         ],
                       ),
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.only(bottom: 100),
+                  : GridView.builder(
+                      padding: const EdgeInsets.all(16).copyWith(bottom: 100),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            crossAxisSpacing: 8,
+                            mainAxisSpacing: 8,
+                            childAspectRatio: 3 / 4,
+                          ),
                       itemCount: filteredFiles.length,
                       itemBuilder: (context, index) {
                         final file = filteredFiles[index] as File;
                         final filename = file.uri.pathSegments.last;
-                        final size = file.existsSync()
-                            ? _formatSize(file.lengthSync())
-                            : '0 B';
                         final isVideo = _isVideo(file);
                         final isAudio = _isAudio(file);
                         final thumbnail = _thumbnails[file.path];
 
-                        return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 4,
-                          ),
-                          leading: Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1E293B),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: thumbnail != null
-                                ? ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: LazyLoadImage(
-                                      imageUrl: thumbnail,
-                                      fit: BoxFit.cover,
-                                      placeholder: Container(
-                                        color: Colors.white10,
-                                      ),
-                                    ),
-                                  )
-                                : Icon(
-                                    isVideo
-                                        ? Icons.video_library
-                                        : (isAudio
-                                              ? Icons.music_note
-                                              : Icons.insert_drive_file),
-                                    color: Colors.white54,
-                                  ),
-                          ),
-                          title: Text(
-                            filename,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            size,
-                            style: const TextStyle(
-                              color: Colors.white54,
-                              fontSize: 12,
-                            ),
-                          ),
-                          trailing: IconButton(
-                            icon: const Icon(
-                              Icons.more_vert,
-                              color: Colors.white54,
-                            ),
-                            onPressed: () => _showFileDetailBottomSheet(
-                              context,
-                              file,
-                              thumbnail,
-                            ),
-                          ),
-                          onTap: () {
+                        return GestureDetector(
+                          onTap: () async {
                             if (isVideo || isAudio) {
-                              Navigator.pushNamed(
+                              if (!await file.exists()) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('File not found'),
+                                    ),
+                                  );
+                                }
+                                return;
+                              }
+                              if (!context.mounted) return;
+                              await Navigator.of(
                                 context,
+                                rootNavigator: true,
+                              ).pushNamed(
                                 '/player',
                                 arguments: {
                                   'filePath': file.path,
@@ -949,13 +871,82 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                 },
                               );
                             } else {
-                              _showFileDetailBottomSheet(
-                                context,
-                                file,
-                                thumbnail,
-                              );
+                              _showFileDetailBottomSheet(context, file);
                             }
                           },
+                          onLongPress: () =>
+                              _showFileDetailBottomSheet(context, file),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF3F4F6),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (thumbnail != null)
+                                  LazyLoadImage(
+                                    imageUrl: thumbnail,
+                                    fit: BoxFit.cover,
+                                    placeholder: Container(
+                                      color: const Color(0xFFF3F4F6),
+                                    ),
+                                  )
+                                else
+                                  Center(
+                                    child: Icon(
+                                      isVideo
+                                          ? Icons.video_library
+                                          : (isAudio
+                                                ? Icons.music_note
+                                                : Icons.insert_drive_file),
+                                      color: const Color(0xFF9AA4BD),
+                                    ),
+                                  ),
+                                Positioned(
+                                  bottom: 0,
+                                  left: 0,
+                                  right: 0,
+                                  height: 40,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.bottomCenter,
+                                        end: Alignment.topCenter,
+                                        colors: [
+                                          Colors.black.withOpacity(0.6),
+                                          Colors.transparent,
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 4,
+                                  right: 4,
+                                  child: GestureDetector(
+                                    onTap: () => _showFileDetailBottomSheet(
+                                      context,
+                                      file,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withOpacity(0.5),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.more_vert,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         );
                       },
                     ),
@@ -976,3 +967,69 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     );
   }
 }
+
+class VaultMoveConfirmationDialog extends StatelessWidget {
+  const VaultMoveConfirmationDialog({
+    super.key,
+    required this.filename,
+    this.isCollision = false,
+    this.onCancel,
+    this.onConfirm,
+  });
+
+  final String filename;
+  final bool isCollision;
+  final VoidCallback? onCancel;
+  final VoidCallback? onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Move to Vault?'),
+      content: Text('Are you sure you want to move $filename to vault?${isCollision ? ' A file with this name already exists in the vault.' : ''}'),
+      actions: [
+        TextButton(
+          onPressed: () {
+            if (onCancel != null) onCancel!();
+            Navigator.pop(context, false);
+          },
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () {
+            if (onConfirm != null) onConfirm!();
+            Navigator.pop(context, true);
+          },
+          child: const Text('Move'),
+        ),
+      ],
+    );
+  }
+}
+
+class VaultEmergencyWipeDialog extends StatelessWidget {
+  const VaultEmergencyWipeDialog({
+    super.key,
+    this.filename,
+    this.onCancel,
+    this.onConfirm,
+  });
+
+  final String? filename;
+  final VoidCallback? onCancel;
+  final VoidCallback? onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Emergency Wipe'),
+      content: Text('Are you sure you want to wipe $filename?'),
+      actions: [
+        TextButton(onPressed: onCancel, child: const Text('Cancel')),
+        TextButton(onPressed: onConfirm, child: const Text('Wipe')),
+      ],
+    );
+  }
+}
+
+

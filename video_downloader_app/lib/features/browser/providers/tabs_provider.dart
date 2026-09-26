@@ -1,5 +1,6 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/models/tab_instance.dart';
 
 class TabsNotifier extends Notifier<List<TabInstance>> {
@@ -9,24 +10,26 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
 
   void addTab([String url = 'homepage']) {
     final newId = 'tab_${++_tabCounter}';
-    state = [
-      ...state,
-      TabInstance(
-        id: newId,
-        url: url,
-      ),
-    ];
+    state = [...state, TabInstance(id: newId, url: url)];
     ref.read(activeTabIdProvider.notifier).setActive(newId);
+    ref.read(webViewControllerProvider.notifier).setController(null);
   }
 
   void closeTab(String id) {
     final activeId = ref.read(activeTabIdProvider);
+    ref.read(detectedMediaProvider.notifier).removeTab(id);
     state = state.where((t) => t.id != id).toList();
     if (activeId == id) {
       if (state.isNotEmpty) {
-        ref.read(activeTabIdProvider.notifier).setActive(state.last.id);
+        final nextId = state.last.id;
+        ref.read(activeTabIdProvider.notifier).setActive(nextId);
+        final nextController = getController(nextId);
+        ref
+            .read(webViewControllerProvider.notifier)
+            .setController(nextController);
       } else {
         ref.read(activeTabIdProvider.notifier).setActive(null);
+        ref.read(webViewControllerProvider.notifier).setController(null);
       }
     }
   }
@@ -78,6 +81,8 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
   /// Alias for ActiveTabIdProvider setter — convenience method
   void setActiveTab(String id) {
     ref.read(activeTabIdProvider.notifier).setActive(id);
+    final controller = getController(id);
+    ref.read(webViewControllerProvider.notifier).setController(controller);
     state = state.map((t) {
       if (t.id == id) {
         t.lastUsed = DateTime.now();
@@ -89,10 +94,20 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
     }).toList();
   }
 
+  void clearController(String id) {
+    state = state.map((t) {
+      if (t.id == id) {
+        t.controller = null;
+      }
+      return t;
+    }).toList();
+  }
+
   void suspendBackgroundTabs() {
     final activeId = ref.read(activeTabIdProvider);
-    final inactiveTabs = state.where((t) => t.id != activeId && !t.isSuspended).toList()
-      ..sort((a, b) => a.lastUsed.compareTo(b.lastUsed));
+    final inactiveTabs =
+        state.where((t) => t.id != activeId && !t.isSuspended).toList()
+          ..sort((a, b) => a.lastUsed.compareTo(b.lastUsed));
 
     if (inactiveTabs.isNotEmpty) {
       final oldest = inactiveTabs.first;
@@ -123,7 +138,9 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
   }
 }
 
-final tabsProvider = NotifierProvider<TabsNotifier, List<TabInstance>>(TabsNotifier.new);
+final tabsProvider = NotifierProvider<TabsNotifier, List<TabInstance>>(
+  TabsNotifier.new,
+);
 
 class ActiveTabIdNotifier extends Notifier<String?> {
   @override
@@ -132,4 +149,6 @@ class ActiveTabIdNotifier extends Notifier<String?> {
   void setActive(String? id) => state = id;
 }
 
-final activeTabIdProvider = NotifierProvider<ActiveTabIdNotifier, String?>(ActiveTabIdNotifier.new);
+final activeTabIdProvider = NotifierProvider<ActiveTabIdNotifier, String?>(
+  ActiveTabIdNotifier.new,
+);

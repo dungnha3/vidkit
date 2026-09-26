@@ -204,8 +204,7 @@ class EnvConfig {
   // ANALYTICS & TRACKING
   // ==========================================
 
-  bool get enableAnalytics => isProduction || isStaging;
-  bool get enableCrashlytics => true; // Always enable crash reporting
+  bool get diagnosticsRequireConsent => true;
 
   // ==========================================
   // FEATURE FLAGS
@@ -224,8 +223,7 @@ class EnvConfig {
 📱 Environment: $environment
 🔧 Development: $isDevelopment
 📱 Test Ads: $useTestAds
-📊 Analytics: $enableAnalytics
-💥 Crashlytics: $enableCrashlytics
+🔒 Diagnostics consent required: $diagnosticsRequireConsent
     ''');
   }
 }

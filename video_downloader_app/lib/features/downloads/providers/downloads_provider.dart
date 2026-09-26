@@ -1,17 +1,22 @@
-import 'package:video_downloader_app/services/notification_service.dart';
+﻿import 'package:video_downloader_app/services/notification_service.dart';
 import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
 import 'dart:async';
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/widgets.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:video_downloader_app/features/downloads/providers/download_settings_provider.dart';
 import 'package:video_downloader_app/features/downloads/services/download_engine.dart';
 import 'package:video_downloader_app/services/download_dao.dart';
-import 'package:video_downloader_app/services/settings_service.dart';
+import 'package:video_downloader_app/services/download_file_store.dart';
 import 'package:video_downloader_app/services/review_service.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
+import 'package:video_downloader_app/services/feature_gate.dart';
 import 'package:video_downloader_app/services/audio_extractor.dart';
+import 'package:video_downloader_app/services/download_media_type.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 enum DownloadStatus {
@@ -23,27 +28,93 @@ enum DownloadStatus {
   paused,
   queued, // Waiting in queue
   converting, // NEW: Converting to MP3
+  publishing,
+  deleting,
+}
+
+enum DownloadRecoveryPhase {
+  none,
+  converting,
+  readyToPublish,
+  publicationPrepared,
+  deleting,
+}
+
+class DownloadActionResult {
+  const DownloadActionResult.success() : succeeded = true, error = null;
+  const DownloadActionResult.failure(this.error) : succeeded = false;
+
+  final bool succeeded;
+  final Object? error;
+}
+
+class DownloadBatchActionResult {
+  const DownloadBatchActionResult({
+    required this.succeededCount,
+    required this.failedCount,
+  });
+
+  final int succeededCount;
+  final int failedCount;
+}
+
+class RetryFailedDownloadsResult {
+  const RetryFailedDownloadsResult({
+    this.retriedCount = 0,
+    this.failedCount = 0,
+  });
+
+  final int retriedCount;
+  final int failedCount;
+}
+
+class ClearCompletedDownloadsResult {
+  const ClearCompletedDownloadsResult({
+    this.clearedCount = 0,
+    this.failedCount = 0,
+  });
+
+  final int clearedCount;
+  final int failedCount;
 }
 
 class DownloadState {
-
   const DownloadState({
     this.progress = 0,
     this.status = DownloadStatus.ready,
-    this.speed = '0 KB/s'
+    this.speed = '0 KB/s',
   });
   final double progress;
   final DownloadStatus status;
   final String speed;
 }
 
-final downloadProvider = NotifierProvider<DownloadProgressNotifier, DownloadState>(DownloadProgressNotifier.new);
+final downloadProvider =
+    NotifierProvider<DownloadProgressNotifier, DownloadState>(
+      DownloadProgressNotifier.new,
+    );
+
+final downloadLibraryRevisionProvider =
+    NotifierProvider<DownloadLibraryRevisionNotifier, int>(
+      DownloadLibraryRevisionNotifier.new,
+    );
+
+class DownloadLibraryRevisionNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void markChanged() => state++;
+}
 
 class DownloadProgressNotifier extends Notifier<DownloadState> {
   @override
   DownloadState build() => const DownloadState();
 
-  void update(double progress, DownloadStatus status, [String speed = '0 KB/s']) {
+  void update(
+    double progress,
+    DownloadStatus status, [
+    String speed = '0 KB/s',
+  ]) {
     state = DownloadState(progress: progress, status: status, speed: speed);
   }
 
@@ -53,7 +124,8 @@ class DownloadProgressNotifier extends Notifier<DownloadState> {
 // --- Downloads List with Queue Management ---
 
 // IMPROVED: Use ValueNotifier for mutable progress/status to avoid list rebuilds
-class DownloadTask {  // last error (set on failure)
+class DownloadTask {
+  // last error (set on failure)
 
   DownloadTask({
     required this.id,
@@ -65,45 +137,109 @@ class DownloadTask {  // last error (set on failure)
     this.nativeTaskId,
     this.filePath,
     this.errorMessage,
-    this.isAudioOnly = false,
+    this.httpHeaders,
+    DownloadMediaType? mediaType,
+    bool isAudioOnly = false,
     this.audioBitrate = '128k',
-  })  : progress = ValueNotifier(progress),
-        status = ValueNotifier(status),
-        speed = ValueNotifier(speed);
+    this.hasOneVideoProAccess = false,
+    int bytesReceived = 0,
+    int totalBytes = 0,
+    this.recoveryPhase = DownloadRecoveryPhase.none,
+    this.pendingOutputPath,
+    this.publicationId,
+    this.publicationPath,
+  }) : mediaType =
+           mediaType ??
+           (isAudioOnly ? DownloadMediaType.audio : DownloadMediaType.video),
+       progress = ValueNotifier(progress),
+       status = ValueNotifier(status),
+       speed = ValueNotifier(speed),
+       bytesReceived = ValueNotifier(bytesReceived),
+       totalBytes = ValueNotifier(totalBytes);
   final String id;
   final String url;
   final String title;
   final ValueNotifier<double> progress;
   final ValueNotifier<DownloadStatus> status;
   final ValueNotifier<String> speed;
+  final ValueNotifier<int> bytesReceived;
+  final ValueNotifier<int> totalBytes;
 
   // Resume support fields (persisted to DownloadDao)
-  String? nativeTaskId;  // flutter_downloader task ID
-  String? filePath;      // local saved path (set on completion)
+  String? nativeTaskId; // flutter_downloader task ID
+  String? filePath; // local saved path (set on completion)
   String? errorMessage;
-  final bool isAudioOnly;
+  final Map<String, String>? httpHeaders;
+
+  /// Persisted/publication media kind. This is authoritative for newly
+  /// discovered batch items and remains non-null for legacy tasks.
+  final DownloadMediaType mediaType;
+
+  /// Compatibility view retained for existing audio/video call sites.
+  bool get isAudioOnly => mediaType == DownloadMediaType.audio;
   final String audioBitrate;
+  final bool hasOneVideoProAccess;
+  DownloadRecoveryPhase recoveryPhase;
+  String? pendingOutputPath;
+  String? publicationId;
+  String? publicationPath;
+  bool isWaitingForWifi = false;
 }
 
 final downloadDaoProvider = Provider<DownloadDao>((ref) => DownloadDao());
+final downloadEngineProvider = Provider<MultiThreadDownloadEngine>(
+  (ref) => MultiThreadDownloadEngine(),
+);
 
 final downloadsListProvider =
     NotifierProvider<DownloadsListNotifier, List<DownloadTask>>(
-        DownloadsListNotifier.new);
-
-
+      DownloadsListNotifier.new,
+    );
 
 class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   DownloadDao get _dao => ref.read(downloadDaoProvider);
+  NotificationService get _notifications =>
+      ref.read(notificationServiceProvider);
 
   static const int _maxConcurrentDownloads = 3;
   
-  final MultiThreadDownloadEngine _engine = MultiThreadDownloadEngine();
+
+  MultiThreadDownloadEngine get _engine => ref.read(downloadEngineProvider);
+  final Connectivity _connectivity = Connectivity();
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+  AppLifecycleListener? _lifecycleListener;
+  bool? _wifiOnlyEnabled;
+  bool? _isOnWifi;
+  final Map<String, int> _operationGeneration = {};
+  final Set<String> _startOperations = {};
+  int _connectivityGeneration = 0;
+  Future<void>? _restoration;
+  Future<void> get whenRestored => _restoration ?? Future<void>.value();
 
   @override
   List<DownloadTask> build() {
+    ref.listen<bool>(persistentNotificationEnabledProvider, (previous, next) {
+      if (previous != next) _updateNotification();
+    });
+    ref.listen<AsyncValue<bool>>(wifiOnlyDownloadProvider, (previous, next) {
+      next.whenData((enabled) {
+        _wifiOnlyEnabled = enabled;
+        _applyWifiPolicy();
+      });
+    }, fireImmediately: true);
+
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _handleConnectivityChanged,
+    );
+    _lifecycleListener = AppLifecycleListener(onResume: _refreshConnectivity);
+    ref.onDispose(() {
+      _connectivitySubscription?.cancel();
+      _lifecycleListener?.dispose();
+    });
+    unawaited(_refreshConnectivity());
+
     if (!kIsWeb) {
-      _loadFromDb();
+      _restoration = _loadFromDb();
     }
     return [];
   }
@@ -113,27 +249,50 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   // ==========================================
 
   Future<void> _loadFromDb() async {
-    final dbTasks = await _dao.getAll();
-    if (!ref.mounted) return;
-    if (dbTasks.isEmpty) return;
-
-    if (Platform.environment.containsKey('FLUTTER_TEST')) {
-      state = dbTasks;
-      _processQueue();
+    late final List<DownloadTask> dbTasks;
+    try {
+      dbTasks = await _dao.getAll();
+    } catch (error) {
+      debugPrint('Unable to restore downloads: $error');
       return;
     }
+    if (!ref.mounted) return;
+    await ref
+        .read(subscriptionProvider.notifier)
+        .reconcileVideoProPassReservation(dbTasks.map((task) => task.id));
+    if (!ref.mounted) return;
+    state = dbTasks;
+    if (dbTasks.isEmpty) return;
 
-    // Đặt lại các task đang chạy dở về paused hoặc failed vì engine nội bộ
+    final deletedDuringRecovery = <String>{};
     for (final task in dbTasks) {
-      if (task.status.value == DownloadStatus.running || 
-          task.status.value == DownloadStatus.starting) {
-        task.status.value = DownloadStatus.failed;
-        task.errorMessage = 'Bị gián đoạn do khởi động lại app';
-        _dao.update(task.id, task.progress.value, 'failed', errorMessage: task.errorMessage);
+      if (task.recoveryPhase != DownloadRecoveryPhase.none) {
+        final result = await _recoverTaskCommit(task);
+        if (!result.succeeded) {
+          task.status.value = DownloadStatus.failed;
+          task.errorMessage = result.error.toString();
+        } else if (task.recoveryPhase == DownloadRecoveryPhase.deleting) {
+          deletedDuringRecovery.add(task.id);
+        }
+      } else if (task.status.value == DownloadStatus.running ||
+          task.status.value == DownloadStatus.starting ||
+          task.status.value == DownloadStatus.converting) {
+        task.status.value = DownloadStatus.queued;
+        task.errorMessage = null;
+        try {
+          await _persistTask(task);
+        } catch (error) {
+          task.status.value = DownloadStatus.failed;
+          task.errorMessage = error.toString();
+        }
       }
     }
-
-    state = dbTasks;
+    if (deletedDuringRecovery.isNotEmpty && ref.mounted) {
+      state = state
+          .where((task) => !deletedDuringRecovery.contains(task.id))
+          .toList();
+    }
+    _updateNotification();
     _processQueue();
   }
 
@@ -141,201 +300,690 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   // PUBLIC API
   // ==========================================
 
-  void add(DownloadTask task) {
+  Future<void> _persistTask(
+    DownloadTask task, {
+    DownloadStatus? statusOverride,
+  }) {
+    return _dao.persistTaskLifecycle(task, statusOverride: statusOverride);
+  }
+
+  int _generationFor(String id) => _operationGeneration[id] ?? 0;
+
+  int _invalidateGeneration(String id) {
+    final next = _generationFor(id) + 1;
+    _operationGeneration[id] = next;
+    return next;
+  }
+
+  bool _ownsStart(DownloadTask task, int generation) {
+    return ref.mounted &&
+        (task.status.value == DownloadStatus.starting ||
+            (task.status.value == DownloadStatus.queued &&
+                _startOperations.contains(task.id))) &&
+        _generationFor(task.id) == generation &&
+        (_wifiOnlyEnabled != true || _isOnWifi == true);
+  }
+
+  Future<void> add(DownloadTask task) async {
+    if (state.any((t) => t.id == task.id)) {
+      throw StateError('A task with ID "${task.id}" already exists');
+    }
+    await _dao.insert(task);
+    if (!ref.mounted) return;
+    if (state.any((t) => t.id == task.id)) {
+      return;
+    }
     state = [...state, task];
-    _dao.insert(task);
     _processQueue();
   }
 
+  /// Applies a durable library-file mutation to the in-memory task list after
+  /// the coordinator has persisted the corresponding DAO and playlist changes.
+  void applyFileMutation(String oldPath, String? newPath) {
+    var changed = false;
+    for (final task in state) {
+      if (task.filePath != oldPath) continue;
+      task.filePath = newPath;
+      task.errorMessage = newPath == null
+          ? 'File is no longer available in the library'
+          : null;
+      changed = true;
+    }
+    if (changed && ref.mounted) state = [...state];
+  }
 
   void _updateNotification() {
-    final isNotificationEnabled = ref.read(persistentNotificationEnabledProvider);
+    final isNotificationEnabled = ref.read(
+      persistentNotificationEnabledProvider,
+    );
     if (!isNotificationEnabled) {
-      NotificationService().cancelPersistentNotification();
+      _ignoreNotificationFailure(_notifications.cancelPersistentNotification());
       return;
     }
-    
-    final active = state.where((t) => t.status.value == DownloadStatus.running || t.status.value == DownloadStatus.starting || t.status.value == DownloadStatus.converting).toList();
+
+    final active = state
+        .where(
+          (t) =>
+              t.status.value == DownloadStatus.running ||
+              t.status.value == DownloadStatus.starting ||
+              t.status.value == DownloadStatus.converting ||
+              t.status.value == DownloadStatus.publishing,
+        )
+        .toList();
     if (active.isEmpty) {
-      NotificationService().cancelPersistentNotification();
+      _ignoreNotificationFailure(_notifications.cancelPersistentNotification());
     } else {
       final activeTitles = active.map((t) {
-        if (t.status.value == DownloadStatus.converting) return ' (Đang xử lý)';
-        return ' (%)';
+        final status = t.status.value;
+        if (status == DownloadStatus.converting ||
+            status == DownloadStatus.publishing) {
+          return '${t.title} (Đang xử lý)';
+        }
+        final progress = t.progress.value.clamp(0, 100).round();
+        return '${t.title} ($progress%)';
       }).toList();
-      NotificationService().showPersistentNotification(activeDownloads: activeTitles);
+      _ignoreNotificationFailure(
+        _notifications.showPersistentNotification(
+          activeDownloads: activeTitles,
+        ),
+      );
     }
   }
 
+  void _ignoreNotificationFailure(Future<void> operation) {
+    unawaited(operation.catchError((_) {}));
+  }
+
   void _processQueue() {
+    if (_wifiOnlyEnabled == null) return;
+    if (_wifiOnlyEnabled! && _isOnWifi != true) {
+      _markQueuedTasksWaitingForWifi();
+      return;
+    }
+
     final running = state
-        .where((t) =>
-            t.status.value == DownloadStatus.running ||
-            t.status.value == DownloadStatus.starting)
+        .where(
+          (t) =>
+              t.status.value == DownloadStatus.running ||
+              t.status.value == DownloadStatus.starting,
+        )
         .length;
 
     if (running >= _maxConcurrentDownloads) return;
 
-    final queued =
-        state.where((t) => t.status.value == DownloadStatus.queued).toList();
+    final queued = state
+        .where((t) => t.status.value == DownloadStatus.queued)
+        .toList();
     final toStart = _maxConcurrentDownloads - running;
 
     for (var i = 0; i < toStart && i < queued.length; i++) {
-      queued[i].status.value = DownloadStatus.starting;
-      _startNativeDownload(queued[i]);
+      final task = queued[i];
+      if (!_startOperations.add(task.id)) continue;
+      unawaited(
+        _startNativeDownload(task).whenComplete(() {
+          _startOperations.remove(task.id);
+        }),
+      );
     }
   }
 
-  Future<void> _startNativeDownload(DownloadTask task) async {
-    if (Platform.environment.containsKey('FLUTTER_TEST')) {
-      task.status.value = DownloadStatus.starting;
+  void _handleConnectivityChanged(List<ConnectivityResult> results) {
+    _connectivityGeneration++;
+    _isOnWifi = results.contains(ConnectivityResult.wifi);
+    _applyWifiPolicy();
+  }
+
+  Future<void> _refreshConnectivity() async {
+    final requestGeneration = ++_connectivityGeneration;
+    try {
+      final results = await _connectivity.checkConnectivity();
+      if (requestGeneration != _connectivityGeneration) return;
+      _isOnWifi = results.contains(ConnectivityResult.wifi);
+      _applyWifiPolicy();
+    } catch (error) {
+      debugPrint('Unable to check connectivity: $error');
+    }
+  }
+
+  void _applyWifiPolicy() {
+    final wifiOnlyEnabled = _wifiOnlyEnabled;
+    if (wifiOnlyEnabled == null) return;
+
+    if (wifiOnlyEnabled && _isOnWifi != true) {
+      for (final task in state) {
+        final status = task.status.value;
+        if (status == DownloadStatus.running ||
+            status == DownloadStatus.starting) {
+          _engine.cancel(task.id);
+          _invalidateGeneration(task.id);
+          task.status.value = DownloadStatus.queued;
+          _persistBestEffort(task);
+        }
+      }
+      _markQueuedTasksWaitingForWifi();
+      _updateNotification();
       return;
     }
-    
-    try {
-      final dir = await _downloadDirectory();
-      if (!ref.mounted) return;
 
+    for (final task in state) {
+      if (task.status.value == DownloadStatus.queued && task.isWaitingForWifi) {
+        task.isWaitingForWifi = false;
+        task.speed.value = '0 KB/s';
+      }
+    }
+    _processQueue();
+  }
+
+  void _markQueuedTasksWaitingForWifi() {
+    for (final task in state) {
+      if (task.status.value == DownloadStatus.queued) {
+        task.isWaitingForWifi = true;
+      }
+    }
+  }
+
+  void _persistBestEffort(DownloadTask task) {
+    unawaited(_persistTask(task).catchError((_) {}));
+  }
+
+  Future<void> _startNativeDownload(DownloadTask task) async {
+    final generation = _generationFor(task.id);
+    try {
+      if (await downloadFileStore.requiresLegacyWritePermission()) {
+        final permission = await Permission.storage.request();
+        if (!permission.isGranted) {
+          throw const FileSystemException(
+            'Cần quyền lưu trữ để lưu tệp vào thư mục công khai',
+          );
+        }
+      }
+      if (!_ownsStart(task, generation)) return;
+      final destination = await downloadFileStore.destinationFor(
+        title: task.title,
+        sourceUrl: task.url,
+        mediaType: task.mediaType,
+      );
+      if (!_ownsStart(task, generation)) return;
       task.status.value = DownloadStatus.starting;
-      task.filePath = '${dir.path}/${_sanitizeFilename(task.title)}';
-      await _dao.update(task.id, 0, 'starting');
-      
+      task.filePath = destination.path;
+      await _persistTask(task);
+      if (!_ownsStart(task, generation)) return;
+
       final subscription = ref.read(subscriptionProvider);
-      final isPro = subscription.isPro; 
-      final maxThreads = isPro ? 8 : 2; // Đỉnh cao công nghệ x8 Boost cho PRO
+      final maxThreads = FeatureGate.maxDownloadChunks(
+        subscription,
+        hasOneVideoProAccess: task.hasOneVideoProAccess,
+      );
 
       // Gọi Engine mới tải đa luồng
-      
-        if (!await FlutterForegroundTask.isRunningService) {
-          FlutterForegroundTask.startService(
+
+      if (!await FlutterForegroundTask.isRunningService) {
+        try {
+          await FlutterForegroundTask.startService(
             notificationTitle: 'Đang tải xuống video',
             notificationText: task.url.split('/').last,
             callback: startCallback,
           );
-        } else {
-          FlutterForegroundTask.updateService(
+        } catch (error) {
+          debugPrint('Foreground service failed to start: $error');
+        }
+      } else {
+        try {
+          await FlutterForegroundTask.updateService(
             notificationTitle: 'Đang tải xuống video',
             notificationText: task.url.split('/').last,
           );
+        } catch (error) {
+          debugPrint('Foreground service update failed: $error');
         }
+      }
 
-        _engine.startDownload(
+      if (!_ownsStart(task, generation)) return;
 
-        taskId: task.id,
-        url: task.url,
-        savePath: task.filePath!,
-        maxThreads: maxThreads,
-        onProgress: (status) {
-          if (!ref.mounted) return;
-          
-          if (status.isFailed) {
-            task.status.value = DownloadStatus.failed;
-            task.errorMessage = status.error ?? 'Gián đoạn kết nối mạng';
-            task.speed.value = 'Gián đoạn - Bấm thử lại';
-            _dao.update(task.id, task.progress.value, 'failed', errorMessage: task.errorMessage);
-            if (ref.read(persistentNotificationEnabledProvider)) {
-              NotificationService().showCompletionNotification(
-                'Tải xuống bị gián đoạn',
-                'Tệp "${task.title}" chưa hoàn tất. Bấm để thử lại.',
-              );
-            }
-            _processQueue();
-          } else if (status.isCompleted) {
-            _handleDownloadCompletion(task);
-          } else {
-            task.status.value = DownloadStatus.running;
-            task.progress.value = status.progress;
-            
-            // Format UI tốc độ
-            if (status.boostSpeed.isNotEmpty) {
-              task.speed.value = '${status.baseSpeed} ${status.boostSpeed} • ${status.eta}';
-            } else {
-              task.speed.value = '${status.baseSpeed} • ${status.eta}';
-            }
-            
-            _dao.update(task.id, status.progress, 'running');
-          }
-        },
+      unawaited(
+        _engine
+            .startDownload(
+              taskId: task.id,
+              url: task.url,
+              savePath: task.filePath!,
+              maxThreads: maxThreads,
+              headers: task.httpHeaders,
+              onProgress: (status) {
+                if (!ref.mounted || _generationFor(task.id) != generation)
+                  return;
+
+                if (status.isFailed) {
+                  task.status.value = DownloadStatus.failed;
+                  task.errorMessage = status.error ?? 'Gián đoạn kết nối mạng';
+                  task.speed.value = 'Gián đoạn - Bấm thử lại';
+                  _persistBestEffort(task);
+                  if (ref.read(persistentNotificationEnabledProvider)) {
+                    _ignoreNotificationFailure(
+                      _notifications.showCompletionNotification(
+                        'Tải xuống bị gián đoạn',
+                        'Tệp "${task.title}" chưa hoàn tất. Bấm để thử lại.',
+                      ),
+                    );
+                  }
+                  _processQueue();
+                } else if (status.isCompleted) {
+                  unawaited(
+                    _handleDownloadCompletion(task).catchError((error) async {
+                      await _failCompletedFile(
+                        task,
+                        'Không thể hoàn tất tải xuống: $error',
+                      );
+                    }),
+                  );
+                } else {
+                  task.status.value = DownloadStatus.running;
+                  task.progress.value = status.progress;
+                  task.bytesReceived.value = status.bytesReceived;
+                  task.totalBytes.value = status.totalBytes;
+
+                  // Format UI tốc độ
+                  if (status.boostSpeed.isNotEmpty) {
+                    task.speed.value =
+                        '${status.baseSpeed} ${status.boostSpeed} • ${status.eta}';
+                  } else {
+                    task.speed.value = '${status.baseSpeed} • ${status.eta}';
+                  }
+
+                  _persistBestEffort(task);
+                  _updateNotification();
+                }
+              },
+            )
+            .catchError((error) async {
+              if (!ref.mounted || _generationFor(task.id) != generation) return;
+              await _failCompletedFile(task, 'Tải xuống bị gián đoạn: $error');
+            }),
       );
     } catch (e) {
       debugPrint('DownloadEngine: failed to start ${task.url}: $e');
+      if (!ref.mounted || _generationFor(task.id) != generation) return;
       task.status.value = DownloadStatus.failed;
       task.errorMessage = e.toString();
-      if (!ref.mounted) return;
-      await _dao.update(task.id, 0, 'failed', errorMessage: task.errorMessage);
+      try {
+        await _persistTask(task);
+      } catch (_) {}
       _processQueue();
     }
   }
 
   Future<void> _handleDownloadCompletion(DownloadTask task) async {
-    if (task.isAudioOnly && task.filePath != null) {
+    if (task.filePath == null) {
+      await _failCompletedFile(task, 'Không tìm thấy tệp đã tải xuống');
+      return;
+    }
+    if (task.recoveryPhase == DownloadRecoveryPhase.none &&
+        task.mediaType == DownloadMediaType.audio &&
+        !DownloadFileStore.isAudio(task.filePath!)) {
+      final inputPath = task.filePath!;
+      final outputPath = AudioExtractor.outputPathFor(inputPath, format: 'mp3');
+      task.recoveryPhase = DownloadRecoveryPhase.converting;
+      task.pendingOutputPath = outputPath;
       task.status.value = DownloadStatus.converting;
       task.speed.value = 'Đang chuyển đổi sang MP3...';
-      _dao.update(task.id, 0, 'converting');
+      _updateNotification();
+      try {
+        await _persistTask(task);
+      } catch (error) {
+        await _failCompletedFile(
+          task,
+          'Không thể lưu trạng thái chuyển đổi: $error',
+        );
+        return;
+      }
 
       final newPath = await AudioExtractor.extract(
-        task.filePath!, 
+        inputPath,
         format: 'mp3',
         bitrate: task.audioBitrate,
         onProgress: (percent) {
           if (!ref.mounted) return;
           task.progress.value = percent.toDouble();
           task.speed.value = 'Đang chuyển đổi sang MP3 ($percent%)...';
-          _dao.update(task.id, percent.toDouble(), 'converting');
+          _persistBestEffort(task);
         },
       );
-      
       if (!ref.mounted) return;
+      if (newPath == null) {
+        await _failCompletedFile(
+          task,
+          'Không thể chuyển đổi tệp tải xuống sang MP3',
+        );
+        return;
+      }
 
-      if (newPath != null) {
-        // Xóa file cũ
-        final oldFile = File(task.filePath!);
-        if (await oldFile.exists()) {
-          await oldFile.delete();
-        }
-        task.filePath = newPath;
-      } else {
-        // Fallback: Just keep the original file if extraction fails but mark as completed
-        debugPrint('MP3 conversion failed for ${task.id}');
+      task.filePath = newPath;
+      task.pendingOutputPath = null;
+      task.recoveryPhase = DownloadRecoveryPhase.readyToPublish;
+      try {
+        await _persistTask(task);
+      } catch (error) {
+        task.filePath = inputPath;
+        task.recoveryPhase = DownloadRecoveryPhase.converting;
+        task.pendingOutputPath = outputPath;
+        task.status.value = DownloadStatus.failed;
+        task.errorMessage = 'Không thể lưu trạng thái chuyển đổi: $error';
+        _persistBestEffort(task);
+        return;
+      }
+      task.status.value = DownloadStatus.publishing;
+      _updateNotification();
+      try {
+        final oldFile = File(inputPath);
+        if (await oldFile.exists()) await oldFile.delete();
+      } catch (_) {
+        // The converted output is now durable; an orphan input is harmless
+        // and is cleaned by the normal staging cleanup path.
       }
     }
 
-    task.progress.value = 100;
-    task.status.value = DownloadStatus.completed;
-      if (ref.read(persistentNotificationEnabledProvider)) {
-        NotificationService().showCompletionNotification('Hoàn tất tải xuống', task.title);
+    await _completePublication(task);
+  }
+
+  Future<DownloadActionResult> _completePublication(
+    DownloadTask task, {
+    int collisionAttempts = 0,
+  }) async {
+    final sourcePath = task.filePath;
+    if (sourcePath == null) {
+      final error = const FileSystemException(
+        'Không tìm thấy tệp đã tải xuống',
+      );
+      await _failCompletedFile(task, error.toString());
+      return DownloadActionResult.failure(error);
+    }
+
+    PreparedDownloadPublication? prepared;
+    if (task.recoveryPhase == DownloadRecoveryPhase.none) {
+      task.recoveryPhase = DownloadRecoveryPhase.readyToPublish;
+      try {
+        await _persistTask(task);
+      } catch (error) {
+        await _failCompletedFile(
+          task,
+          'Không thể lưu trạng thái xuất bản: $error',
+        );
+        return DownloadActionResult.failure(error);
       }
-      _updateNotification();
+    }
+    if (task.recoveryPhase == DownloadRecoveryPhase.publicationPrepared) {
+      if (task.publicationId == null || task.publicationPath == null) {
+        final error = StateError('Publication identity is incomplete');
+        await _failCompletedFile(task, error.toString());
+        return DownloadActionResult.failure(error);
+      }
+      prepared = PreparedDownloadPublication(
+        id: task.publicationId!,
+        path: task.publicationPath!,
+      );
+      try {
+        final probe = await downloadFileStore.inspectPublication(prepared);
+        if (probe.state == DownloadPublicationState.published) {
+          task.filePath = probe.path ?? prepared.path;
+          final result = await _persistCompleted(task);
+          if (result.succeeded) {
+            await _deleteDistinctPrivateSource(sourcePath, task.filePath!);
+          }
+          return result;
+        }
+        if (probe.state == DownloadPublicationState.missing) {
+          final error = StateError('Prepared publication is missing');
+          await _failCompletedFile(task, error.toString());
+          return DownloadActionResult.failure(error);
+        }
+      } catch (error) {
+        await _failCompletedFile(
+          task,
+          'Không thể kiểm tra tệp đã xuất bản: $error',
+        );
+        return DownloadActionResult.failure(error);
+      }
+    } else if (task.recoveryPhase == DownloadRecoveryPhase.readyToPublish) {
+      try {
+        prepared = await downloadFileStore.preparePublication(
+          File(sourcePath),
+          mediaType: task.mediaType,
+        );
+        task.publicationId = prepared.id;
+        task.publicationPath = prepared.path;
+        task.recoveryPhase = DownloadRecoveryPhase.publicationPrepared;
+        await _persistTask(task, statusOverride: DownloadStatus.publishing);
+        task.status.value = DownloadStatus.publishing;
+        _updateNotification();
+      } catch (error) {
+        if (prepared != null) {
+          try {
+            await downloadFileStore.abandonPublication(prepared);
+          } catch (_) {}
+        }
+        task.recoveryPhase = DownloadRecoveryPhase.readyToPublish;
+        await _failCompletedFile(
+          task,
+          'Không thể chuẩn bị nơi lưu tệp: $error',
+        );
+        return DownloadActionResult.failure(error);
+      }
+    } else {
+      final error = StateError('Unsupported completion recovery phase');
+      await _failCompletedFile(task, error.toString());
+      return DownloadActionResult.failure(error);
+    }
+
+    try {
+      final published = await downloadFileStore.commitPublication(
+        File(sourcePath),
+        prepared,
+        mediaType: task.mediaType,
+      );
+      task.filePath = published.path;
+      return _persistCompleted(task);
+    } catch (error) {
+      final oldPublication =
+          (task.publicationId != null && task.publicationPath != null)
+          ? PreparedDownloadPublication(
+              id: task.publicationId!,
+              path: task.publicationPath!,
+            )
+          : null;
+      if (oldPublication != null) {
+        // A platform commit may have made the destination durable before a
+        // later bookkeeping/query step failed. Re-inspect the exact identity
+        // before abandoning it, otherwise retrying would create a duplicate
+        // public file.
+        try {
+          final probe = await downloadFileStore.inspectPublication(
+            oldPublication,
+          );
+          if (probe.state == DownloadPublicationState.published) {
+            task.filePath = probe.path ?? oldPublication.path;
+            final result = await _persistCompleted(task);
+            if (result.succeeded) {
+              await _deleteDistinctPrivateSource(sourcePath, task.filePath!);
+            }
+            return result;
+          }
+        } catch (_) {
+          // Continue with the safe abandon/failure path below.
+        }
+        try {
+          await downloadFileStore.abandonPublication(oldPublication);
+        } catch (_) {}
+        task.recoveryPhase = DownloadRecoveryPhase.readyToPublish;
+        task.publicationId = null;
+        task.publicationPath = null;
+      }
+      if (error is DownloadPublicationCollision && collisionAttempts < 3) {
+        try {
+          // The source remains private and complete. Persist the new recovery
+          // phase before selecting another candidate so a crash cannot leave
+          // a stale, already-colliding publication identity authoritative.
+          await _persistTask(task, statusOverride: DownloadStatus.publishing);
+        } catch (persistError) {
+          await _failCompletedFile(
+            task,
+            'Không thể lưu trạng thái xuất bản lại: $persistError',
+          );
+          return DownloadActionResult.failure(persistError);
+        }
+        return _completePublication(
+          task,
+          collisionAttempts: collisionAttempts + 1,
+        );
+      }
+      await _failCompletedFile(
+        task,
+        'Không thể lưu tệp vào bộ nhớ thiết bị: $error',
+      );
+      return DownloadActionResult.failure(error);
+    }
+  }
+
+  Future<DownloadActionResult> _persistCompleted(DownloadTask task) async {
+    final previousPhase = task.recoveryPhase;
+    final previousPendingOutput = task.pendingOutputPath;
+    final previousPublicationId = task.publicationId;
+    final previousPublicationPath = task.publicationPath;
+    task.progress.value = 100;
+    task.bytesReceived.value = task.totalBytes.value;
+    task.recoveryPhase = DownloadRecoveryPhase.none;
+    task.pendingOutputPath = null;
+    task.publicationId = null;
+    task.publicationPath = null;
+    task.errorMessage = null;
+    try {
+      await _persistTask(task, statusOverride: DownloadStatus.completed);
+    } catch (error) {
+      task.recoveryPhase = previousPhase == DownloadRecoveryPhase.none
+          ? DownloadRecoveryPhase.publicationPrepared
+          : previousPhase;
+      task.pendingOutputPath = previousPendingOutput;
+      task.publicationId = previousPublicationId;
+      task.publicationPath = previousPublicationPath;
+      task.status.value = DownloadStatus.failed;
+      task.errorMessage = 'Không thể lưu trạng thái hoàn tất: $error';
+      _persistBestEffort(task);
+      return DownloadActionResult.failure(error);
+    }
+
+    task.status.value = DownloadStatus.completed;
     task.speed.value = 'Đã hoàn tất';
-    _dao.update(task.id, 100, 'completed');
-    
-    // Gọi tính năng Review tự động (xin 5 sao khi người dùng vui vẻ nhất)
+    if (ref.read(persistentNotificationEnabledProvider)) {
+      _ignoreNotificationFailure(
+        _notifications.showCompletionNotification(
+          'Hoàn tất tải xuống',
+          task.title,
+        ),
+      );
+    }
+    _updateNotification();
+    if (!ref.mounted) return const DownloadActionResult.success();
+    ref.read(downloadLibraryRevisionProvider.notifier).markChanged();
     ReviewService.requestReviewIfNeeded();
-    
+    _processQueue();
+    return const DownloadActionResult.success();
+  }
+
+  Future<void> _deleteDistinctPrivateSource(
+    String sourcePath,
+    String publishedPath,
+  ) async {
+    if (sourcePath == publishedPath) return;
+    final source = File(sourcePath);
+    try {
+      if (await source.exists()) await source.delete();
+    } catch (_) {
+      // Completed state is already durable; cleanup can be retried without
+      // re-copying or re-queuing the published file.
+    }
+  }
+
+  Future<DownloadActionResult> _recoverTaskCommit(DownloadTask task) async {
+    switch (task.recoveryPhase) {
+      case DownloadRecoveryPhase.converting:
+        if (task.filePath == null || !await File(task.filePath!).exists()) {
+          final error = StateError('Conversion input is missing');
+          await _failCompletedFile(task, error.toString());
+          return DownloadActionResult.failure(error);
+        }
+        task.status.value = DownloadStatus.converting;
+        _updateNotification();
+        final input = task.filePath!;
+        final output =
+            task.pendingOutputPath ??
+            AudioExtractor.outputPathFor(input, format: 'mp3');
+        task.pendingOutputPath = output;
+        try {
+          await _persistTask(task);
+          final result = await AudioExtractor.extract(
+            input,
+            format: 'mp3',
+            bitrate: task.audioBitrate,
+          );
+          if (result == null) throw StateError('Audio conversion failed');
+          task.filePath = result;
+          task.pendingOutputPath = null;
+          task.recoveryPhase = DownloadRecoveryPhase.readyToPublish;
+          await _persistTask(task);
+          task.status.value = DownloadStatus.publishing;
+          _updateNotification();
+          if (await File(input).exists()) await File(input).delete();
+        } catch (error) {
+          await _failCompletedFile(
+            task,
+            'Không thể khôi phục chuyển đổi: $error',
+          );
+          return DownloadActionResult.failure(error);
+        }
+        return _completePublication(task);
+      case DownloadRecoveryPhase.readyToPublish:
+      case DownloadRecoveryPhase.publicationPrepared:
+        return _completePublication(task);
+      case DownloadRecoveryPhase.deleting:
+        return prepareDiscard(task.id);
+      case DownloadRecoveryPhase.none:
+        return DownloadActionResult.failure(
+          StateError('No completion recovery is pending'),
+        );
+    }
+  }
+
+  Future<void> _failCompletedFile(DownloadTask task, String message) async {
+    task.status.value = DownloadStatus.failed;
+    task.errorMessage = message;
+    task.speed.value = 'Lưu tệp thất bại - Bấm thử lại';
+    try {
+      await _persistTask(task, statusOverride: DownloadStatus.failed);
+    } catch (_) {
+      // Storage failure persists. In-memory state is already 'failed';
+      // the durable record cannot be updated here. Recovery metadata remains
+      // in memory and will be persisted on the next explicit retry.
+    }
+    if (ref.read(persistentNotificationEnabledProvider)) {
+      _ignoreNotificationFailure(
+        _notifications.showCompletionNotification(
+          'Không thể lưu tệp tải xuống',
+          task.title,
+        ),
+      );
+    }
+    _updateNotification();
     _processQueue();
   }
 
-  Future<Directory> _downloadDirectory() async {
-    final customPath = await SettingsService.getCustomDownloadDir();
-    if (customPath != null) {
-      final customDir = Directory(customPath);
-      if (await customDir.exists()) return customDir;
-    }
+  @visibleForTesting
+  Future<void> handleCompletionForTesting(DownloadTask task) =>
+      _handleDownloadCompletion(task);
 
-    if (Platform.isAndroid) {
-      // Use external storage downloads dir on Android
-      final extDir = await getExternalStorageDirectory();
-      if (extDir != null) {
-        final downloadsDir = Directory('${extDir.path}/Downloads');
-        if (!await downloadsDir.exists()) await downloadsDir.create(recursive: true);
-        return downloadsDir;
-      }
-    }
-    return getApplicationDocumentsDirectory();
-  }
+  @visibleForTesting
+  void updateNotificationForTesting() => _updateNotification();
 
-  String _sanitizeFilename(String name) {
-    return name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+  @visibleForTesting
+  void handleConnectivityForTesting(List<ConnectivityResult> results) {
+    _handleConnectivityChanged(results);
   }
 
   // Update progress (called from progress listener or internally)
@@ -346,6 +994,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     task.status.value = DownloadStatus.running;
     task.speed.value = speed;
     _dao.update(id, progress, 'running');
+    _updateNotification();
   }
 
   void markComplete(String id) {
@@ -353,10 +1002,15 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     if (task == null) return;
     task.progress.value = 100;
     task.status.value = DownloadStatus.completed;
-      if (ref.read(persistentNotificationEnabledProvider)) {
-        NotificationService().showCompletionNotification('Hoàn tất tải xuống', task.title);
-      }
-      _updateNotification();
+    if (ref.read(persistentNotificationEnabledProvider)) {
+      _ignoreNotificationFailure(
+        _notifications.showCompletionNotification(
+          'Hoàn tất tải xuống',
+          task.title,
+        ),
+      );
+    }
+    _updateNotification();
     task.speed.value = '0 KB/s';
     _dao.update(id, 100, 'completed');
     _processQueue();
@@ -370,33 +1024,57 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     task.speed.value = error;
     task.errorMessage = error;
     _dao.update(id, 0, 'failed', errorMessage: error);
+    _updateNotification();
     _processQueue();
   }
 
-  Future<void> pause(String id) async {
+  Future<DownloadActionResult> pause(String id) async {
     final task = state.firstWhereOrNull((t) => t.id == id);
-    if (task == null) return;
-    
-    _engine.cancel(id); // Hủy download hiện tại
-    task.status.value = DownloadStatus.paused;
-    _dao.update(id, task.progress.value, 'paused');
-    _processQueue();
-  }
-
-  Future<void> resume(String id) async {
-    final task = state.firstWhereOrNull((t) => t.id == id);
-    if (task == null) return;
-
-    if (Platform.environment.containsKey('FLUTTER_TEST')) {
-      task.status.value = DownloadStatus.starting;
-      _processQueue();
-      return;
+    if (task == null) return const DownloadActionResult.failure('Task missing');
+    final status = task.status.value;
+    if (status != DownloadStatus.running &&
+        status != DownloadStatus.starting &&
+        status != DownloadStatus.queued) {
+      return const DownloadActionResult.failure('Task is not active');
     }
+    try {
+      await _persistTask(task, statusOverride: DownloadStatus.paused);
+      _invalidateGeneration(id);
+      _engine.cancel(id);
+      await _engine.waitForSettlement(id);
+      task.status.value = DownloadStatus.paused;
+      task.speed.value = 'Đã tạm dừng';
+      _updateNotification();
+      _processQueue();
+      return const DownloadActionResult.success();
+    } catch (error) {
+      return DownloadActionResult.failure(error);
+    }
+  }
 
-    // Với engine mới, do chưa hỗ trợ resume (lưu trạng thái bytes), ta enqueue lại từ đầu
-    task.status.value = DownloadStatus.queued;
-    task.progress.value = 0;
-    _processQueue();
+  Future<DownloadActionResult> resume(String id) async {
+    final task = state.firstWhereOrNull((t) => t.id == id);
+    if (task == null ||
+        (task.status.value != DownloadStatus.paused &&
+            task.status.value != DownloadStatus.failed)) {
+      return const DownloadActionResult.failure('Task is not resumable');
+    }
+    if (task.recoveryPhase != DownloadRecoveryPhase.none) {
+      return _recoverTaskCommit(task);
+    }
+    final priorStatus = task.status.value;
+    final priorError = task.errorMessage;
+    try {
+      task.errorMessage = null;
+      await _persistTask(task, statusOverride: DownloadStatus.queued);
+      task.status.value = DownloadStatus.queued;
+      _processQueue();
+      return const DownloadActionResult.success();
+    } catch (error) {
+      task.status.value = priorStatus;
+      task.errorMessage = priorError;
+      return DownloadActionResult.failure(error);
+    }
   }
 
   Future<void> remove(String id) async {
@@ -404,51 +1082,182 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     if (task != null && !Platform.environment.containsKey('FLUTTER_TEST')) {
       _engine.cancel(id);
     }
+    _invalidateGeneration(id);
     state = state.where((t) => t.id != id).toList();
-    _dao.delete(id);
+    unawaited(_dao.delete(id).catchError((_) {}));
     _processQueue();
   }
 
-  Future<void> pauseAll() async {
-    for (final task in state) {
-      final s = task.status.value;
-      if (s == DownloadStatus.running ||
-          s == DownloadStatus.starting ||
-          s == DownloadStatus.queued) {
-        if (!Platform.environment.containsKey('FLUTTER_TEST')) {
-          _engine.cancel(task.id);
-        }
-        task.status.value = DownloadStatus.paused;
-        _dao.update(task.id, task.progress.value, 'paused');
+  /// Removes only the task record. The downloaded file is deliberately kept.
+  Future<void> clearRecord(String id) async {
+    final task = state.firstWhereOrNull((t) => t.id == id);
+    if (task == null) return;
+    try {
+      await _dao.delete(id);
+      if (!ref.mounted) return;
+      state = state.where((candidate) => candidate.id != id).toList();
+      _invalidateGeneration(id);
+      _processQueue();
+    } catch (error) {
+      task.errorMessage = error.toString();
+    }
+  }
+
+  Future<DownloadActionResult> prepareDiscard(String id) async {
+    final task = state.firstWhereOrNull((t) => t.id == id);
+    if (task == null) return const DownloadActionResult.failure('Task missing');
+    if (task.status.value == DownloadStatus.completed &&
+        task.recoveryPhase == DownloadRecoveryPhase.none) {
+      try {
+        await _dao.delete(id);
+        return const DownloadActionResult.success();
+      } catch (error) {
+        return DownloadActionResult.failure(error);
       }
     }
+
+    task.recoveryPhase = DownloadRecoveryPhase.deleting;
+    task.status.value = DownloadStatus.deleting;
+    try {
+      await _persistTask(task);
+      _invalidateGeneration(id);
+      if (task.publicationId != null && task.publicationPath != null) {
+        await downloadFileStore.abandonPublication(
+          PreparedDownloadPublication(
+            id: task.publicationId!,
+            path: task.publicationPath!,
+          ),
+        );
+      }
+      final target = task.filePath;
+      if (target != null) {
+        await _engine.cancelAndDiscard(id, target);
+      }
+      final output = task.pendingOutputPath;
+      if (output != null && _isOwnedConversionOutput(task, output)) {
+        final outputFile = File(output);
+        if (await outputFile.exists()) await outputFile.delete();
+      }
+      await _dao.delete(id);
+      return const DownloadActionResult.success();
+    } catch (error) {
+      task.recoveryPhase = DownloadRecoveryPhase.deleting;
+      task.status.value = DownloadStatus.failed;
+      task.errorMessage = 'Không thể hủy tải xuống: $error';
+      _persistBestEffort(task);
+      return DownloadActionResult.failure(error);
+    }
+  }
+
+  bool _isOwnedConversionOutput(DownloadTask task, String outputPath) {
+    final inputPath = task.filePath;
+    if (inputPath == null || inputPath.isEmpty) return false;
+    return AudioExtractor.outputPathFor(inputPath, format: 'mp3') == outputPath;
+  }
+
+  void commitDiscardInMemory(String id) {
+    if (!ref.mounted) return;
+    state = state.where((candidate) => candidate.id != id).toList();
+    _invalidateGeneration(id);
     _processQueue();
   }
 
-  Future<void> resumeAll() async {
-    for (final task in state) {
-      final s = task.status.value;
-      if (s == DownloadStatus.paused || s == DownloadStatus.failed) {
-        task.status.value = DownloadStatus.queued;
+  Future<DownloadBatchActionResult> pauseAll() async {
+    var succeeded = 0;
+    var failed = 0;
+    final tasks = state
+        .where((task) {
+          final s = task.status.value;
+          return s == DownloadStatus.running ||
+              s == DownloadStatus.starting ||
+              s == DownloadStatus.queued;
+        })
+        .toList(growable: false);
+    for (final task in tasks) {
+      final result = await pause(task.id);
+      if (result.succeeded) {
+        succeeded++;
+      } else {
+        failed++;
       }
     }
-    _processQueue();
+    return DownloadBatchActionResult(
+      succeededCount: succeeded,
+      failedCount: failed,
+    );
   }
 
-  Future<void> clearCompleted() async {
-    final completedTasks = state.where((t) => t.status.value == DownloadStatus.completed).toList();
+  Future<DownloadBatchActionResult> resumeAll() async {
+    var succeeded = 0;
+    var failed = 0;
+    final tasks = state
+        .where((task) => task.status.value == DownloadStatus.paused)
+        .toList(growable: false);
+    for (final task in tasks) {
+      final result = await resume(task.id);
+      if (result.succeeded) {
+        succeeded++;
+      } else {
+        failed++;
+      }
+    }
+    return DownloadBatchActionResult(
+      succeededCount: succeeded,
+      failedCount: failed,
+    );
+  }
+
+  Future<ClearCompletedDownloadsResult> clearCompleted() async {
+    var clearedCount = 0;
+    var failedCount = 0;
+    final completedTasks = state
+        .where((t) => t.status.value == DownloadStatus.completed)
+        .toList(growable: false);
+
     for (final task in completedTasks) {
-      await remove(task.id);
-    }
-  }
-
-  Future<void> retryAllFailed() async {
-    for (final task in state) {
-      if (task.status.value == DownloadStatus.failed) {
-        task.status.value = DownloadStatus.queued;
+      try {
+        await _dao.delete(task.id);
+        if (ref.mounted) {
+          state = state.where((candidate) => candidate.id != task.id).toList();
+        }
+        clearedCount++;
+      } catch (_) {
+        failedCount++;
       }
     }
-    _processQueue();
+    if (clearedCount > 0) _processQueue();
+    return ClearCompletedDownloadsResult(
+      clearedCount: clearedCount,
+      failedCount: failedCount,
+    );
+  }
+
+  Future<RetryFailedDownloadsResult> retryAllFailed() async {
+    var retriedCount = 0;
+    var failedCount = 0;
+    final failedTasks = state
+        .where((task) => task.status.value == DownloadStatus.failed)
+        .toList(growable: false);
+
+    for (final task in failedTasks) {
+      try {
+        final result = task.recoveryPhase == DownloadRecoveryPhase.none
+            ? await resume(task.id)
+            : await _recoverTaskCommit(task);
+        if (result.succeeded) {
+          retriedCount++;
+        } else {
+          failedCount++;
+        }
+      } catch (_) {
+        failedCount++;
+      }
+    }
+    if (retriedCount > 0) _processQueue();
+    return RetryFailedDownloadsResult(
+      retriedCount: retriedCount,
+      failedCount: failedCount,
+    );
   }
 }
 
@@ -464,9 +1273,14 @@ extension _FirstWhereOrNull<T> on List<T> {
 
 final activeDownloadsCountProvider = Provider<int>((ref) {
   final list = ref.watch(downloadsListProvider);
-  return list.where((t) => t.status.value == DownloadStatus.running || t.status.value == DownloadStatus.starting).length;
+  return list
+      .where(
+        (t) =>
+            t.status.value == DownloadStatus.running ||
+            t.status.value == DownloadStatus.starting,
+      )
+      .length;
 });
-
 
 @pragma('vm:entry-point')
 void startCallback() {
@@ -492,3 +1306,5 @@ class MyTaskHandler extends TaskHandler {
   @override
   void onNotificationPressed() => FlutterForegroundTask.launchApp();
 }
+
+

@@ -6,6 +6,7 @@ import 'package:video_downloader_app/services/settings_service.dart';
 
 class AdBlockerEnabledNotifier extends Notifier<bool> {
   bool _isMounted = true;
+  int _revision = 0;
   @override
   bool build() {
     ref.onDispose(() => _isMounted = false);
@@ -14,11 +15,13 @@ class AdBlockerEnabledNotifier extends Notifier<bool> {
   }
 
   Future<void> _load() async {
+    final revision = _revision;
     final val = await SettingsService.isAdBlockerEnabled();
-    if (_isMounted) state = val;
+    if (_isMounted && revision == _revision) state = val;
   }
 
   Future<void> toggle(bool value) async {
+    _revision++;
     state = value;
     await SettingsService.setAdBlockerEnabled(value);
   }
@@ -26,7 +29,8 @@ class AdBlockerEnabledNotifier extends Notifier<bool> {
 
 final adBlockerEnabledProvider =
     NotifierProvider<AdBlockerEnabledNotifier, bool>(
-        AdBlockerEnabledNotifier.new);
+      AdBlockerEnabledNotifier.new,
+    );
 
 class AdBlockDisabledDomainsNotifier extends Notifier<List<String>> {
   bool _isMounted = true;
@@ -59,7 +63,8 @@ class AdBlockDisabledDomainsNotifier extends Notifier<List<String>> {
 
 final adBlockDisabledDomainsProvider =
     NotifierProvider<AdBlockDisabledDomainsNotifier, List<String>>(
-        AdBlockDisabledDomainsNotifier.new);
+      AdBlockDisabledDomainsNotifier.new,
+    );
 
 class PopupBlockDisabledDomainsNotifier extends Notifier<List<String>> {
   bool _isMounted = true;
@@ -92,8 +97,10 @@ class PopupBlockDisabledDomainsNotifier extends Notifier<List<String>> {
 
 final popupBlockDisabledDomainsProvider =
     NotifierProvider<PopupBlockDisabledDomainsNotifier, List<String>>(
-        PopupBlockDisabledDomainsNotifier.new);
+      PopupBlockDisabledDomainsNotifier.new,
+    );
 
 // AdGuard-style AdBlocker Provider
-final adBlockManagerProvider =
-    Provider<AdBlockManager>((ref) => AdBlockManager());
+final adBlockManagerProvider = Provider<AdBlockManager>(
+  (ref) => AdBlockManager(),
+);

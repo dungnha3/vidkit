@@ -2,8 +2,37 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
+
+enum ShareActionStatus { success, missing, failure }
+
+class ShareActionResult {
+  const ShareActionResult.success()
+    : status = ShareActionStatus.success,
+      error = null;
+  const ShareActionResult.missing([this.error])
+    : status = ShareActionStatus.missing;
+  const ShareActionResult.failure(this.error)
+    : status = ShareActionStatus.failure;
+
+  final ShareActionStatus status;
+  final Object? error;
+
+  bool get succeeded => status == ShareActionStatus.success;
+}
+
+typedef ShareFilesWriter = Future<ShareResultStatus> Function(
+  List<XFile> files, {
+  String? text,
+});
+typedef ClipboardWriter = Future<void> Function(String value);
+typedef TargetShareWriter = Future<bool> Function(
+  String filePath,
+  String packageName,
+);
 
 /// NEW: Social Features Service
 /// 
@@ -15,12 +44,28 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// - Quick sharing to social media
 class SocialFeaturesService {
 
-  SocialFeaturesService._();
+  SocialFeaturesService._()
+    : _shareWriter = null,
+      _clipboardWriter = null,
+      _targetShareWriter = null;
+  @visibleForTesting
+  SocialFeaturesService.forTesting({
+    ShareFilesWriter? shareWriter,
+    ClipboardWriter? clipboardWriter,
+    TargetShareWriter? targetShareWriter,
+  }) : _shareWriter = shareWriter,
+       _clipboardWriter = clipboardWriter,
+       _targetShareWriter = targetShareWriter;
+
   static SocialFeaturesService? _instance;
   static SocialFeaturesService get instance {
     _instance ??= SocialFeaturesService._();
     return _instance!;
   }
+
+  final ShareFilesWriter? _shareWriter;
+  final ClipboardWriter? _clipboardWriter;
+  final TargetShareWriter? _targetShareWriter;
 
   // ==========================================
   // REVIEW & RATING PROMPT
@@ -68,51 +113,46 @@ class SocialFeaturesService {
   // ==========================================
 
   /// Share video file to other apps
-  Future<bool> shareVideo(String filePath, {String? text}) async {
+  Future<ShareActionResult> shareVideo(
+    String filePath, {
+    String? text,
+  }) async {
+    if (!await File(filePath).exists()) return const ShareActionResult.missing();
     try {
-      final file = File(filePath);
-      if (!await file.exists()) {
-        throw Exception('File not found: $filePath');
-      }
-
-      final xFile = XFile(filePath);
-      final result = await Share.shareXFiles(
-        [xFile],
+      final status = await (_shareWriter ?? _defaultShareWriter)(
+        [XFile(filePath)],
         text: text ?? 'Check out this video from VideoDowload!',
       );
-
-      return result.status == ShareResultStatus.success;
+      return status == ShareResultStatus.success
+          ? const ShareActionResult.success()
+          : ShareActionResult.failure(StateError('Share was dismissed'));
     } catch (e) {
       debugPrint('Failed to share video: $e');
-      return false;
+      return ShareActionResult.failure(e);
     }
   }
 
   /// Share multiple videos
-  Future<bool> shareMultipleVideos(List<String> filePaths, {String? text}) async {
+  Future<ShareActionResult> shareMultipleVideos(
+    List<String> filePaths, {
+    String? text,
+  }) async {
+    final xFiles = <XFile>[];
+    for (final filePath in filePaths) {
+      if (await File(filePath).exists()) xFiles.add(XFile(filePath));
+    }
+    if (xFiles.isEmpty) return const ShareActionResult.missing();
     try {
-      final xFiles = <XFile>[];
-      
-      for (final filePath in filePaths) {
-        final file = File(filePath);
-        if (await file.exists()) {
-          xFiles.add(XFile(filePath));
-        }
-      }
-
-      if (xFiles.isEmpty) {
-        throw Exception('No valid files to share');
-      }
-
-      final result = await Share.shareXFiles(
+      final status = await (_shareWriter ?? _defaultShareWriter)(
         xFiles,
         text: text ?? 'Sharing ${xFiles.length} videos from VideoDowload',
       );
-
-      return result.status == ShareResultStatus.success;
+      return status == ShareResultStatus.success
+          ? const ShareActionResult.success()
+          : ShareActionResult.failure(StateError('Share was dismissed'));
     } catch (e) {
       debugPrint('Failed to share videos: $e');
-      return false;
+      return ShareActionResult.failure(e);
     }
   }
 
@@ -148,6 +188,10 @@ class SocialFeaturesService {
         filePath: filePath,
         title: title,
         thumbnail: thumbnail,
+        onShare: () => shareVideo(filePath),
+        onWhatsApp: () => shareToWhatsApp(filePath),
+        onTelegram: () => shareToTelegram(filePath),
+        onCopyLink: () => copyLink(filePath),
       ),
     );
   }
@@ -157,20 +201,76 @@ class SocialFeaturesService {
   // ==========================================
 
   /// Share to WhatsApp
-  Future<bool> shareToWhatsApp(String filePath) async {
-    // In production, use platform channels to open WhatsApp directly
-    return shareVideo(filePath, text: 'Shared via VideoDowload');
+  Future<ShareActionResult> shareToWhatsApp(String filePath) async {
+    return _shareToNamedApp(
+      filePath,
+      packageName: 'com.whatsapp',
+      text: 'Shared via VideoDowload',
+    );
   }
 
   /// Share to Telegram
-  Future<bool> shareToTelegram(String filePath) async {
-    return shareVideo(filePath, text: 'Shared via VideoDowload');
+  Future<ShareActionResult> shareToTelegram(String filePath) async {
+    return _shareToNamedApp(
+      filePath,
+      packageName: 'org.telegram.messenger',
+      text: 'Shared via VideoDowload',
+    );
   }
 
   /// Share to Instagram Stories
-  Future<bool> shareToInstagramStory(String filePath) async {
+  Future<ShareActionResult> shareToInstagramStory(String filePath) async {
     // This requires platform-specific implementation
     return shareVideo(filePath);
+  }
+
+  Future<ShareActionResult> copyLink(String filePath) async {
+    if (!await File(filePath).exists()) return const ShareActionResult.missing();
+    try {
+      await (_clipboardWriter ?? _defaultClipboardWriter)(filePath);
+      return const ShareActionResult.success();
+    } catch (e) {
+      return ShareActionResult.failure(e);
+    }
+  }
+
+  Future<ShareActionResult> _shareToNamedApp(
+    String filePath, {
+    required String packageName,
+    String? text,
+  }) async {
+    if (!await File(filePath).exists()) return const ShareActionResult.missing();
+    try {
+      final targetWriter = _targetShareWriter;
+      final targeted = targetWriter == null
+          ? await _targetShareChannel.invokeMethod<bool>('shareToApp', {
+              'filePath': filePath,
+              'packageName': packageName,
+              'text': text,
+            })
+          : await targetWriter(filePath, packageName);
+      if (targeted == true) return const ShareActionResult.success();
+    } catch (error) {
+      debugPrint('Named share unavailable for $packageName: $error');
+    }
+    // Unsupported/missing target falls back to the generic share chooser.
+    return shareVideo(filePath, text: text);
+  }
+
+  static const _targetShareChannel = MethodChannel(
+    'com.example.video_downloader_app/target_share',
+  );
+
+  Future<ShareResultStatus> _defaultShareWriter(
+    List<XFile> files, {
+    String? text,
+  }) async {
+    final result = await Share.shareXFiles(files, text: text);
+    return result.status;
+  }
+
+  Future<void> _defaultClipboardWriter(String value) async {
+    await Clipboard.setData(ClipboardData(text: value));
   }
 }
 
@@ -178,24 +278,75 @@ class SocialFeaturesService {
 // SHARE BOTTOM SHEET UI
 // ==========================================
 
-class ShareBottomSheet extends StatelessWidget {
-
+class ShareBottomSheet extends StatefulWidget {
   const ShareBottomSheet({
-    required this.filePath, required this.title, super.key,
+    required this.filePath,
+    required this.title,
     this.thumbnail,
+    this.onShare,
+    this.onWhatsApp,
+    this.onTelegram,
+    this.onCopyLink,
+    super.key,
   });
+
   final String filePath;
   final String title;
   final String? thumbnail;
+  final Future<ShareActionResult> Function()? onShare;
+  final Future<ShareActionResult> Function()? onWhatsApp;
+  final Future<ShareActionResult> Function()? onTelegram;
+  final Future<ShareActionResult> Function()? onCopyLink;
+
+  @override
+  State<ShareBottomSheet> createState() => _ShareBottomSheetState();
+}
+
+class _ShareBottomSheetState extends State<ShareBottomSheet> {
+  bool _busy = false;
+
+  Future<void> _run(
+    Future<ShareActionResult> Function()? action, {
+    String? successMessage,
+  }) async {
+    if (_busy || action == null) return;
+    setState(() => _busy = true);
+    late final ShareActionResult result;
+    try {
+      result = await action();
+    } catch (error) {
+      result = ShareActionResult.failure(error);
+    }
+    if (!mounted) return;
+    if (result.succeeded) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      Navigator.of(context).pop();
+      if (successMessage != null) {
+        messenger?.showSnackBar(SnackBar(content: Text(successMessage)));
+      }
+      return;
+    }
+    setState(() => _busy = false);
+    final l10n = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.status == ShareActionStatus.missing
+              ? l10n.downloadsShareFileMissing
+              : l10n.shareFailed,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Handle bar
           Container(
             width: 40,
             height: 4,
@@ -205,41 +356,34 @@ class ShareBottomSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          
-          // Title
-          const Text(
-            'Share Video',
-            style: TextStyle(
+          Text(
+            l10n.shareSheetTitle,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 20),
-
-          // Video preview
-          if (thumbnail != null)
+          if (widget.thumbnail != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: Image.file(
-                File(thumbnail!),
+                File(widget.thumbnail!),
                 height: 100,
                 width: double.infinity,
                 fit: BoxFit.cover,
               ),
             ),
           const SizedBox(height: 12),
-          
           Text(
-            title,
+            widget.title,
             style: const TextStyle(color: Colors.white70, fontSize: 14),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
-
-          // Share options
           Wrap(
             spacing: 16,
             runSpacing: 16,
@@ -247,40 +391,55 @@ class ShareBottomSheet extends StatelessWidget {
             children: [
               _ShareOption(
                 icon: Icons.share,
-                label: 'Share',
+                label: l10n.shareGenericAction,
                 color: Theme.of(context).colorScheme.primary,
-                onTap: () {
-                  Navigator.pop(context);
-                  SocialFeaturesService.instance.shareVideo(filePath);
-                },
+                enabled: !_busy,
+                onTap: () => _run(
+                  widget.onShare ??
+                      () => SocialFeaturesService.instance.shareVideo(
+                        widget.filePath,
+                      ),
+                  successMessage: l10n.shareCompleted,
+                ),
               ),
               _ShareOption(
                 icon: Icons.chat,
-                label: 'WhatsApp',
+                label: l10n.shareWhatsAppAction,
                 color: const Color(0xFF25D366),
-                onTap: () {
-                  Navigator.pop(context);
-                  SocialFeaturesService.instance.shareToWhatsApp(filePath);
-                },
+                enabled: !_busy,
+                onTap: () => _run(
+                  widget.onWhatsApp ??
+                      () => SocialFeaturesService.instance.shareToWhatsApp(
+                        widget.filePath,
+                      ),
+                  successMessage: l10n.shareCompleted,
+                ),
               ),
-
               _ShareOption(
                 icon: Icons.telegram,
-                label: 'Telegram',
+                label: l10n.shareTelegramAction,
                 color: const Color(0xFF0088cc),
-                onTap: () {
-                  Navigator.pop(context);
-                  SocialFeaturesService.instance.shareToTelegram(filePath);
-                },
+                enabled: !_busy,
+                onTap: () => _run(
+                  widget.onTelegram ??
+                      () => SocialFeaturesService.instance.shareToTelegram(
+                        widget.filePath,
+                      ),
+                  successMessage: l10n.shareCompleted,
+                ),
               ),
               _ShareOption(
                 icon: Icons.link,
-                label: 'Copy Link',
+                label: l10n.shareCopyLinkAction,
                 color: const Color(0xFFF59E0B),
-                onTap: () {
-                  Navigator.pop(context);
-                  // Copy file path to clipboard
-                },
+                enabled: !_busy,
+                onTap: () => _run(
+                  widget.onCopyLink ??
+                      () => SocialFeaturesService.instance.copyLink(
+                        widget.filePath,
+                      ),
+                  successMessage: l10n.shareCopied,
+                ),
               ),
             ],
           ),
@@ -298,16 +457,18 @@ class _ShareOption extends StatelessWidget {
     required this.label,
     required this.color,
     required this.onTap,
+    this.enabled = true,
   });
   final IconData icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: enabled ? onTap : null,
       child: Column(
         children: [
           Container(

@@ -7,24 +7,34 @@ class MediaKitAudioHandler extends BaseAudioHandler {
   MediaKitAudioHandler(this.player) {
     player.stream.playing.listen((playing) {
       if (playing) {
-        playbackState.add(playbackState.value.copyWith(
-          playing: true,
-          controls: [MediaControl.skipToPrevious, MediaControl.pause, MediaControl.skipToNext],
-          systemActions: const {MediaAction.seek},
-        ));
+        playbackState.add(
+          playbackState.value.copyWith(
+            playing: true,
+            controls: [
+              MediaControl.skipToPrevious,
+              MediaControl.pause,
+              MediaControl.skipToNext,
+            ],
+            systemActions: const {MediaAction.seek},
+          ),
+        );
       } else {
-        playbackState.add(playbackState.value.copyWith(
-          playing: false,
-          controls: [MediaControl.skipToPrevious, MediaControl.play, MediaControl.skipToNext],
-          systemActions: const {MediaAction.seek},
-        ));
+        playbackState.add(
+          playbackState.value.copyWith(
+            playing: false,
+            controls: [
+              MediaControl.skipToPrevious,
+              MediaControl.play,
+              MediaControl.skipToNext,
+            ],
+            systemActions: const {MediaAction.seek},
+          ),
+        );
       }
     });
 
     player.stream.position.listen((position) {
-      playbackState.add(playbackState.value.copyWith(
-        updatePosition: position,
-      ));
+      playbackState.add(playbackState.value.copyWith(updatePosition: position));
     });
 
     player.stream.playlist.listen((playlist) {
@@ -32,12 +42,21 @@ class MediaKitAudioHandler extends BaseAudioHandler {
       if (index >= 0 && index < playlist.medias.length) {
         final media = playlist.medias[index];
         final uri = media.uri;
+        if (uri.contains('vault_plain_') || uri.contains('.vault_')) {
+          // Protected Vault media must not publish metadata to lock-screen controls
+          mediaItem.add(null);
+          return;
+        }
         final title = uri.split('/').last;
-        mediaItem.add(MediaItem(
-          id: uri,
-          album: 'Video Downloader App',
-          title: title,
-        ));
+        mediaItem.add(
+          MediaItem(
+            id: uri,
+            album: 'VidKit - Video Downloader & Tool',
+            title: title,
+          ),
+        );
+      } else {
+        mediaItem.add(null);
       }
     });
   }

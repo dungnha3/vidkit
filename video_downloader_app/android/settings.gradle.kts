@@ -1,4 +1,4 @@
-pluginManagement {
+﻿pluginManagement {
     val flutterSdkPath =
         run {
             val properties = java.util.Properties()
@@ -15,8 +15,8 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
         maven { url = uri("https://jitpack.io") }
-        maven { url = uri("https://mvn.arthenica.com/releases") }
-        maven { url = uri("https://maven.ffmpegkit.org") }
+        maven { url = uri("https://mvn.arthenica.com/releases"); content { includeGroup("com.arthenica") } }
+        maven { url = uri("https://maven.ffmpegkit.org"); content { includeGroup("com.arthenica") } }
     }
 }
 

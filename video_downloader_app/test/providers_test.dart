@@ -1,15 +1,37 @@
 // ignore_for_file: prefer_const_constructors
 
+import 'dart:async';
+import 'dart:io';
+
+import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_local_notifications_platform_interface/flutter_local_notifications_platform_interface.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
+import 'package:video_downloader_app/features/downloads/providers/download_settings_provider.dart';
+import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
+import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/services/download_dao.dart';
+import 'package:video_downloader_app/services/notification_service.dart';
 
 /// Fake DAO — tránh SQLite/IO thật, mô phỏng no-op storage
 class _FakeDao extends DownloadDao {
+  _FakeDao([
+    this.tasks = const [],
+    this.failingUpdateIds = const {},
+    this.failingDeleteIds = const {},
+  ]);
+
+  final List<DownloadTask> tasks;
+  final Set<String> failingUpdateIds;
+  final Set<String> failingDeleteIds;
+  final updates = <({String id, double progress, String status})>[];
+  final deletedIds = <String>[];
+
   @override
-  Future<List<DownloadTask>> getAll() async => [];
+  Future<List<DownloadTask>> getAll() async => tasks;
   @override
   Future<void> insert(DownloadTask task) async {}
   @override
@@ -20,9 +42,92 @@ class _FakeDao extends DownloadDao {
     String? errorMessage,
     String? filePath,
     String? nativeTaskId,
-  }) async {}
+  }) async {
+    if (status == 'queued' && failingUpdateIds.contains(id)) {
+      throw StateError('Storage unavailable for $id');
+    }
+    updates.add((id: id, progress: progress, status: status));
+  }
+
   @override
-  Future<void> delete(String id) async {}
+  Future<void> delete(String id) async {
+    if (failingDeleteIds.contains(id)) {
+      throw StateError('Storage unavailable for $id');
+    }
+    deletedIds.add(id);
+  }
+}
+
+class _FreeSubscriptionNotifier extends SubscriptionNotifier {
+  @override
+  SubscriptionState build() => const SubscriptionState();
+}
+
+class _NotificationsDisabledNotifier extends PersistentNotificationNotifier {
+  @override
+  bool build() => false;
+}
+
+class _NotificationsEnabledNotifier extends PersistentNotificationNotifier {
+  @override
+  bool build() => true;
+}
+
+class _WifiOnlyEnabledNotifier extends WifiOnlyDownloadNotifier {
+  @override
+  Future<bool> build() async => true;
+
+  @override
+  Future<void> toggle(bool value) async => state = AsyncData(value);
+}
+
+class _WifiOnlyDisabledNotifier extends WifiOnlyDownloadNotifier {
+  @override
+  Future<bool> build() async => false;
+
+  @override
+  Future<void> toggle(bool value) async => state = AsyncData(value);
+}
+
+class _FakeConnectivityPlatform extends ConnectivityPlatform {
+  _FakeConnectivityPlatform(this.current);
+
+  List<ConnectivityResult> current;
+  final controller = StreamController<List<ConnectivityResult>>.broadcast();
+
+  @override
+  Future<List<ConnectivityResult>> checkConnectivity() async => current;
+
+  @override
+  Stream<List<ConnectivityResult>> get onConnectivityChanged =>
+      controller.stream;
+
+  void emit(List<ConnectivityResult> value) {
+    current = value;
+    controller.add(value);
+  }
+
+  Future<void> dispose() => controller.close();
+}
+
+class _FakeLocalNotificationsPlatform
+    extends FlutterLocalNotificationsPlatform {
+  final cancelledIds = <int>[];
+
+  @override
+  Future<void> cancel(int id) async => cancelledIds.add(id);
+}
+
+class _FakeNotificationService implements NotificationService {
+  var cancelPersistentCalls = 0;
+
+  @override
+  Future<void> cancelPersistentNotification() async {
+    cancelPersistentCalls++;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 DownloadTask _makeTask(
@@ -39,62 +144,248 @@ DownloadTask _makeTask(
   );
 }
 
-ProviderContainer _makeContainer() {
+ProviderContainer _makeContainer({
+  bool wifiOnly = false,
+  bool notificationsEnabled = false,
+  List<DownloadTask> restoredTasks = const [],
+  _FakeDao? dao,
+  _FakeNotificationService? notificationService,
+}) {
   return ProviderContainer(
-    overrides: [downloadDaoProvider.overrideWith((_) => _FakeDao())],
+    overrides: [
+      downloadDaoProvider.overrideWith((_) => dao ?? _FakeDao(restoredTasks)),
+      subscriptionProvider.overrideWith(_FreeSubscriptionNotifier.new),
+      notificationServiceProvider.overrideWithValue(
+        notificationService ?? _FakeNotificationService(),
+      ),
+      persistentNotificationEnabledProvider.overrideWith(
+        notificationsEnabled
+            ? _NotificationsEnabledNotifier.new
+            : _NotificationsDisabledNotifier.new,
+      ),
+      wifiOnlyDownloadProvider.overrideWith(
+        wifiOnly ? _WifiOnlyEnabledNotifier.new : _WifiOnlyDisabledNotifier.new,
+      ),
+    ],
   );
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  late _FakeConnectivityPlatform connectivity;
+  late _FakeLocalNotificationsPlatform notifications;
+  late Directory settingsDirectory;
+
+  setUp(() async {
+    connectivity = _FakeConnectivityPlatform([ConnectivityResult.mobile]);
+    ConnectivityPlatform.instance = connectivity;
+    addTearDown(connectivity.dispose);
+    notifications = _FakeLocalNotificationsPlatform();
+    FlutterLocalNotificationsPlatform.instance = notifications;
+    settingsDirectory = await Directory.systemTemp.createTemp(
+      'vidkit-provider-settings-',
+    );
+    addTearDown(() async {
+      if (await settingsDirectory.exists()) {
+        await settingsDirectory.delete(recursive: true);
+      }
+    });
+
     // Stub native MethodChannels để tránh MissingPluginException
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('com.example.video_downloader_app/download'),
-      (_) async => null,
-    );
+          const MethodChannel('com.example.video_downloader_app/download'),
+          (_) async => null,
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('com.example.video_downloader_app/progress'),
-      (_) async => null,
-    );
+          const MethodChannel('com.example.video_downloader_app/progress'),
+          (_) async => null,
+        );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => settingsDirectory.path,
+        );
   });
 
   group('DownloadsListNotifier', () {
+    test(
+      'turning notifications off cancels the persistent notification',
+      () async {
+        final notificationService = _FakeNotificationService();
+        final container = _makeContainer(
+          notificationsEnabled: true,
+          notificationService: notificationService,
+        );
+        addTearDown(container.dispose);
+        container.read(downloadsListProvider);
+
+        await container
+            .read(persistentNotificationEnabledProvider.notifier)
+            .toggle(false);
+
+        expect(notificationService.cancelPersistentCalls, 1);
+      },
+    );
+
+    test('requeues an interrupted running task on startup', () async {
+      final restored = _makeTask(
+        'interrupted',
+        status: DownloadStatus.running,
+        progress: 37,
+      );
+      final container = _makeContainer(restoredTasks: [restored]);
+      addTearDown(container.dispose);
+
+      container.read(downloadsListProvider);
+      await container.read(wifiOnlyDownloadProvider.future);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      final task = container.read(downloadsListProvider).single;
+      expect(task.status.value, DownloadStatus.starting);
+      expect(task.progress.value, 37);
+      expect(task.errorMessage, isNull);
+    });
+
     // ──────────────────────────────────────
     // add()
     // ──────────────────────────────────────
     group('add()', () {
-      test('appends task to empty list', () {
+      test('keeps a Wi-Fi-only task queued on mobile data', () async {
+        final container = _makeContainer(wifiOnly: true);
+        addTearDown(container.dispose);
+        await container.read(wifiOnlyDownloadProvider.future);
+        await Future<void>.delayed(Duration.zero);
+
+        await container
+            .read(downloadsListProvider.notifier)
+            .add(_makeTask('wifi-only'));
+        await Future<void>.delayed(Duration.zero);
+
+        final task = container.read(downloadsListProvider).single;
+        expect(task.status.value, DownloadStatus.queued);
+        expect(task.speed.value, 'Chờ Wi‑Fi');
+      });
+
+      test('starts a waiting Wi-Fi-only task when Wi-Fi returns', () async {
+        final container = _makeContainer(wifiOnly: true);
+        addTearDown(container.dispose);
+        await container.read(wifiOnlyDownloadProvider.future);
+        await Future<void>.delayed(Duration.zero);
+
+        await container
+            .read(downloadsListProvider.notifier)
+            .add(_makeTask('wifi-returns'));
+        final task = container.read(downloadsListProvider).single;
+        expect(task.status.value, DownloadStatus.queued);
+
+        connectivity.emit([ConnectivityResult.wifi]);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(task.status.value, DownloadStatus.starting);
+        expect(task.speed.value, '0 KB/s');
+      });
+
+      test(
+        'returns an active Wi-Fi-only task to the queue on Wi-Fi loss',
+        () async {
+          connectivity.current = [ConnectivityResult.wifi];
+          final container = _makeContainer(wifiOnly: true);
+          addTearDown(container.dispose);
+          await container.read(wifiOnlyDownloadProvider.future);
+          await Future<void>.delayed(Duration.zero);
+
+          final notifier = container.read(downloadsListProvider.notifier);
+          await notifier.add(_makeTask('wifi-lost'));
+          notifier.updateProgress('wifi-lost', 25);
+          final task = container.read(downloadsListProvider).single;
+          expect(task.status.value, DownloadStatus.running);
+
+          connectivity.emit([ConnectivityResult.mobile]);
+          await Future<void>.delayed(Duration.zero);
+
+          expect(task.status.value, DownloadStatus.queued);
+          expect(task.speed.value, 'Chờ Wi‑Fi');
+        },
+      );
+
+      test('rechecks Wi-Fi when the app resumes', () async {
+        final container = _makeContainer(wifiOnly: true);
+        addTearDown(container.dispose);
+        await container.read(wifiOnlyDownloadProvider.future);
+        await Future<void>.delayed(Duration.zero);
+
+        await container
+            .read(downloadsListProvider.notifier)
+            .add(_makeTask('resume-check'));
+        final task = container.read(downloadsListProvider).single;
+        expect(task.status.value, DownloadStatus.queued);
+
+        connectivity.current = [ConnectivityResult.wifi];
+        TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(task.status.value, DownloadStatus.starting);
+      });
+
+      test('starts a waiting task when Wi-Fi-only is turned off', () async {
+        final container = _makeContainer(wifiOnly: true);
+        addTearDown(container.dispose);
+        await container.read(wifiOnlyDownloadProvider.future);
+        await Future<void>.delayed(Duration.zero);
+
+        await container
+            .read(downloadsListProvider.notifier)
+            .add(_makeTask('policy-disabled'));
+        final task = container.read(downloadsListProvider).single;
+        expect(task.status.value, DownloadStatus.queued);
+
+        await container.read(wifiOnlyDownloadProvider.notifier).toggle(false);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(task.status.value, DownloadStatus.starting);
+      });
+
+      test('appends task to empty list', () async {
         final container = _makeContainer();
         addTearDown(container.dispose);
 
-        container.read(downloadsListProvider.notifier).add(_makeTask('1'));
+        await container
+            .read(downloadsListProvider.notifier)
+            .add(_makeTask('1'));
 
         expect(container.read(downloadsListProvider), hasLength(1));
         expect(container.read(downloadsListProvider).first.id, '1');
       });
 
-      test('preserves insertion order', () {
+      test('preserves insertion order', () async {
         final container = _makeContainer();
         addTearDown(container.dispose);
 
         final notifier = container.read(downloadsListProvider.notifier);
-        notifier.add(_makeTask('a'));
-        notifier.add(_makeTask('b'));
-        notifier.add(_makeTask('c'));
+        await notifier.add(_makeTask('a'));
+        await notifier.add(_makeTask('b'));
+        await notifier.add(_makeTask('c'));
 
-        final ids = container.read(downloadsListProvider).map((t) => t.id).toList();
+        final ids = container
+            .read(downloadsListProvider)
+            .map((t) => t.id)
+            .toList();
         expect(ids, ['a', 'b', 'c']);
       });
 
-      test('new task starts with starting status (queue is empty)', () {
+      test('new task starts with starting status (queue is empty)', () async {
         final container = _makeContainer();
         addTearDown(container.dispose);
 
-        container.read(downloadsListProvider.notifier).add(_makeTask('1'));
+        await container
+            .read(downloadsListProvider.notifier)
+            .add(_makeTask('1'));
 
         // add() calls _processQueue() which upgrades queued → starting
         final task = container.read(downloadsListProvider).first;
@@ -106,13 +397,13 @@ void main() {
     // updateProgress()
     // ──────────────────────────────────────
     group('updateProgress()', () {
-      test('updates progress and status of the correct task', () {
+      test('updates progress and status of the correct task', () async {
         final container = _makeContainer();
         addTearDown(container.dispose);
 
         final notifier = container.read(downloadsListProvider.notifier);
-        notifier.add(_makeTask('x'));
-        notifier.add(_makeTask('y'));
+        await notifier.add(_makeTask('x'));
+        await notifier.add(_makeTask('y'));
 
         notifier.updateProgress('x', 42.5);
 
@@ -131,7 +422,9 @@ void main() {
 
         // Should not throw
         expect(
-          () => container.read(downloadsListProvider.notifier).updateProgress('ghost', 50),
+          () => container
+              .read(downloadsListProvider.notifier)
+              .updateProgress('ghost', 50),
           returnsNormally,
         );
       });
@@ -141,12 +434,12 @@ void main() {
     // markComplete()
     // ──────────────────────────────────────
     group('markComplete()', () {
-      test('sets progress to 100 and status to completed', () {
+      test('sets progress to 100 and status to completed', () async {
         final container = _makeContainer();
         addTearDown(container.dispose);
 
         final notifier = container.read(downloadsListProvider.notifier);
-        notifier.add(_makeTask('1'));
+        await notifier.add(_makeTask('1'));
         notifier.updateProgress('1', 60);
         notifier.markComplete('1');
 
@@ -161,12 +454,12 @@ void main() {
     // markFailed()
     // ──────────────────────────────────────
     group('markFailed()', () {
-      test('sets status to failed and stores error message', () {
+      test('sets status to failed and stores error message', () async {
         final container = _makeContainer();
         addTearDown(container.dispose);
 
         final notifier = container.read(downloadsListProvider.notifier);
-        notifier.add(_makeTask('1'));
+        await notifier.add(_makeTask('1'));
         notifier.markFailed('1', 'Network error');
 
         final task = container.read(downloadsListProvider).first;
@@ -185,12 +478,15 @@ void main() {
         addTearDown(container.dispose);
 
         final notifier = container.read(downloadsListProvider.notifier);
-        notifier.add(_makeTask('keep'));
-        notifier.add(_makeTask('del'));
+        await notifier.add(_makeTask('keep'));
+        await notifier.add(_makeTask('del'));
 
         await notifier.remove('del');
 
-        final ids = container.read(downloadsListProvider).map((t) => t.id).toList();
+        final ids = container
+            .read(downloadsListProvider)
+            .map((t) => t.id)
+            .toList();
         expect(ids, ['keep']);
         expect(ids, isNot(contains('del')));
       });
@@ -199,9 +495,35 @@ void main() {
         final container = _makeContainer();
         addTearDown(container.dispose);
 
+        await expectLater(
+          container.read(downloadsListProvider.notifier).remove('ghost'),
+          completes,
+        );
+      });
+    });
+
+    // ──────────────────────────────────────
+    // pause() / resume()
+    // ──────────────────────────────────────
+    group('pause() / resume()', () {
+      test('preserves progress and persists the resumed queue state', () async {
+        final dao = _FakeDao();
+        final container = _makeContainer(dao: dao);
+        addTearDown(container.dispose);
+
+        final notifier = container.read(downloadsListProvider.notifier);
+        await notifier.add(_makeTask('resume-one'));
+        notifier.updateProgress('resume-one', 42);
+        await notifier.pause('resume-one');
+
+        dao.updates.clear();
+        await notifier.resume('resume-one');
+
+        final task = container.read(downloadsListProvider).single;
+        expect(task.progress.value, 42);
         expect(
-          () async => container.read(downloadsListProvider.notifier).remove('ghost'),
-          returnsNormally,
+          dao.updates,
+          contains((id: 'resume-one', progress: 42, status: 'queued')),
         );
       });
     });
@@ -215,8 +537,8 @@ void main() {
         addTearDown(container.dispose);
 
         final notifier = container.read(downloadsListProvider.notifier);
-        notifier.add(_makeTask('r1'));
-        notifier.add(_makeTask('r2'));
+        await notifier.add(_makeTask('r1'));
+        await notifier.add(_makeTask('r2'));
 
         // Simulate running state
         notifier.updateProgress('r1', 30);
@@ -240,8 +562,8 @@ void main() {
         addTearDown(container.dispose);
 
         final notifier = container.read(downloadsListProvider.notifier);
-        notifier.add(_makeTask('p1'));
-        notifier.add(_makeTask('f1'));
+        await notifier.add(_makeTask('p1'));
+        await notifier.add(_makeTask('f1'));
 
         notifier.updateProgress('p1', 30);
         await notifier.pauseAll(); // both paused
@@ -271,13 +593,13 @@ void main() {
         addTearDown(container.dispose);
 
         final notifier = container.read(downloadsListProvider.notifier);
-        notifier.add(_makeTask('ok'));
-        notifier.add(_makeTask('bad'));
+        await notifier.add(_makeTask('ok'));
+        await notifier.add(_makeTask('bad'));
 
         notifier.markComplete('ok');
         notifier.markFailed('bad', 'timeout');
 
-        await notifier.retryAllFailed();
+        final result = await notifier.retryAllFailed();
 
         final list = container.read(downloadsListProvider);
         final ok = list.firstWhere((t) => t.id == 'ok');
@@ -291,6 +613,53 @@ void main() {
               bad.status.value == DownloadStatus.starting,
           isTrue,
         );
+        expect(result.retriedCount, 1);
+        expect(result.failedCount, 0);
+      });
+
+      test('reports no work when there are no failed tasks', () async {
+        final dao = _FakeDao();
+        final container = _makeContainer(dao: dao);
+        addTearDown(container.dispose);
+
+        final notifier = container.read(downloadsListProvider.notifier);
+        await notifier.add(_makeTask('queued'));
+
+        final result = await notifier.retryAllFailed();
+
+        expect(result.retriedCount, 0);
+        expect(result.failedCount, 0);
+        expect(
+          dao.updates.where((update) => update.status == 'queued'),
+          isEmpty,
+        );
+      });
+
+      test('keeps a task failed when queue persistence is rejected', () async {
+        final dao = _FakeDao(const [], {'bad'});
+        final container = _makeContainer(dao: dao);
+        addTearDown(container.dispose);
+
+        final notifier = container.read(downloadsListProvider.notifier);
+        await notifier.add(_makeTask('good'));
+        await notifier.add(_makeTask('bad'));
+        notifier.markFailed('good', 'temporary');
+        notifier.markFailed('bad', 'storage failure');
+
+        final result = await notifier.retryAllFailed();
+        final tasks = container.read(downloadsListProvider);
+        final good = tasks.firstWhere((task) => task.id == 'good');
+        final bad = tasks.firstWhere((task) => task.id == 'bad');
+
+        expect(result.retriedCount, 1);
+        expect(result.failedCount, 1);
+        expect(
+          good.status.value == DownloadStatus.queued ||
+              good.status.value == DownloadStatus.starting,
+          isTrue,
+        );
+        expect(bad.status.value, DownloadStatus.failed);
+        expect(bad.errorMessage, 'storage failure');
       });
     });
 
@@ -303,15 +672,61 @@ void main() {
         addTearDown(container.dispose);
 
         final notifier = container.read(downloadsListProvider.notifier);
-        notifier.add(_makeTask('done'));
-        notifier.add(_makeTask('active'));
+        await notifier.add(_makeTask('done'));
+        await notifier.add(_makeTask('active'));
         notifier.markComplete('done');
 
-        await notifier.clearCompleted();
+        final result = await notifier.clearCompleted();
 
-        final ids = container.read(downloadsListProvider).map((t) => t.id).toList();
+        final ids = container
+            .read(downloadsListProvider)
+            .map((t) => t.id)
+            .toList();
         expect(ids, isNot(contains('done')));
         expect(ids, contains('active'));
+        expect(result.clearedCount, 1);
+        expect(result.failedCount, 0);
+      });
+
+      test('reports no work when there are no completed tasks', () async {
+        final dao = _FakeDao();
+        final container = _makeContainer(dao: dao);
+        addTearDown(container.dispose);
+
+        await container
+            .read(downloadsListProvider.notifier)
+            .add(_makeTask('active'));
+
+        final result = await container
+            .read(downloadsListProvider.notifier)
+            .clearCompleted();
+
+        expect(result.clearedCount, 0);
+        expect(result.failedCount, 0);
+        expect(dao.deletedIds, isEmpty);
+      });
+
+      test('retains records whose storage deletion fails', () async {
+        final dao = _FakeDao(const [], const {}, {'blocked'});
+        final container = _makeContainer(dao: dao);
+        addTearDown(container.dispose);
+        final notifier = container.read(downloadsListProvider.notifier);
+        await notifier.add(_makeTask('cleared'));
+        await notifier.add(_makeTask('blocked'));
+        notifier.markComplete('cleared');
+        notifier.markComplete('blocked');
+
+        final result = await notifier.clearCompleted();
+        final ids = container
+            .read(downloadsListProvider)
+            .map((task) => task.id)
+            .toList();
+
+        expect(result.clearedCount, 1);
+        expect(result.failedCount, 1);
+        expect(ids, isNot(contains('cleared')));
+        expect(ids, contains('blocked'));
+        expect(dao.deletedIds, ['cleared']);
       });
     });
 
@@ -319,19 +734,23 @@ void main() {
     // Queue concurrency cap
     // ──────────────────────────────────────
     group('Queue concurrency', () {
-      test('at most 3 tasks start simultaneously', () {
+      test('at most 3 tasks start simultaneously', () async {
         final container = _makeContainer();
         addTearDown(container.dispose);
 
         final notifier = container.read(downloadsListProvider.notifier);
         // Add 5 tasks — only 3 should auto-start, 2 stay queued
         for (var i = 1; i <= 5; i++) {
-          notifier.add(_makeTask('t$i'));
+          await notifier.add(_makeTask('t$i'));
         }
 
         final list = container.read(downloadsListProvider);
-        final starting = list.where((t) => t.status.value == DownloadStatus.starting).length;
-        final queued = list.where((t) => t.status.value == DownloadStatus.queued).length;
+        final starting = list
+            .where((t) => t.status.value == DownloadStatus.starting)
+            .length;
+        final queued = list
+            .where((t) => t.status.value == DownloadStatus.queued)
+            .length;
 
         expect(starting, 3);
         expect(queued, 2);
@@ -356,7 +775,9 @@ void main() {
       final container = _makeContainer();
       addTearDown(container.dispose);
 
-      container.read(downloadProvider.notifier).update(75, DownloadStatus.running);
+      container
+          .read(downloadProvider.notifier)
+          .update(75, DownloadStatus.running);
 
       final state = container.read(downloadProvider);
       expect(state.progress, 75.0);
@@ -367,7 +788,9 @@ void main() {
       final container = _makeContainer();
       addTearDown(container.dispose);
 
-      container.read(downloadProvider.notifier).update(100, DownloadStatus.completed);
+      container
+          .read(downloadProvider.notifier)
+          .update(100, DownloadStatus.completed);
       container.read(downloadProvider.notifier).reset();
 
       final state = container.read(downloadProvider);

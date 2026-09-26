@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyCnpILBDBzPLpm2lnkWR3SbkiD1ybwxkGo',
-    appId: '1:439658372202:android:9152ba9d327a7edee83e13',
+    appId: '1:439658372202:android:02ed1d3c2b60278ee83e13',
     messagingSenderId: '439658372202',
     projectId: 'videodownloader-app-dmluc',
     storageBucket: 'videodownloader-app-dmluc.firebasestorage.app',
@@ -59,11 +59,11 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCcfOmGrb2OiXHpJgnmzMuZvhs0MsGuuP8',
-    appId: '1:439658372202:ios:9faaebf6f347c5d0e83e13',
+    appId: '1:439658372202:ios:83cec0c7afa05113e83e13',
     messagingSenderId: '439658372202',
     projectId: 'videodownloader-app-dmluc',
     storageBucket: 'videodownloader-app-dmluc.firebasestorage.app',
-    iosBundleId: 'com.example.videoDownloaderApp',
+    iosBundleId: 'com.nltdstudio.vidkit',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(

@@ -1,172 +1,167 @@
 part of 'files_screen.dart';
 
 extension _FileActions on _FilesScreenState {
-  void _showFileDetailBottomSheet(
-    BuildContext context,
-    File file,
-    String? thumbnailPath,
-  ) {
+  void _showFileDetailBottomSheet(BuildContext context, File file) {
     final filename = file.uri.pathSegments.last;
-    final sizeBytes = file.existsSync() ? file.lengthSync() : 0;
-    final sizeString = _formatSize(sizeBytes);
+    final mediaType = MediaFileClassifier.classify(file);
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0F172A), // Slate 900
+      backgroundColor: colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(30),
-        ), // Bo góc 30px thời thượng
+          top: Radius.circular(UiSpacing.content),
+        ),
+      ),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
       ),
       isScrollControlled: true,
       builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(ctx).padding.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Thanh kéo
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // File preview header
-              Row(
+        final materialL10n = MaterialLocalizations.of(ctx);
+        return SafeArea(
+          top: false,
+          child: Semantics(
+            label: l10n.filesActionSheetLabel(filename),
+            container: true,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: UiSpacing.spacious),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 76,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E293B),
-                      borderRadius: BorderRadius.circular(10),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      UiSpacing.content,
+                      UiSpacing.related,
+                      UiSpacing.related,
+                      UiSpacing.compact,
                     ),
-                    child: thumbnailPath != null
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Image.file(
-                              File(thumbnailPath),
-                              fit: BoxFit.cover,
-                            ),
-                          )
-                        : const Icon(
-                            Icons.video_library,
-                            color: Colors.white54,
-                            size: 24,
-                          ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        Text(
-                          filename,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Manrope',
+                        Expanded(
+                          child: Text(
+                            filename,
+                            style: Theme.of(ctx).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: colors.onSurface,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          sizeString,
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 12,
-                            fontFamily: 'Manrope',
+                        IconButton(
+                          tooltip: materialL10n.closeButtonTooltip,
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close_rounded),
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: UiSpacing.related,
+                    ),
+                    child: Column(
+                      children: [
+                        if (mediaType == MediaFileType.audio ||
+                            mediaType == MediaFileType.video)
+                          _buildBottomSheetActionTile(
+                            icon: Icons.play_arrow_rounded,
+                            title: mediaType == MediaFileType.audio
+                                ? l10n.filesActionPlayAudio
+                                : l10n.filesActionPlayVideo,
+                            onTap: () async {
+                              if (!await file.exists()) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        l10n.downloadsPlaybackFileMissing,
+                                      ),
+                                    ),
+                                  );
+                                }
+                                return;
+                              }
+                              if (!ctx.mounted || !context.mounted) return;
+                              Navigator.pop(ctx);
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => PlayerScreen(
+                                    filePath: file.path,
+                                    title: filename,
+                                  ),
+                                ),
+                              );
+                            },
                           ),
+                        if (mediaType == MediaFileType.video)
+                          _buildBottomSheetActionTile(
+                            icon: Icons.music_note_rounded,
+                            title: l10n.filesActionExtractAudio,
+                            accentColor: colors.primary,
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _extractAudio(file);
+                            },
+                          ),
+                        _buildBottomSheetActionTile(
+                          icon: Icons.playlist_add_rounded,
+                          title: l10n.filesActionAddToPlaylist,
+                          accentColor: colors.primary,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _addToPlaylist(file);
+                          },
+                        ),
+                        _buildBottomSheetActionTile(
+                          icon: Icons.lock_outline_rounded,
+                          title: l10n.filesActionMoveToVault,
+                          accentColor: colors.tertiary,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _moveToVault(file);
+                          },
+                        ),
+                        _buildBottomSheetActionTile(
+                          icon: Icons.edit_outlined,
+                          title: l10n.filesActionRename,
+                          accentColor: colors.primary,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _renameFile(file);
+                          },
+                        ),
+                        _buildBottomSheetActionTile(
+                          icon: Icons.share_outlined,
+                          title: l10n.filesActionShare,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _shareFileDirect(file);
+                          },
+                        ),
+                        _buildBottomSheetActionTile(
+                          icon: Icons.delete_outline_rounded,
+                          title: l10n.filesActionDelete,
+                          isDestructive: true,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _deleteFile(file);
+                          },
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const Divider(color: Colors.white10, height: 32),
-
-              // Nút 1: Phát Video
-              _buildBottomSheetActionTile(
-                icon: Icons.play_arrow_rounded,
-                title: 'Phát video',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          PlayerScreen(filePath: file.path, title: filename),
-                    ),
-                  );
-                },
-              ),
-
-              // Nút 2: Trích xuất âm thanh
-              _buildBottomSheetActionTile(
-                icon: Icons.music_note_rounded,
-                title: 'Trích xuất âm thanh (M4A)',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _extractAudio(file);
-                },
-              ),
-
-              // Nút 3: Di chuyển vào Thư mục bảo mật
-              _buildBottomSheetActionTile(
-                icon: Icons.lock_outline_rounded,
-                title: 'Di chuyển vào thư mục bảo mật',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _moveToVault(file);
-                },
-              ),
-
-              // Nút 4: Đổi tên tệp
-              _buildBottomSheetActionTile(
-                icon: Icons.edit_outlined,
-                title: 'Đổi tên tệp',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _renameFile(file);
-                },
-              ),
-
-              // Nút 5: Chia sẻ tệp
-              _buildBottomSheetActionTile(
-                icon: Icons.share_outlined,
-                title: 'Chia sẻ tệp',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _shareFileDirect(file);
-                },
-              ),
-
-              // Nút 6: Xóa tệp (màu đỏ cảnh báo)
-              _buildBottomSheetActionTile(
-                icon: Icons.delete_outline_rounded,
-                title: 'Xóa tệp',
-                isDestructive: true,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _deleteFile(file);
-                },
-              ),
-            ],
+            ),
           ),
         );
       },
@@ -178,26 +173,68 @@ extension _FileActions on _FilesScreenState {
     required String title,
     required VoidCallback onTap,
     bool isDestructive = false,
+    Color? accentColor,
   }) {
-    final color = isDestructive ? const Color(0xFFEF4444) : Colors.white70;
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      leading: Icon(icon, color: color, size: 22),
-      title: Text(
-        title,
-        style: TextStyle(
-          color: color,
-          fontSize: 14,
-          fontWeight: isDestructive ? FontWeight.bold : FontWeight.normal,
-          fontFamily: 'Manrope',
+    final colors = Theme.of(context).colorScheme;
+    final color = isDestructive
+        ? colors.error
+        : accentColor ?? colors.onSurfaceVariant;
+    final textColor = isDestructive ? colors.error : colors.onSurface;
+    return Semantics(
+      button: true,
+      label: title,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(UiRadius.card),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: UiSpacing.related,
+                vertical: UiSpacing.related,
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, color: color, size: 22),
+                  const SizedBox(width: UiSpacing.related),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: textColor,
+                        fontWeight: isDestructive
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
-      onTap: onTap,
     );
   }
 
   Future<void> _shareFileDirect(File file) async {
     final title = file.path.split(Platform.pathSeparator).last;
+    if (!await file.exists()) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.downloadsShareFileMissing,
+            ),
+          ),
+        );
+      }
+      return;
+    }
     await SocialFeaturesService.instance.showShareSheet(
       context,
       filePath: file.path,

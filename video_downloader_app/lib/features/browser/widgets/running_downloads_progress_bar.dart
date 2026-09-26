@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
 
 class RunningDownloadsProgressBar extends ConsumerStatefulWidget {
   const RunningDownloadsProgressBar({super.key});
@@ -36,9 +37,11 @@ class _RunningDownloadsProgressBarState
   Widget build(BuildContext context) {
     final downloads = ref.watch(downloadsListProvider);
     final runningTasks = downloads
-        .where((t) =>
-            t.status.value == DownloadStatus.running ||
-            t.status.value == DownloadStatus.starting)
+        .where(
+          (t) =>
+              t.status.value == DownloadStatus.running ||
+              t.status.value == DownloadStatus.starting,
+        )
         .toList();
 
     // Check if observed tasks list has changed
@@ -73,15 +76,19 @@ class _RunningDownloadsProgressBarState
     // Calculate average progress
     double totalProgress = 0;
     for (final task in runningTasks) {
-      totalProgress += task.progress.value;
+      totalProgress += task.progress.value.clamp(0, 100);
     }
     final avgProgress = totalProgress / (runningTasks.length * 100);
+    final progressPercent = (avgProgress * 100).round();
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return LinearProgressIndicator(
       value: avgProgress,
-      backgroundColor: Colors.transparent,
-      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF3B30)),
-      minHeight: 2,
+      backgroundColor: colorScheme.surfaceContainerHighest,
+      valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
+      semanticsLabel: l10n.browserRunningDownloadsLabel(runningTasks.length),
+      semanticsValue: '$progressPercent%',
     );
   }
 }

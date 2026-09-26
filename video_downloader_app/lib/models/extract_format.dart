@@ -6,6 +6,8 @@ class ExtractFormat {
     this.size,
     this.isHLS = false,
     this.replayHeaders,
+    this.isAuthoritative = true,
+    this.displayHint,
   });
 
   factory ExtractFormat.fromJson(Map<String, dynamic> json) {
@@ -15,6 +17,8 @@ class ExtractFormat {
       url: json['url'] as String,
       size: json['size'] as int?,
       isHLS: json['isHLS'] as bool? ?? false,
+      isAuthoritative: json['isAuthoritative'] as bool? ?? true,
+      displayHint: json['displayHint'] as String?,
       replayHeaders: (json['replayHeaders'] as Map<String, dynamic>?)
           ?.map((k, v) => MapEntry(k, v as String)),
     );
@@ -26,6 +30,8 @@ class ExtractFormat {
   final int? size;
   final bool isHLS;
   final Map<String, String>? replayHeaders;
+  final bool isAuthoritative;
+  final String? displayHint;
 }
 
 class ExtractResult {

@@ -29,6 +29,9 @@ class AudioExtractor {
   static Future<String?> extract(String inputPath, {String format = 'm4a', String bitrate = '128k', void Function(int percentage)? onProgress}) async {
     try {
       final outputPath = outputPathFor(inputPath, format: format);
+      if (_sameCanonicalPath(inputPath, outputPath)) {
+        throw ArgumentError('Audio extraction source and destination must differ');
+      }
       
       if (format == 'mp3') {
         int totalTimeMs = 1; // Default to avoid division by zero
@@ -84,5 +87,13 @@ class AudioExtractor {
       print('Audio extraction error: $e');
     }
     return null;
+  }
+
+  static bool _sameCanonicalPath(String first, String second) {
+    final a = File(first).absolute.path;
+    final b = File(second).absolute.path;
+    return Platform.isWindows
+        ? a.toLowerCase() == b.toLowerCase()
+        : a == b;
   }
 }

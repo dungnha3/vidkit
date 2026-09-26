@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +31,7 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
             downloadsListProvider.overrideWith(() => _FixedDownloadsNotifier([])),
           ],
           child: const MaterialApp(
-            locale: Locale('vi'),
+            locale: Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(body: DownloadsScreen()),
@@ -59,7 +59,7 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
             downloadsListProvider.overrideWith(() => _FixedDownloadsNotifier([running, completed])),
           ],
           child: const MaterialApp(
-            locale: Locale('vi'),
+            locale: Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(body: DownloadsScreen()),
@@ -70,7 +70,7 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
 
       expect(find.text('Big Buck Bunny'), findsOneWidget);
       expect(find.text('Sample Video'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
+      expect(find.byType(CircularProgressIndicator), findsNWidgets(1));
       expect(find.byIcon(Icons.check_circle), findsOneWidget); // BouncyCheckmark
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
@@ -86,7 +86,7 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
             downloadsListProvider.overrideWith(() => _FixedDownloadsNotifier([pending])),
           ],
           child: const MaterialApp(
-            locale: Locale('vi'),
+            locale: Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(body: DownloadsScreen()),
@@ -97,7 +97,9 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
 
       expect(find.text('Pending Video'), findsOneWidget);
       expect(find.byIcon(Icons.schedule), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
     });
   });
 }
+
+

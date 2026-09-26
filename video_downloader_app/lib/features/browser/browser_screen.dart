@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:video_downloader_app/core/security/network_destination_policy.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:video_downloader_app/features/browser/providers/adblock_provider.dart';
 import 'package:video_downloader_app/features/browser/widgets/running_downloads_progress_bar.dart';
 import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
@@ -15,13 +16,25 @@ import 'package:video_downloader_app/services/history_bookmarks_service.dart';
 import 'package:video_downloader_app/services/suggestion_service.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/downloads/widgets/quality_picker_sheet.dart';
+import 'package:video_downloader_app/features/downloads/paste_link_controller.dart';
+import 'package:video_downloader_app/services/batch_grabber.dart';
+import 'package:video_downloader_app/widgets/batch_download_sheet.dart';
 
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
+import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/models/tab_instance.dart';
+import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/services/legal_compliance_service.dart';
 import 'package:video_downloader_app/models/extract_format.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
+import 'package:video_downloader_app/widgets/feature_guide_dialog.dart';
+import 'package:video_downloader_app/widgets/feature_guides_data.dart';
+import 'package:video_downloader_app/widgets/download_notification_permission_prompt.dart';
+import 'package:video_downloader_app/services/task_id_generator.dart';
+import 'package:video_downloader_app/features/browser/batch_download_coordinator.dart';
+import 'package:video_downloader_app/theme/app_theme.dart';
 
 part 'browser_tabs.dart';
 
@@ -43,6 +56,135 @@ bool _isAdBlockDisabledForHost(String host, List<String> disabledDomains) {
 }
 
 // BrowserView - Widget trình duyệt thực tế với InAppWebView
+class SuspendedTabView extends StatelessWidget {
+  const SuspendedTabView({required this.onReload, super.key});
+
+  final VoidCallback onReload;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: colors.surface,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(UiSpacing.section),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.pause_circle_outline_rounded,
+                  size: 64,
+                  color: colors.onSurfaceVariant,
+                ),
+                const SizedBox(height: UiSpacing.standard),
+                Text(
+                  l10n.tabSuspendedTitle,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.compact),
+                Text(
+                  l10n.tabSuspendedDesc,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.section),
+                Semantics(
+                  button: true,
+                  label: l10n.tabReloadAction,
+                  excludeSemantics: true,
+                  child: FilledButton.icon(
+                    onPressed: onReload,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: Text(l10n.tabReloadAction),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BrowserErrorOverlay extends StatelessWidget {
+  const BrowserErrorOverlay({
+    required this.errorMessage,
+    required this.onReload,
+    super.key,
+  });
+
+  final String errorMessage;
+  final VoidCallback onReload;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: colors.surface,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(UiSpacing.section),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.cloud_off_rounded,
+                  size: 64,
+                  color: colors.error,
+                ),
+                const SizedBox(height: UiSpacing.standard),
+                Text(
+                  l10n.feedbackIssueBrowsing,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (errorMessage.isNotEmpty) ...[
+                  const SizedBox(height: UiSpacing.compact),
+                  Text(
+                    errorMessage,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: UiSpacing.section),
+                Semantics(
+                  button: true,
+                  label: l10n.tabReloadAction,
+                  excludeSemantics: true,
+                  child: FilledButton.icon(
+                    onPressed: onReload,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: Text(l10n.tabReloadAction),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class BrowserView extends ConsumerStatefulWidget {
   const BrowserView({required this.tabId, required this.initialUrl, super.key});
   final String tabId;
@@ -56,12 +198,35 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
   final ValueNotifier<bool> _isLoading = ValueNotifier(true);
   final ValueNotifier<double> _progress = ValueNotifier(0);
   final LegalComplianceService _legalService = LegalComplianceService.instance;
+  String? _mainFrameError;
 
   @override
   void dispose() {
     _isLoading.dispose();
     _progress.dispose();
+    final activeTabId = ref.read(activeTabIdProvider);
+    if (widget.tabId == activeTabId) {
+      ref.read(webViewControllerProvider.notifier).setController(null);
+    }
+    ref.read(tabsProvider.notifier).clearController(widget.tabId);
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant BrowserView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialUrl != widget.initialUrl &&
+        widget.initialUrl != 'about:blank' &&
+        widget.initialUrl.isNotEmpty) {
+      final controller = ref
+          .read(tabsProvider.notifier)
+          .getController(widget.tabId);
+      if (controller != null) {
+        controller.loadUrl(
+          urlRequest: URLRequest(url: WebUri(widget.initialUrl)),
+        );
+      }
+    }
   }
 
   @override
@@ -72,7 +237,36 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
       if (!adBlockManager.isInitialized) {
         adBlockManager.initialize();
       }
+      if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
+        FeatureGuideDialog.showFirstTime(
+          context,
+          FeatureGuidesData.browseDownloadGuide(l10n),
+        );
+      }
     });
+  }
+
+  Future<void> _rollbackNavigation(InAppWebViewController controller) async {
+    final currentUrl = await controller.getUrl();
+    final fallbackUrl = currentUrl?.toString();
+    final tabs = ref.read(tabsProvider);
+    final tab = tabs.firstWhere(
+      (t) => t.id == widget.tabId,
+      orElse: () => TabInstance(id: widget.tabId, url: 'about:blank'),
+    );
+    final restoredUrl = (fallbackUrl != null &&
+            fallbackUrl.isNotEmpty &&
+            fallbackUrl != 'about:blank')
+        ? fallbackUrl
+        : (tab.url.isNotEmpty && !_legalService.shouldBlockNavigation(tab.url)
+            ? tab.url
+            : 'about:blank');
+
+    ref.read(tabsProvider.notifier).setLoading(widget.tabId, false);
+    _isLoading.value = false;
+    _progress.value = 0;
+    ref.read(tabsProvider.notifier).updateUrl(widget.tabId, restoredUrl);
   }
 
   Future<void> _updateControllerAdBlockSettings(
@@ -147,61 +341,10 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
     );
 
     if (tab.isSuspended) {
-      return ColoredBox(
-        color: const Color(0xFF0B0F19),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.circle_outlined,
-                size: 64,
-                color: Colors.white24,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                AppLocalizations.of(context)?.tabSuspendedTitle ??
-                    'Tab paused to save memory',
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                AppLocalizations.of(context)?.tabSuspendedDesc ??
-                    'Tap to automatically reload page',
-                style: const TextStyle(color: Colors.white38, fontSize: 13),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.refresh, color: Colors.black, size: 18),
-                label: Text(
-                  AppLocalizations.of(context)?.tabReloadAction ??
-                      'Reload page',
-                  style: const TextStyle(
-                    color: Colors.black,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                onPressed: () {
-                  ref.read(tabsProvider.notifier).restoreTab(widget.tabId);
-                },
-              ),
-            ],
-          ),
-        ),
+      return SuspendedTabView(
+        onReload: () {
+          ref.read(tabsProvider.notifier).restoreTab(widget.tabId);
+        },
       );
     }
 
@@ -233,9 +376,10 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
         InAppWebView(
           initialUrlRequest: URLRequest(
             url: WebUri(
-              NetworkDestinationPolicy.isSyntacticallyAllowed(
-                    Uri.tryParse(widget.initialUrl) ?? Uri(),
-                  )
+              widget.initialUrl == 'about:blank' ||
+                      NetworkDestinationPolicy.isSyntacticallyAllowed(
+                        Uri.tryParse(widget.initialUrl) ?? Uri(),
+                      )
                   ? widget.initialUrl
                   : 'https://www.google.com',
             ),
@@ -262,6 +406,9 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
               callback: (args) async {
                 if (args.isNotEmpty && args[0] is String) {
                   final videoUrl = args[0] as String;
+                  final resourceType = args.length > 1 && args[1] is String
+                      ? args[1] as String
+                      : '';
                   if (videoUrl.isNotEmpty &&
                       !videoUrl.startsWith('blob:') &&
                       !videoUrl.startsWith('data:')) {
@@ -269,7 +416,10 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                     if (uri != null) {
                       try {
                         await NetworkDestinationPolicy.validate(uri);
-                        _notifyVideoDetected(videoUrl);
+                        _notifyVideoDetected(
+                          videoUrl,
+                          resourceType: resourceType,
+                        );
                       } on NetworkDestinationException {
                         // Ignore media candidates targeting local/private networks.
                       }
@@ -292,22 +442,37 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             return _interceptRequest(controller, request);
           },
           onLoadStart: (controller, url) async {
-            _isLoading.value = true;
-            _progress.value = 0;
-            ref
-                .read(tabsProvider.notifier)
-                .updateUrl(widget.tabId, url.toString());
-            ref.read(tabsProvider.notifier).setLoading(widget.tabId, true);
-            ref.read(tabsProvider.notifier).resetBlockedCount(widget.tabId);
-
-            // CHECK: Block YouTube and restricted domains
+            // CHECK: Block YouTube and restricted domains before mutating tab state or wiping media
             if (url != null &&
                 _legalService.shouldBlockNavigation(url.toString())) {
               await controller.stopLoading();
+              await _rollbackNavigation(controller);
               if (mounted) _legalService.showYouTubeBlockedDialog(context);
+              return;
             }
+
+            if (mounted && _mainFrameError != null) {
+              setState(() {
+                _mainFrameError = null;
+              });
+            }
+            _isLoading.value = true;
+            _progress.value = 0;
+            ref
+                .read(detectedMediaProvider.notifier)
+                .beginNavigation(widget.tabId);
+            ref
+                .read(tabsProvider.notifier)
+                .updateUrl(widget.tabId, url?.toString() ?? '');
+            ref.read(tabsProvider.notifier).setLoading(widget.tabId, true);
+            ref.read(tabsProvider.notifier).resetBlockedCount(widget.tabId);
           },
           onLoadStop: (controller, url) async {
+            if (mounted && _mainFrameError != null) {
+              setState(() {
+                _mainFrameError = null;
+              });
+            }
             _isLoading.value = false;
             _progress.value = 1;
             ref.read(tabsProvider.notifier).setLoading(widget.tabId, false);
@@ -331,7 +496,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                   document.querySelectorAll('video').forEach(function(v) {
                     var src = v.currentSrc || v.src;
                     if (src && !src.startsWith('blob:') && !src.startsWith('data:')) {
-                      window.flutter_inappwebview.callHandler('onVideoDetected', src);
+                      window.flutter_inappwebview.callHandler('onVideoDetected', src, 'media');
                     }
                     
                     if (!v.hasVideoPlayListener) {
@@ -339,7 +504,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                       v.addEventListener('play', function() {
                         var pSrc = v.currentSrc || v.src;
                         if (pSrc && !pSrc.startsWith('blob:') && !pSrc.startsWith('data:')) {
-                          window.flutter_inappwebview.callHandler('onVideoDetected', pSrc);
+                          window.flutter_inappwebview.callHandler('onVideoDetected', pSrc, 'media');
                         }
                       });
                     }
@@ -347,13 +512,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
 
                   document.querySelectorAll('video source').forEach(function(s) {
                     if (s.src && !s.src.startsWith('blob:') && !s.src.startsWith('data:')) {
-                      window.flutter_inappwebview.callHandler('onVideoDetected', s.src);
-                    }
-                  });
-
-                  document.querySelectorAll('iframe').forEach(function(f) {
-                    if (f.src && (f.src.contains('player.vimeo.com') || f.src.contains('youtube.com/embed'))) {
-                      window.flutter_inappwebview.callHandler('onVideoDetected', f.src);
+                      window.flutter_inappwebview.callHandler('onVideoDetected', s.src, 'media');
                     }
                   });
                 }
@@ -374,29 +533,61 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
               ref.read(tabsProvider.notifier).updateTitle(widget.tabId, title);
             }
             if (url != null) {
-              ref
-                  .read(historyProvider.notifier)
-                  .add(title ?? '', url.toString());
+              try {
+                await ref
+                    .read(historyProvider.notifier)
+                    .add(title ?? '', url.toString());
+              } catch (_) {
+                // A history-storage failure must not turn a successfully
+                // loaded page into a browser load failure.
+              }
             }
           },
           onProgressChanged: (controller, progress) {
             _progress.value = progress / 100;
           },
           onReceivedError: (controller, request, error) {
-            _isLoading.value = false;
+            final isMainFrame = request.isForMainFrame ?? true;
+            if (isMainFrame) {
+              _isLoading.value = false;
+              ref.read(tabsProvider.notifier).setLoading(widget.tabId, false);
+              if (mounted) {
+                setState(() {
+                  _mainFrameError = error.description.isNotEmpty
+                      ? error.description
+                      : 'Failed to load page';
+                });
+              }
+            }
           },
           shouldOverrideUrlLoading: (controller, navigationAction) async {
             final url = navigationAction.request.url?.toString() ?? '';
             final uri = Uri.tryParse(url);
-            if (uri == null) return NavigationActionPolicy.CANCEL;
+            if (uri == null) {
+              await _rollbackNavigation(controller);
+              return NavigationActionPolicy.CANCEL;
+            }
             try {
               await NetworkDestinationPolicy.validate(uri);
             } on NetworkDestinationException {
+              await _rollbackNavigation(controller);
+              if (mounted) {
+                final l10n = AppLocalizations.of(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      l10n?.operationFailed ??
+                          'Navigation blocked by security policy',
+                    ),
+                  ),
+                );
+              }
               return NavigationActionPolicy.CANCEL;
             }
 
             // CHECK: Block navigation to restricted domains
             if (_legalService.shouldBlockNavigation(url)) {
+              await _rollbackNavigation(controller);
               if (mounted) _legalService.showYouTubeBlockedDialog(context);
               return NavigationActionPolicy.CANCEL;
             }
@@ -405,6 +596,18 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             if (isAdBlockActiveForPage) {
               final adBlockManager = ref.read(adBlockManagerProvider);
               if (adBlockManager.shouldBlockNavigation(url)) {
+                await _rollbackNavigation(controller);
+                if (mounted) {
+                  final l10n = AppLocalizations.of(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        l10n?.operationFailed ??
+                            'Navigation blocked by ad block policy',
+                      ),
+                    ),
+                  );
+                }
                 return NavigationActionPolicy.CANCEL;
               }
             }
@@ -412,6 +615,21 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             return NavigationActionPolicy.ALLOW;
           },
         ),
+        if (_mainFrameError != null)
+          BrowserErrorOverlay(
+            errorMessage: _mainFrameError!,
+            onReload: () {
+              if (mounted) {
+                setState(() {
+                  _mainFrameError = null;
+                });
+              }
+              final controller = ref
+                  .read(tabsProvider.notifier)
+                  .getController(widget.tabId);
+              controller?.reload();
+            },
+          ),
         // Progress indicator
         ValueListenableBuilder<bool>(
           valueListenable: _isLoading,
@@ -487,67 +705,25 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
 
     final contentType = request.headers?['Content-Type'] ?? '';
 
-    // Kiểm tra nếu là video
-    final isVideo = _isVideoContent(url, contentType, '');
-
-    if (isVideo) {
-      // Phát hiện video -> thêm vào detected media provider
-      _notifyVideoDetected(request.url.toString());
-    }
+    _notifyVideoDetected(url, contentType: contentType);
 
     return null; // null = không intercept, để WebView load bình thường
   }
 
-  bool _isVideoContent(String url, String contentType, String resourceType) {
-    final urlLower = url.toLowerCase();
-
-    // Cấm nhận diện các file chunk (.ts, .m4s) là video tải về để tránh spam UI
-    if (urlLower.endsWith('.ts') ||
-        urlLower.contains('.ts?') ||
-        urlLower.endsWith('.m4s') ||
-        urlLower.contains('.m4s?')) {
-      return false;
-    }
-
-    // Kiểm tra content type
-    if (contentType.startsWith('video/') ||
-        contentType.contains('mpeg') ||
-        contentType.contains('mp4')) {
-      // MPEG có thể bao gồm cả mp2t (.ts), nhưng đã bị chặn bởi check ở trên
-      return true;
-    }
-
-    // Kiểm tra resource type
-    if (resourceType == 'media' || resourceType == 'video') {
-      return true;
-    }
-
-    // Kiểm tra URL pattern
-    final videoPatterns = [
-      r'\.mp4(\?|$)',
-      r'\.m3u8(\?|$)',
-      r'\.webm(\?|$)',
-      r'\.mov(\?|$)',
-      r'\.avi(\?|$)',
-      r'\.mkv(\?|$)',
-      r'googlevideo\.com',
-      r'video\.twimg\.com',
-      r'fbcdn\.net.*video',
-    ];
-
-    for (final pattern in videoPatterns) {
-      if (RegExp(pattern, caseSensitive: false).hasMatch(url)) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  void _notifyVideoDetected(String videoUrl) {
-    // Connect to detectedMediaProvider so the UI can react
-    ref.read(detectedMediaProvider.notifier).add(videoUrl);
-    debugPrint('🎬 Video auto-detected: $videoUrl');
+  void _notifyVideoDetected(
+    String videoUrl, {
+    String contentType = '',
+    String resourceType = '',
+  }) {
+    final added = ref
+        .read(detectedMediaProvider.notifier)
+        .add(
+          tabId: widget.tabId,
+          url: videoUrl,
+          contentType: contentType,
+          resourceType: resourceType,
+        );
+    if (added) debugPrint('🎬 Video auto-detected: $videoUrl');
   }
 }
 

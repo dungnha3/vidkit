@@ -1,7 +1,14 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 class SettingsService {
+  @visibleForTesting
+  static Future<String> Function(String filename)? testReadOverride;
+
+  @visibleForTesting
+  static Future<void> Function(String filename, String content)? testWriteOverride;
+
   static Future<File> _file(String filename) async {
     final dir = await getApplicationDocumentsDirectory();
     return File('${dir.path}/$filename');
@@ -17,20 +24,6 @@ class SettingsService {
     final file = await _file('.onboarding_completed');
     await file.writeAsString(value.toString());
   }
-
-
-
-  static Future<bool> isChameleonUnlocked() async {
-    final file = await _file('.chameleon_unlocked');
-    if (!await file.exists()) return false;
-    return await file.readAsString() == 'true';
-  }
-
-  static Future<void> setChameleonUnlocked(bool value) async {
-    final file = await _file('.chameleon_unlocked');
-    await file.writeAsString(value.toString());
-  }
-
 
   // --- Default Browser Prompt ---
 
@@ -53,6 +46,16 @@ class SettingsService {
 
   static Future<void> setShownDefaultBrowserPrompt() async {
     final file = await _file('.default_browser_prompt_shown');
+    await file.writeAsString('true');
+  }
+
+  static Future<bool> hasShownFeatureGuide(String guideId) async {
+    final file = await _file('.feature_guide_$guideId');
+    return file.exists();
+  }
+
+  static Future<void> setFeatureGuideShown(String guideId) async {
+    final file = await _file('.feature_guide_$guideId');
     await file.writeAsString('true');
   }
 
@@ -83,7 +86,11 @@ class SettingsService {
     if (!await file.exists()) return [];
     final text = await file.readAsString();
     if (text.trim().isEmpty) return [];
-    return text.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    return text
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
   }
 
   static Future<void> saveAdBlockDisabledDomains(List<String> domains) async {
@@ -96,7 +103,11 @@ class SettingsService {
     if (!await file.exists()) return [];
     final text = await file.readAsString();
     if (text.trim().isEmpty) return [];
-    return text.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    return text
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
   }
 
   static Future<void> savePopupDisabledDomains(List<String> domains) async {
@@ -105,12 +116,39 @@ class SettingsService {
   }
 
   static Future<bool> isCopyrightAccepted() async {
+    if (testReadOverride != null) {
+      try {
+        final content = await testReadOverride!('.copyright_accepted');
+        return content.trim() == 'true';
+      } on PathNotFoundException {
+        return false;
+      } on FileSystemException catch (e) {
+        if (e.osError?.errorCode == 2) {
+          return false;
+        }
+        rethrow;
+      }
+    }
+
     final file = await _file('.copyright_accepted');
-    if (!await file.exists()) return false;
-    return await file.readAsString() == 'true';
+    try {
+      final content = await file.readAsString();
+      return content.trim() == 'true';
+    } on PathNotFoundException {
+      return false;
+    } on FileSystemException catch (e) {
+      if (e.osError?.errorCode == 2) {
+        return false;
+      }
+      rethrow;
+    }
   }
 
   static Future<void> setCopyrightAccepted(bool value) async {
+    if (testWriteOverride != null) {
+      await testWriteOverride!('.copyright_accepted', value.toString());
+      return;
+    }
     final file = await _file('.copyright_accepted');
     await file.writeAsString(value.toString());
   }
@@ -126,17 +164,6 @@ class SettingsService {
     await file.writeAsString(value);
   }
 
-  static Future<bool> isRecentSitesEnabled() async {
-    final file = await _file('.recent_sites_enabled');
-    if (!await file.exists()) return true;
-    return await file.readAsString() == 'true';
-  }
-
-  static Future<void> setRecentSitesEnabled(bool value) async {
-    final file = await _file('.recent_sites_enabled');
-    await file.writeAsString(value.toString());
-  }
-
   static Future<bool> isWifiOnlyDownloadEnabled() async {
     final file = await _file('.wifi_only_download');
     if (!await file.exists()) return false;
@@ -148,14 +175,14 @@ class SettingsService {
     await file.writeAsString(value.toString());
   }
 
-  static Future<bool> isSaveToGalleryEnabled() async {
-    final file = await _file('.save_to_gallery');
+  static Future<bool> isPersistentNotificationEnabled() async {
+    final file = await _file('.persistent_notification_enabled');
     if (!await file.exists()) return true;
     return await file.readAsString() == 'true';
   }
 
-  static Future<void> setSaveToGalleryEnabled(bool value) async {
-    final file = await _file('.save_to_gallery');
+  static Future<void> setPersistentNotificationEnabled(bool value) async {
+    final file = await _file('.persistent_notification_enabled');
     await file.writeAsString(value.toString());
   }
 
@@ -172,4 +199,3 @@ class SettingsService {
     await file.writeAsString(path ?? '');
   }
 }
-

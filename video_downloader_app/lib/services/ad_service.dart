@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,15 +8,18 @@ import 'package:video_downloader_app/config/monetization_config.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
 
+enum RewardedAdResult { earned, unavailable, dismissed, failedToShow }
+
+enum PrivacyOptionsFormResult { completed, unavailable, failed }
+
 /// IMPROVED Ad Service with Better Frequency Control
-/// 
+///
 /// CHANGES:
 /// - Interstitial frequency: 3 min → 10 min
 /// - Show ads after download completion (less intrusive)
 /// - Max 3 interstitials per session
 /// - Better timing logic
 class AdService {
-
   AdService._();
   static AdService? _instance;
   static AdService get instance {
@@ -27,12 +32,35 @@ class AdService {
   // ==========================================
 
   InterstitialAd? _interstitialAd;
-  BannerAd? _bannerAd;
   RewardedAd? _rewardedAd;
+  final Set<BannerAd> _bannerAds = <BannerAd>{};
+  final Map<Object, BannerAd> _bannerLoadsInFlight = <Object, BannerAd>{};
+  final Set<VoidCallback> _authorizationListeners = <VoidCallback>{};
 
   DateTime? _lastInterstitialShown;
   int _interstitialsShownThisSession = 0;
+  int _consentGeneration = 0;
   bool _isInitialized = false;
+  bool _mobileAdsInitialized = false;
+  bool _canRequestAds = false;
+  bool _isInterstitialLoading = false;
+  bool _isRewardedLoading = false;
+  Future<void>? _initializationFuture;
+
+  bool get adsMayBeRequested => _mobileAdsInitialized && _canRequestAds;
+  int get consentGeneration => _consentGeneration;
+
+  bool isAdGenerationAuthorized(int generation) {
+    return generation == _consentGeneration && adsMayBeRequested;
+  }
+
+  void addAdAuthorizationListener(VoidCallback listener) {
+    _authorizationListeners.add(listener);
+  }
+
+  void removeAdAuthorizationListener(VoidCallback listener) {
+    _authorizationListeners.remove(listener);
+  }
 
   // Ad Unit IDs from environment config (default to AdMob test IDs)
   String _bannerAdUnitId = 'ca-app-pub-3940256099942544/6300978111';
@@ -45,11 +73,30 @@ class AdService {
 
   Future<void> initialize() async {
     if (_isInitialized) return;
+
+    final initializationInProgress = _initializationFuture;
+    if (initializationInProgress != null) {
+      await initializationInProgress;
+      return;
+    }
+
+    final initialization = _initializeConsentAndAds();
+    _initializationFuture = initialization;
+    try {
+      await initialization;
+    } finally {
+      if (identical(_initializationFuture, initialization)) {
+        _initializationFuture = null;
+      }
+    }
+  }
+
+  Future<void> _initializeConsentAndAds() async {
     await _loadLastInterstitialTime();
 
     // Load ad unit IDs from environment
     final envConfig = EnvConfig.instance;
-    
+
     if (envConfig.useTestAds) {
       // Use test IDs for development
       _bannerAdUnitId = 'ca-app-pub-3940256099942544/6300978111';
@@ -64,91 +111,245 @@ class AdService {
       debugPrint('🚀 Using PRODUCTION AdMob IDs');
     }
 
-    // Request UMP Consent (Required for EEA users)
-    final params = ConsentRequestParameters();
+    try {
+      await _requestConsentInfoUpdate();
+
+      FormError? consentFormError;
+      await ConsentForm.loadAndShowConsentFormIfRequired((formError) {
+        consentFormError = formError;
+      });
+      if (consentFormError != null) {
+        throw StateError('Consent form failed: ${consentFormError!.message}');
+      }
+
+      await _refreshAdsAuthorization();
+      _isInitialized = true;
+      if (!_canRequestAds) {
+        debugPrint('AdService: UMP has not authorized ad requests');
+        return;
+      }
+
+      await Future.wait([loadInterstitialAd(), loadRewardedAd()]);
+      debugPrint('✅ AdService initialized with UMP authorization');
+    } catch (error) {
+      _invalidateAllAds('Consent initialization failed: $error');
+    }
+  }
+
+  Future<void> _requestConsentInfoUpdate() {
+    final result = Completer<void>();
     ConsentInformation.instance.requestConsentInfoUpdate(
-      params,
-      () async {
-        if (await ConsentInformation.instance.isConsentFormAvailable()) {
-          ConsentForm.loadConsentForm(
-            (ConsentForm consentForm) async {
-              final status = await ConsentInformation.instance.getConsentStatus();
-              if (status == ConsentStatus.required) {
-                consentForm.show((formError) {
-                  // Consent gathering completed.
-                });
-              }
-            },
-            (formError) {
-              debugPrint('ConsentForm Error: $formError');
-            },
+      ConsentRequestParameters(),
+      () {
+        if (!result.isCompleted) result.complete();
+      },
+      (formError) {
+        if (!result.isCompleted) {
+          result.completeError(
+            StateError('Consent info update failed: ${formError.message}'),
           );
         }
       },
-      (formError) {
-        debugPrint('ConsentInfoUpdate Error: $formError');
-      },
     );
+    return result.future;
+  }
 
-    // Initialize Mobile Ads regardless of consent status (AdMob SDK handles it internally based on user's choice)
-    await MobileAds.instance.initialize();
-    await _loadLastInterstitialTime();
-    _isInitialized = true;
+  Future<void> _refreshAdsAuthorization() async {
+    final refreshGeneration = _consentGeneration;
+    final canRequestAds = await ConsentInformation.instance.canRequestAds();
+    if (refreshGeneration != _consentGeneration) return;
+    if (!canRequestAds) {
+      _invalidateAllAds('UMP has not authorized ad requests');
+      return;
+    }
 
-    // Preload ads
-    await loadInterstitialAd();
-    await loadRewardedAd();
-    
-    debugPrint('✅ AdService initialized');
+    if (!_mobileAdsInitialized) {
+      await MobileAds.instance.initialize();
+      if (refreshGeneration != _consentGeneration) return;
+      _mobileAdsInitialized = true;
+    }
+    _canRequestAds = true;
+    _notifyAdAuthorizationListeners();
+  }
+
+  Future<bool> _ensureAdsMayBeRequested() async {
+    if (!adsMayBeRequested && !_isInitialized) await initialize();
+    return adsMayBeRequested;
+  }
+
+  Future<bool> arePrivacyOptionsRequired() async {
+    try {
+      await initialize();
+      final status = await ConsentInformation.instance
+          .getPrivacyOptionsRequirementStatus();
+      return status == PrivacyOptionsRequirementStatus.required;
+    } catch (error) {
+      debugPrint('Privacy options status unavailable: $error');
+      return false;
+    }
+  }
+
+  Future<PrivacyOptionsFormResult> showPrivacyOptionsForm() async {
+    try {
+      final status = await ConsentInformation.instance
+          .getPrivacyOptionsRequirementStatus();
+      if (status != PrivacyOptionsRequirementStatus.required) {
+        return PrivacyOptionsFormResult.unavailable;
+      }
+
+      _invalidateAllAds('Opening privacy options form');
+
+      FormError? privacyOptionsError;
+      await ConsentForm.showPrivacyOptionsForm((formError) {
+        privacyOptionsError = formError;
+      });
+      if (privacyOptionsError != null) {
+        _invalidateAllAds(
+          'Privacy options form failed: ${privacyOptionsError!.message}',
+        );
+        return PrivacyOptionsFormResult.failed;
+      }
+
+      _invalidateAllAds('Privacy options changed');
+      await _refreshAdsAuthorization();
+      if (_canRequestAds) {
+        await Future.wait([loadInterstitialAd(), loadRewardedAd()]);
+      }
+      return PrivacyOptionsFormResult.completed;
+    } catch (error) {
+      _invalidateAllAds('Privacy options failed: $error');
+      return PrivacyOptionsFormResult.failed;
+    }
+  }
+
+  void _invalidateAllAds(String reason) {
+    _canRequestAds = false;
+    _consentGeneration++;
+    _isInterstitialLoading = false;
+    _isRewardedLoading = false;
+
+    final banners = Set<BannerAd>.of(_bannerAds);
+    _bannerAds.clear();
+    _bannerLoadsInFlight.clear();
+    for (final banner in banners) {
+      banner.dispose();
+    }
+
+    _interstitialAd?.dispose();
+    _rewardedAd?.dispose();
+    _interstitialAd = null;
+    _rewardedAd = null;
+    _notifyAdAuthorizationListeners();
+    debugPrint('AdService: ads disabled — $reason');
+  }
+
+  void _notifyAdAuthorizationListeners() {
+    for (final listener in List<VoidCallback>.of(_authorizationListeners)) {
+      try {
+        listener();
+      } catch (error) {
+        debugPrint('Ad authorization listener failed: $error');
+      }
+    }
   }
 
   // ==========================================
   // BANNER ADS
   // ==========================================
 
-  Future<BannerAd?> loadBannerAd({
+  Future<bool> loadBannerAd({
+    required Object owner,
     required AdSize adSize,
-    required Function(Ad ad) onAdLoaded,
-    required Function(Ad ad, LoadAdError error) onAdFailedToLoad,
+    required void Function(BannerAd ad, int generation) onAdLoaded,
+    required void Function(BannerAd ad, LoadAdError error) onAdFailedToLoad,
   }) async {
-    _bannerAd = BannerAd(
+    if (!await _ensureAdsMayBeRequested()) return false;
+    if (_bannerLoadsInFlight.containsKey(owner)) return false;
+
+    final loadGeneration = _consentGeneration;
+    late final BannerAd bannerAd;
+    bannerAd = BannerAd(
       adUnitId: _bannerAdUnitId,
       size: adSize,
       request: const AdRequest(),
       listener: BannerAdListener(
-        onAdLoaded: onAdLoaded,
-        onAdFailedToLoad: onAdFailedToLoad,
+        onAdLoaded: (ad) {
+          if (identical(_bannerLoadsInFlight[owner], bannerAd)) {
+            _bannerLoadsInFlight.remove(owner);
+          }
+          if (!isAdGenerationAuthorized(loadGeneration)) {
+            _bannerAds.remove(bannerAd);
+            bannerAd.dispose();
+            return;
+          }
+          onAdLoaded(bannerAd, loadGeneration);
+        },
+        onAdFailedToLoad: (ad, error) {
+          if (identical(_bannerLoadsInFlight[owner], bannerAd)) {
+            _bannerLoadsInFlight.remove(owner);
+          }
+          _bannerAds.remove(bannerAd);
+          bannerAd.dispose();
+          if (isAdGenerationAuthorized(loadGeneration)) {
+            onAdFailedToLoad(bannerAd, error);
+          }
+        },
         onAdOpened: (ad) => debugPrint('Banner ad opened'),
         onAdClosed: (ad) => debugPrint('Banner ad closed'),
       ),
     );
+    _bannerAds.add(bannerAd);
+    _bannerLoadsInFlight[owner] = bannerAd;
 
-    await _bannerAd!.load();
-    return _bannerAd;
+    try {
+      await bannerAd.load();
+      return true;
+    } catch (error) {
+      if (identical(_bannerLoadsInFlight[owner], bannerAd)) {
+        _bannerLoadsInFlight.remove(owner);
+      }
+      _bannerAds.remove(bannerAd);
+      bannerAd.dispose();
+      debugPrint('Banner ad failed to start loading: $error');
+      return false;
+    }
   }
 
-  void disposeBannerAd() {
-    _bannerAd?.dispose();
-    _bannerAd = null;
+  void releaseBannerAd(BannerAd ad) {
+    _bannerLoadsInFlight.removeWhere((_, banner) => identical(banner, ad));
+    _bannerAds.remove(ad);
+    ad.dispose();
   }
 
   // ==========================================
   // INTERSTITIAL ADS (IMPROVED LOGIC)
   // ==========================================
 
-  /// Check if enough time has passed since last interstitial
+  /// Check the centralized interval and session-cap policy.
   bool canShowInterstitial() {
+    if (!_canRequestAds || !_mobileAdsInitialized) return false;
+
     // Check session limit
-    if (_interstitialsShownThisSession >= MonetizationConfig.maxInterstitialsPerSession) {
+    if (_interstitialsShownThisSession >=
+        MonetizationConfig.maxInterstitialsPerSession) {
       debugPrint('Max interstitials per session reached');
       return false;
     }
 
-    // Check time since last shown (minimum 5 minutes interval)
+    // Check time since last shown.
     if (_lastInterstitialShown != null) {
-      final timeSinceLastAd = DateTime.now().difference(_lastInterstitialShown!);
-      if (timeSinceLastAd.inMinutes < 5) {
-        debugPrint('Too soon to show interstitial (${5 - timeSinceLastAd.inMinutes} minutes remaining)');
+      final timeSinceLastAd = DateTime.now().difference(
+        _lastInterstitialShown!,
+      );
+      if (timeSinceLastAd.inMilliseconds <
+          MonetizationConfig.minInterstitialGapMs) {
+        final remainingMinutes =
+            MonetizationConfig.interstitialFrequencyMinutes -
+            timeSinceLastAd.inMinutes;
+        debugPrint(
+          'Too soon to show interstitial '
+          '($remainingMinutes minutes remaining)',
+        );
         return false;
       }
     }
@@ -157,26 +358,52 @@ class AdService {
   }
 
   Future<void> loadInterstitialAd() async {
-    await InterstitialAd.load(
-      adUnitId: _interstitialAdUnitId,
-      request: const AdRequest(),
-      adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) {
-          _interstitialAd = ad;
-          _setupInterstitialCallbacks(ad);
-          debugPrint('Interstitial ad loaded');
-        },
-        onAdFailedToLoad: (error) {
-          debugPrint('Interstitial ad failed to load: $error');
-          _interstitialAd = null;
-        },
-      ),
-    );
+    if (!await _ensureAdsMayBeRequested() ||
+        _interstitialAd != null ||
+        _isInterstitialLoading) {
+      return;
+    }
+
+    final loadGeneration = _consentGeneration;
+    _isInterstitialLoading = true;
+
+    try {
+      await InterstitialAd.load(
+        adUnitId: _interstitialAdUnitId,
+        request: const AdRequest(),
+        adLoadCallback: InterstitialAdLoadCallback(
+          onAdLoaded: (ad) {
+            if (loadGeneration == _consentGeneration) {
+              _isInterstitialLoading = false;
+            }
+            if (!isAdGenerationAuthorized(loadGeneration)) {
+              ad.dispose();
+              return;
+            }
+            _interstitialAd = ad;
+            _setupInterstitialCallbacks(ad, loadGeneration);
+            debugPrint('Interstitial ad loaded');
+          },
+          onAdFailedToLoad: (error) {
+            if (loadGeneration != _consentGeneration) return;
+            _isInterstitialLoading = false;
+            debugPrint('Interstitial ad failed to load: $error');
+            _interstitialAd = null;
+          },
+        ),
+      );
+    } catch (error) {
+      if (loadGeneration == _consentGeneration) {
+        _isInterstitialLoading = false;
+      }
+      debugPrint('Interstitial ad failed to start loading: $error');
+    }
   }
 
-  void _setupInterstitialCallbacks(InterstitialAd ad) {
+  void _setupInterstitialCallbacks(InterstitialAd ad, int generation) {
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdShowedFullScreenContent: (ad) {
+        if (!isAdGenerationAuthorized(generation)) return;
         debugPrint('Interstitial ad showed');
         _lastInterstitialShown = DateTime.now();
         _interstitialsShownThisSession++;
@@ -185,47 +412,59 @@ class AdService {
       onAdDismissedFullScreenContent: (ad) {
         debugPrint('Interstitial ad dismissed');
         ad.dispose();
-        _interstitialAd = null;
-        // Preload next ad
-        loadInterstitialAd();
+        if (identical(_interstitialAd, ad)) {
+          _interstitialAd = null;
+        }
+        if (isAdGenerationAuthorized(generation)) {
+          loadInterstitialAd();
+        }
       },
       onAdFailedToShowFullScreenContent: (ad, error) {
         debugPrint('Interstitial ad failed to show: $error');
         ad.dispose();
-        _interstitialAd = null;
+        if (identical(_interstitialAd, ad)) {
+          _interstitialAd = null;
+        }
       },
     );
   }
 
-
   /// Show interstitial ad if conditions are met.
-  /// [subscription] is required — ads are never shown to Pro or trial users.
-  Future<bool> showInterstitialAd({required SubscriptionState subscription}) async {
-    // EntitlementService gate: never show ads to Pro/trial users
+  /// [subscription] is required so paid Pro access remains ad-free.
+  Future<bool> showInterstitialAd({
+    required SubscriptionState subscription,
+  }) async {
+    // A one-video rewarded pass does not change global ad eligibility.
     if (!FeatureGate.showAds(subscription)) {
-      debugPrint('AdService: skipping ad — user has Pro/trial access');
+      debugPrint('AdService: skipping ad — user has ad-free access');
       return false;
     }
+
+    if (!await _ensureAdsMayBeRequested()) return false;
 
     if (!canShowInterstitial()) {
       return false;
     }
 
-    if (_interstitialAd == null) {
+    final generation = _consentGeneration;
+    final ad = _interstitialAd;
+    if (ad == null) {
       debugPrint('Interstitial ad not ready');
       await loadInterstitialAd();
       return false;
     }
 
-    await _interstitialAd!.show();
+    if (!isAdGenerationAuthorized(generation)) return false;
+    await ad.show();
     return true;
   }
 
-  /// Show interstitial after download completion.
-  /// [subscription] is required — ads are never shown to Pro or trial users.
-  Future<void> showInterstitialAfterDownload({required SubscriptionState subscription}) async {
+  /// Consider an interstitial after completion feedback has finished.
+  /// [subscription] is required so paid Pro access remains ad-free.
+  Future<void> showInterstitialAfterDownload({
+    required SubscriptionState subscription,
+  }) async {
     if (MonetizationConfig.showInterstitialAfterDownload) {
-      await Future.delayed(const Duration(seconds: 2));
       await showInterstitialAd(subscription: subscription);
     }
   }
@@ -235,61 +474,127 @@ class AdService {
   // ==========================================
 
   Future<void> loadRewardedAd() async {
-    await RewardedAd.load(
-      adUnitId: _rewardedAdUnitId,
-      request: const AdRequest(),
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (ad) {
-          _rewardedAd = ad;
-          _setupRewardedCallbacks(ad);
-          debugPrint('Rewarded ad loaded');
-        },
-        onAdFailedToLoad: (error) {
-          debugPrint('Rewarded ad failed to load: $error');
-          _rewardedAd = null;
-        },
-      ),
-    );
+    if (!await _ensureAdsMayBeRequested() ||
+        _rewardedAd != null ||
+        _isRewardedLoading) {
+      return;
+    }
+
+    final loadGeneration = _consentGeneration;
+    _isRewardedLoading = true;
+
+    try {
+      await RewardedAd.load(
+        adUnitId: _rewardedAdUnitId,
+        request: const AdRequest(),
+        rewardedAdLoadCallback: RewardedAdLoadCallback(
+          onAdLoaded: (ad) {
+            if (loadGeneration == _consentGeneration) {
+              _isRewardedLoading = false;
+            }
+            if (!isAdGenerationAuthorized(loadGeneration)) {
+              ad.dispose();
+              return;
+            }
+            _rewardedAd = ad;
+            debugPrint('Rewarded ad loaded');
+          },
+          onAdFailedToLoad: (error) {
+            if (loadGeneration != _consentGeneration) return;
+            _isRewardedLoading = false;
+            debugPrint('Rewarded ad failed to load: $error');
+            _rewardedAd = null;
+          },
+        ),
+      );
+    } catch (error) {
+      if (loadGeneration == _consentGeneration) {
+        _isRewardedLoading = false;
+      }
+      debugPrint('Rewarded ad failed to start loading: $error');
+    }
   }
 
-  void _setupRewardedCallbacks(RewardedAd ad) {
+  /// Shows a rewarded ad and resolves only from its SDK lifecycle callbacks.
+  Future<RewardedAdResult> showRewardedAd({
+    required Future<void> Function(RewardItem reward) onRewarded,
+  }) async {
+    if (!await _ensureAdsMayBeRequested()) {
+      return RewardedAdResult.unavailable;
+    }
+
+    final generation = _consentGeneration;
+    final ad = _rewardedAd;
+    if (ad == null) {
+      debugPrint('Rewarded ad not ready');
+      await loadRewardedAd();
+      return RewardedAdResult.unavailable;
+    }
+
+    final result = Completer<RewardedAdResult>();
+    var rewardEarned = false;
+
+    void disposeAndReload(Ad ad) {
+      ad.dispose();
+      if (identical(_rewardedAd, ad)) {
+        _rewardedAd = null;
+      }
+      if (isAdGenerationAuthorized(generation)) {
+        loadRewardedAd();
+      }
+    }
+
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdShowedFullScreenContent: (ad) => debugPrint('Rewarded ad showed'),
       onAdDismissedFullScreenContent: (ad) {
         debugPrint('Rewarded ad dismissed');
-        ad.dispose();
-        _rewardedAd = null;
-        // Preload next ad
-        loadRewardedAd();
+        disposeAndReload(ad);
+        if (!rewardEarned && !result.isCompleted) {
+          result.complete(RewardedAdResult.dismissed);
+        }
       },
       onAdFailedToShowFullScreenContent: (ad, error) {
         debugPrint('Rewarded ad failed to show: $error');
-        ad.dispose();
-        _rewardedAd = null;
+        disposeAndReload(ad);
+        if (!result.isCompleted) {
+          result.complete(RewardedAdResult.failedToShow);
+        }
       },
     );
-  }
 
-  /// Show rewarded ad and return reward
-  Future<bool> showRewardedAd({
-    required Function(RewardItem reward) onRewarded,
-  }) async {
-    if (_rewardedAd == null) {
-      debugPrint('Rewarded ad not ready');
-      return false;
+    try {
+      await ad.show(
+        onUserEarnedReward: (ad, reward) async {
+          if (!isAdGenerationAuthorized(generation)) {
+            if (!result.isCompleted) {
+              result.complete(RewardedAdResult.failedToShow);
+            }
+            return;
+          }
+          rewardEarned = true;
+          debugPrint('User earned reward: ${reward.type} ${reward.amount}');
+          try {
+            await onRewarded(reward);
+            if (!result.isCompleted) {
+              result.complete(RewardedAdResult.earned);
+            }
+          } catch (error) {
+            debugPrint('Rewarded ad grant failed: $error');
+            if (!result.isCompleted) {
+              result.complete(RewardedAdResult.failedToShow);
+            }
+          }
+        },
+      );
+    } catch (error) {
+      debugPrint('Rewarded ad failed to start: $error');
+      disposeAndReload(ad);
+      if (!result.isCompleted) {
+        result.complete(RewardedAdResult.failedToShow);
+      }
     }
 
-    var rewarded = false;
-
-    await _rewardedAd!.show(
-      onUserEarnedReward: (ad, reward) {
-        debugPrint('User earned reward: ${reward.type} ${reward.amount}');
-        onRewarded(reward);
-        rewarded = true;
-      },
-    );
-
-    return rewarded;
+    return result.future;
   }
 
   // ==========================================
@@ -334,9 +639,8 @@ class AdService {
   // ==========================================
 
   void dispose() {
-    _bannerAd?.dispose();
-    _interstitialAd?.dispose();
-    _rewardedAd?.dispose();
+    _invalidateAllAds('Ad service disposed');
+    _authorizationListeners.clear();
   }
 
   // ==========================================
@@ -359,7 +663,7 @@ class AdService {
   }
 
   int getInterstitialsRemainingThisSession() {
-    return MonetizationConfig.maxInterstitialsPerSession - _interstitialsShownThisSession;
+    return MonetizationConfig.maxInterstitialsPerSession -
+        _interstitialsShownThisSession;
   }
 }
-

@@ -13,6 +13,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/features/browser/providers/tabs_provider.dart';
 
 ProviderContainer _makeContainer() {
@@ -127,20 +128,23 @@ void main() {
         expect(container.read(tabsProvider), hasLength(1));
       });
 
-      test('closing the active tab transfers focus to the last remaining tab', () {
-        // Arrange — add two tabs, second is active
-        final container = _makeContainer();
-        container.read(tabsProvider.notifier).addTab('https://first.com');
-        container.read(tabsProvider.notifier).addTab('https://second.com');
-        final activeId = container.read(activeTabIdProvider);
+      test(
+        'closing the active tab transfers focus to the last remaining tab',
+        () {
+          // Arrange — add two tabs, second is active
+          final container = _makeContainer();
+          container.read(tabsProvider.notifier).addTab('https://first.com');
+          container.read(tabsProvider.notifier).addTab('https://second.com');
+          final activeId = container.read(activeTabIdProvider);
 
-        // Act — close the active (second) tab
-        container.read(tabsProvider.notifier).closeTab(activeId!);
+          // Act — close the active (second) tab
+          container.read(tabsProvider.notifier).closeTab(activeId!);
 
-        // Assert — focus moves to the remaining tab
-        final remainingId = container.read(tabsProvider).last.id;
-        expect(container.read(activeTabIdProvider), remainingId);
-      });
+          // Assert — focus moves to the remaining tab
+          final remainingId = container.read(tabsProvider).last.id;
+          expect(container.read(activeTabIdProvider), remainingId);
+        },
+      );
 
       test('closing a non-active tab does NOT change the active tab', () {
         // Arrange
@@ -169,6 +173,20 @@ void main() {
         // Assert — spec: no tabs left, no active tab
         expect(container.read(tabsProvider), isEmpty);
         expect(container.read(activeTabIdProvider), isNull);
+      });
+
+      test('closing a tab discards media detected for that tab', () {
+        final container = _makeContainer();
+        container.read(tabsProvider.notifier).addTab('https://first.com');
+        container.read(tabsProvider.notifier).addTab('https://second.com');
+        final firstId = container.read(tabsProvider).first.id;
+        container
+            .read(detectedMediaProvider.notifier)
+            .add(tabId: firstId, url: 'https://cdn.example.com/video.mp4');
+
+        container.read(tabsProvider.notifier).closeTab(firstId);
+
+        expect(container.read(detectedMediaProvider), isNot(contains(firstId)));
       });
     });
 
@@ -242,7 +260,9 @@ void main() {
         container.read(tabsProvider.notifier).setActiveTab(firstId);
 
         // Assert — isSuspended must be false after activation
-        final tab = container.read(tabsProvider).firstWhere((t) => t.id == firstId);
+        final tab = container
+            .read(tabsProvider)
+            .firstWhere((t) => t.id == firstId);
         expect(tab.isSuspended, isFalse);
       });
     });
@@ -256,7 +276,9 @@ void main() {
         final container = _makeContainer();
         container.read(tabsProvider.notifier).addTab('https://oldest.com');
         container.read(tabsProvider.notifier).addTab('https://middle.com');
-        container.read(tabsProvider.notifier).addTab('https://newest.com'); // active
+        container
+            .read(tabsProvider.notifier)
+            .addTab('https://newest.com'); // active
 
         // Act
         container.read(tabsProvider.notifier).suspendBackgroundTabs();
@@ -277,7 +299,9 @@ void main() {
         container.read(tabsProvider.notifier).suspendBackgroundTabs();
 
         // Assert — active tab must NOT be suspended
-        final activeTab = container.read(tabsProvider).firstWhere((t) => t.id == activeId);
+        final activeTab = container
+            .read(tabsProvider)
+            .firstWhere((t) => t.id == activeId);
         expect(activeTab.isSuspended, isFalse);
       });
 
@@ -290,7 +314,9 @@ void main() {
         container.read(tabsProvider.notifier).suspendBackgroundTabs();
 
         // Assert — no tabs should be suspended
-        final allSuspended = container.read(tabsProvider).where((t) => t.isSuspended);
+        final allSuspended = container
+            .read(tabsProvider)
+            .where((t) => t.isSuspended);
         expect(allSuspended, isEmpty);
       });
     });
@@ -305,14 +331,19 @@ void main() {
         container.read(tabsProvider.notifier).addTab('https://bg.com');
         container.read(tabsProvider.notifier).addTab('https://fg.com');
         container.read(tabsProvider.notifier).suspendBackgroundTabs();
-        final suspendedId = container.read(tabsProvider).firstWhere((t) => t.isSuspended).id;
+        final suspendedId = container
+            .read(tabsProvider)
+            .firstWhere((t) => t.isSuspended)
+            .id;
         final before = DateTime.now();
 
         // Act
         container.read(tabsProvider.notifier).restoreTab(suspendedId);
 
         // Assert
-        final tab = container.read(tabsProvider).firstWhere((t) => t.id == suspendedId);
+        final tab = container
+            .read(tabsProvider)
+            .firstWhere((t) => t.id == suspendedId);
         expect(tab.isSuspended, isFalse);
         expect(tab.lastUsed.isAfter(before) || tab.lastUsed == before, isTrue);
       });

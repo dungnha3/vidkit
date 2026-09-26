@@ -18,13 +18,16 @@ class AppLogo extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(size * (29/128)), // Match Figma radius ratio
-        boxShadow: withShadow ? [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
-            blurRadius: size * (50/82),
-            offset: Offset(0, size * (20/82)),
-          ),
-        ] : null,
+        boxShadow: withShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.5),
+                  blurRadius: size * (50 / 104),
+                  offset: Offset(0, size * (20 / 104)),
+                  spreadRadius: size * (-12 / 104),
+                ),
+              ]
+            : null,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(size * (29/128)),

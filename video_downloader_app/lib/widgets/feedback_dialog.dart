@@ -1,13 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/theme/app_theme.dart';
+
+typedef FeedbackEmailLauncher = Future<bool> Function(Uri uri);
+
+Future<bool> _launchFeedbackEmail(Uri uri) {
+  return launchUrl(uri, mode: LaunchMode.externalApplication);
+}
 
 class FeedbackDialog extends StatefulWidget {
-  const FeedbackDialog({super.key});
+  const FeedbackDialog({super.key, this.launchEmail = _launchFeedbackEmail});
 
-  static Future<void> show(BuildContext context) {
+  final FeedbackEmailLauncher launchEmail;
+
+  static Future<void> show(
+    BuildContext context, {
+    FeedbackEmailLauncher launchEmail = _launchFeedbackEmail,
+  }) {
     return showDialog<void>(
       context: context,
-      builder: (ctx) => const FeedbackDialog(),
+      builder: (ctx) => FeedbackDialog(launchEmail: launchEmail),
     );
   }
 
@@ -16,28 +29,12 @@ class FeedbackDialog extends StatefulWidget {
 }
 
 class _FeedbackDialogState extends State<FeedbackDialog> {
+  static const _supportEmail = 'support@nltdstudio.com';
+
   final _descriptionController = TextEditingController();
-  final List<String> _options = [
-    'Không tìm thấy nút tải video / Không bắt được link',
-    'Không thể duyệt web / Lỗi tải trang',
-    'Quá nhiều quảng cáo làm phiền',
-    'Tải xuống không thành công / Bị lỗi giữa chừng',
-    'Tốc độ tải xuống quá chậm',
-    'Lỗi phát video ngoại tuyến',
-    'Lỗi ẩn video / Thư mục bảo mật',
-    'Khác (Ý kiến đóng góp khác)',
-  ];
-
-  final Map<String, bool> _selectedOptions = {};
+  final Set<int> _selectedOptions = {};
   bool _isSubmitting = false;
-
-  @override
-  void initState() {
-    super.initState();
-    for (final opt in _options) {
-      _selectedOptions[opt] = false;
-    }
-  }
+  bool _launchFailed = false;
 
   @override
   void dispose() {
@@ -46,159 +43,262 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
   }
 
   bool get _isValid {
-    final hasChecked = _selectedOptions.values.any((val) => val);
     final text = _descriptionController.text.trim();
-    return hasChecked || text.length >= 6;
+    return _selectedOptions.isNotEmpty || text.length >= 6;
   }
 
-  void _submit() {
-    if (!_isValid) return;
+  List<String> _options(AppLocalizations l10n) => [
+    l10n.feedbackIssueMediaDetection,
+    l10n.feedbackIssueBrowsing,
+    l10n.feedbackIssueAds,
+    l10n.feedbackIssueDownloadFailed,
+    l10n.feedbackIssueSlowDownload,
+    l10n.feedbackIssuePlayback,
+    l10n.feedbackIssueVault,
+    l10n.feedbackIssueOther,
+  ];
 
-    setState(() => _isSubmitting = true);
+  Future<void> _submit(AppLocalizations l10n) async {
+    if (!_isValid || _isSubmitting) return;
 
-    // Simulate local submission feedback
-    Future.delayed(const Duration(milliseconds: 1000), () {
-      if (mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFF10B981),
-            content: Text(
-              AppLocalizations.of(context)?.feedbackSuccess ?? 'Thank you for your feedback! We will review and improve as soon as possible.',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            margin: const EdgeInsets.all(12),
-          ),
-        );
-      }
+    setState(() {
+      _isSubmitting = true;
+      _launchFailed = false;
+    });
+
+    final options = _options(l10n);
+    final selected = _selectedOptions.map((index) => options[index]).toList();
+    final description = _descriptionController.text.trim();
+    final sections = <String>[];
+    if (selected.isNotEmpty) {
+      sections.add(
+        '${l10n.feedbackEmailCategoriesLabel}:\n- ${selected.join('\n- ')}',
+      );
+    }
+    if (description.isNotEmpty) {
+      sections.add('${l10n.feedbackEmailDetailsLabel}:\n$description');
+    }
+    final uri = Uri(
+      scheme: 'mailto',
+      path: _supportEmail,
+      queryParameters: {
+        'subject': l10n.feedbackEmailSubject,
+        'body': sections.join('\n\n'),
+      },
+    );
+
+    var launched = false;
+    try {
+      launched = await widget.launchEmail(uri);
+    } catch (_) {
+      launched = false;
+    }
+    if (!mounted) return;
+
+    if (launched) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _isSubmitting = false;
+      _launchFailed = true;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: const Color(0xFF151B2C),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              Icons.chat_bubble_outline,
-              color: Theme.of(context).colorScheme.primary,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              AppLocalizations.of(context)?.feedbackTitle ?? 'Feedback',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final options = _options(l10n);
+
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: AlertDialog(
+        insetPadding: const EdgeInsets.all(UiSpacing.section),
+        backgroundColor: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(UiRadius.large),
+        ),
+        titlePadding: const EdgeInsets.fromLTRB(
+          UiSpacing.content,
+          UiSpacing.content,
+          UiSpacing.related,
+          UiSpacing.related,
+        ),
+        title: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(UiRadius.card),
+              ),
+              child: Icon(
+                Icons.chat_bubble_outline,
+                color: colors.onPrimaryContainer,
+                size: 24,
               ),
             ),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Hãy cho chúng tôi biết vấn đề mà bạn đã gặp phải:',
-                style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
-              ),
-              const SizedBox(height: 12),
-              ..._options.map((opt) => Theme(
-                data: Theme.of(context).copyWith(
-                  unselectedWidgetColor: Colors.white30,
-                ),
-                child: CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    opt,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                  value: _selectedOptions[opt],
-                  activeColor: Theme.of(context).colorScheme.primary,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  onChanged: (val) {
-                    setState(() {
-                      _selectedOptions[opt] = val ?? false;
-                    });
-                  },
-                ),
-              )),
-              const SizedBox(height: 16),
-              const Text(
-                'Mô tả chi tiết (Tùy chọn, tối thiểu 6 ký tự):',
-                style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _descriptionController,
-                maxLines: 3,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-                onChanged: (val) {
-                  setState(() {}); // Rebuild to update submit button status
-                },
-                decoration: InputDecoration(
-                  hintText: 'Nhập ý kiến hoặc mô tả vấn đề của bạn ở đây...',
-                  hintStyle: const TextStyle(color: Colors.white30, fontSize: 13),
-                  filled: true,
-                  fillColor: const Color(0xFF0B0F19),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
+            const SizedBox(width: UiSpacing.related),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  l10n.feedbackTitle,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-            ],
+            ),
+            IconButton(
+              onPressed: _isSubmitting
+                  ? null
+                  : () => Navigator.of(context).pop(),
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              icon: const Icon(Icons.close_rounded),
+              color: colors.onSurfaceVariant,
+            ),
+          ],
+        ),
+        contentPadding: const EdgeInsets.fromLTRB(
+          UiSpacing.content,
+          0,
+          UiSpacing.content,
+          UiSpacing.content,
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 560),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.feedbackIntro,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.standard),
+                for (var index = 0; index < options.length; index++) ...[
+                  Material(
+                    key: Key('feedback-option-$index'),
+                    color: colors.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(UiRadius.card),
+                      side: BorderSide(
+                        color: _selectedOptions.contains(index)
+                            ? colors.primary
+                            : colors.outline,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: CheckboxListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: UiSpacing.related,
+                        vertical: 2,
+                      ),
+                      title: Text(
+                        options[index],
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurface,
+                        ),
+                      ),
+                      value: _selectedOptions.contains(index),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(UiRadius.card),
+                      ),
+                      onChanged: _isSubmitting
+                          ? null
+                          : (selected) {
+                              setState(() {
+                                _launchFailed = false;
+                                if (selected ?? false) {
+                                  _selectedOptions.add(index);
+                                } else {
+                                  _selectedOptions.remove(index);
+                                }
+                              });
+                            },
+                    ),
+                  ),
+                  if (index != options.length - 1)
+                    const SizedBox(height: UiSpacing.compact),
+                ],
+                const SizedBox(height: UiSpacing.standard),
+                Text(
+                  l10n.feedbackDescriptionLabel,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.compact),
+                TextField(
+                  controller: _descriptionController,
+                  enabled: !_isSubmitting,
+                  maxLines: 3,
+                  onChanged: (_) => setState(() => _launchFailed = false),
+                  decoration: InputDecoration(
+                    hintText: l10n.feedbackDescriptionHint,
+                  ),
+                ),
+                if (_launchFailed) ...[
+                  const SizedBox(height: UiSpacing.related),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l10n.feedbackEmailUnavailable,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: UiSpacing.standard),
+                SizedBox(
+                  key: const Key('feedback-primary-action'),
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: (_isValid && !_isSubmitting)
+                        ? () => _submit(l10n)
+                        : null,
+                    child: _isSubmitting
+                        ? SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              color: colors.onPrimary,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(l10n.feedbackContinueEmail),
+                  ),
+                ),
+                const SizedBox(height: UiSpacing.compact),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => Navigator.of(context).pop(),
+                    child: Text(l10n.actionCancel),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-          child: const Text(
-            'Hủy',
-            style: TextStyle(color: Colors.white54, fontWeight: FontWeight.w600),
-          ),
-        ),
-        ElevatedButton(
-          onPressed: (_isValid && !_isSubmitting) ? _submit : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            disabledBackgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          child: _isSubmitting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
-                  ),
-                )
-              : const Text(
-                  'Gửi',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                ),
-        ),
-      ],
     );
   }
 }

@@ -1,9 +1,15 @@
 import 'dart:io';
 
+enum NetworkDestinationFailure { invalid, privateAddress, unavailable }
+
 class NetworkDestinationException implements Exception {
-  const NetworkDestinationException(this.message);
+  const NetworkDestinationException(
+    this.message, {
+    this.kind = NetworkDestinationFailure.invalid,
+  });
 
   final String message;
+  final NetworkDestinationFailure kind;
 
   @override
   String toString() => message;
@@ -26,6 +32,7 @@ class NetworkDestinationPolicy {
     if (!isSyntacticallyAllowed(uri)) {
       throw const NetworkDestinationException(
         'Only public HTTPS destinations are allowed.',
+        kind: NetworkDestinationFailure.invalid,
       );
     }
 
@@ -37,13 +44,23 @@ class NetworkDestinationPolicy {
     if (!isSyntacticallyAllowed(uri)) {
       throw const NetworkDestinationException(
         'Only public HTTPS destinations are allowed.',
+        kind: NetworkDestinationFailure.invalid,
       );
     }
 
-    final addresses = await InternetAddress.lookup(uri.host);
+    late final List<InternetAddress> addresses;
+    try {
+      addresses = await InternetAddress.lookup(uri.host);
+    } on SocketException catch (error) {
+      throw NetworkDestinationException(
+        'Destination lookup failed: ${error.message}',
+        kind: NetworkDestinationFailure.unavailable,
+      );
+    }
     if (addresses.isEmpty || addresses.any(_isBlockedAddress)) {
       throw const NetworkDestinationException(
         'Local and private network destinations are blocked.',
+        kind: NetworkDestinationFailure.privateAddress,
       );
     }
     return addresses;
