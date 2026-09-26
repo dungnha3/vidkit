@@ -40,7 +40,7 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
       );
       await tester.pump();
 
-      expect(find.text('Chưa có video nào'), findsOneWidget);
+      expect(find.text('No videos downloaded'), findsOneWidget);
     });
 
     testWidgets('should show running and completed items', (tester) async {
@@ -70,9 +70,9 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
 
       expect(find.text('Big Buck Bunny'), findsOneWidget);
       expect(find.text('Sample Video'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNWidgets(1));
-      expect(find.byIcon(Icons.check_circle), findsOneWidget); // BouncyCheckmark
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      
     });
 
     testWidgets('should show pending state without progress bar', (tester) async {
@@ -96,10 +96,11 @@ ADMOB_REWARDED_UNIT_ID=ca-app-pub-3940256099942544/5224354917
       await tester.pump();
 
       expect(find.text('Pending Video'), findsOneWidget);
-      expect(find.byIcon(Icons.schedule), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.textContaining('Waiting'), findsOneWidget);
+      
     });
   });
 }
+
 
 

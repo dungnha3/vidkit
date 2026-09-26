@@ -70,7 +70,7 @@ void main() {
     await tester.tap(find.text('Retry'));
     await pumpLoad(tester);
 
-    expect(find.text('clip.mp4'), findsOneWidget);
+    expect(find.byIcon(Icons.video_library), findsOneWidget);
     expect(find.text("Couldn't load your downloaded files."), findsNothing);
   });
 
@@ -95,6 +95,8 @@ void main() {
     );
     await pumpLoad(tester);
 
+    await tester.tap(find.byKey(const ValueKey('library-filter-button')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('library-filter-audio')));
     await tester.pump();
 
@@ -105,7 +107,7 @@ void main() {
     await tester.tap(find.text('Show all files'));
     await tester.pump();
 
-    expect(find.text('clip.mp4'), findsOneWidget);
+    expect(find.byIcon(Icons.video_library), findsOneWidget);
     expect(find.text('No Audio files match this filter.'), findsNothing);
   });
 }

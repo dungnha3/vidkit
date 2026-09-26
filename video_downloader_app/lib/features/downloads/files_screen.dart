@@ -1,8 +1,5 @@
-import 'package:video_downloader_app/widgets/no_ads_button.dart';
 import 'dart:io';
 
-import 'package:video_downloader_app/features/downloads/device_media_screen.dart';
-import 'package:video_downloader_app/features/player/playlist_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
@@ -68,6 +65,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   List<FileSystemEntity> _files = [];
   Map<String, String> _thumbnails = {};
   bool _loading = false;
+  String? _loadError;
   bool _hasVaultPin = false;
   String _filterType = 'all';
 
@@ -117,48 +115,62 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   }
 
   Future<void> _loadFiles() async {
-    // Request storage permission for Android 13+
-    if (await Permission.videos.isDenied) {
-      await Permission.videos.request();
-    }
-
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     try {
-      final appDir = await getExternalStorageDirectory();
-      if (appDir == null) {
-        setState(() {
-          _files = [];
-          _thumbnails = {};
-        });
-        return;
+      if (widget.loadDirectories == null) {
+        if (await Permission.videos.isDenied) {
+          await Permission.videos.request();
+        }
       }
-      final all = appDir
-          .listSync()
-          .where((e) => e is File && e.existsSync() && e.statSync().size > 0)
-          .toList();
+
+      List<Directory> dirs = [];
+      if (widget.loadDirectories != null) {
+        dirs = await widget.loadDirectories!();
+      } else {
+        final appDir = await getExternalStorageDirectory();
+        if (appDir != null) dirs.add(appDir);
+      }
+      
+      final all = <FileSystemEntity>[];
+      for (final dir in dirs) {
+        all.addAll(
+          dir.listSync().where((e) => e is File && e.existsSync() && e.statSync().size > 0)
+        );
+      }
       all.sort(
         (a, b) => b.statSync().modified.compareTo(a.statSync().modified),
       );
 
       final thumbs = <String, String>{};
       for (final f in all) {
-        final path = await ThumbnailService.getThumbnailPath(f.path);
-        if (await File(path).exists()) {
+        final path = widget.thumbnailPathFor != null ? await widget.thumbnailPathFor!(f.path) : await ThumbnailService.getThumbnailPath(f.path);
+        if (path != null && await File(path).exists()) {
           thumbs[f.path] = path;
         }
       }
 
-      setState(() {
-        _files = all;
-        _thumbnails = thumbs;
-      });
-    } catch (_) {
-      setState(() {
-        _files = [];
-        _thumbnails = {};
-      });
+      if (mounted) {
+        setState(() {
+          _files = all;
+          _thumbnails = thumbs;
+        });
+      }
+    } catch (e) {
+      debugPrint('Load files error: $e');
+      if (mounted) {
+        setState(() {
+          _files = [];
+          _thumbnails = {};
+          _loadError = "Couldn't load your downloaded files.";
+        });
+      }
     } finally {
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -652,12 +664,14 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    
     final filteredFiles = _files.where((file) {
       if (file is! File) return false;
       if (_filterType == 'video') return _isVideo(file);
       if (_filterType == 'audio') return _isAudio(file);
       return true;
     }).toList();
+    
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
@@ -723,11 +737,9 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () {
-                          // Show filter menu placeholder
-                        },
-                        child: Container(
+                      PopupMenuButton<String>(
+                        key: const ValueKey('library-filter-button'),
+                        icon: Container(
                           width: 32,
                           height: 32,
                           decoration: const BoxDecoration(
@@ -740,6 +752,24 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                             size: 16,
                           ),
                         ),
+                        onSelected: (val) => setState(() => _filterType = val),
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            key: ValueKey('library-filter-all'),
+                            value: 'all',
+                            child: Text('All'),
+                          ),
+                          const PopupMenuItem(
+                            key: ValueKey('library-filter-video'),
+                            value: 'video',
+                            child: Text('Video'),
+                          ),
+                          const PopupMenuItem(
+                            key: ValueKey('library-filter-audio'),
+                            value: 'audio',
+                            child: Text('Audio'),
+                          ),
+                        ],
                       ),
                       const SizedBox(width: 8),
                       GestureDetector(
@@ -773,6 +803,20 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                         color: Color(0xFFA9BBFF),
                       ),
                     )
+                  : _loadError != null
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_loadError!, style: const TextStyle(color: Colors.red, fontSize: 16)),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: _loadFiles,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    )
                   : filteredFiles.isEmpty
                   ? Center(
                       child: Column(
@@ -784,48 +828,58 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                             color: Colors.white24,
                           ),
                           const SizedBox(height: 16),
-                          const Text(
-                            'Chưa có tệp tin video nào',
-                            style: TextStyle(
+                          Text(
+                            _filterType == 'audio'
+                                ? 'No Audio files match this filter.'
+                                : _filterType == 'video'
+                                    ? 'No Video files match this filter.'
+                                    : 'No downloaded files yet',
+                            style: const TextStyle(
                               color: Colors.white60,
                               fontSize: 16,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
                           const SizedBox(height: 24),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF00B074),
-                                  foregroundColor: Colors.white,
-                                  shape: const StadiumBorder(),
-                                  elevation: 2,
+                          if (_filterType != 'all')
+                            ElevatedButton(
+                              onPressed: () => setState(() => _filterType = 'all'),
+                              child: const Text('Show all files'),
+                            )
+                          else
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF00B074),
+                                    foregroundColor: Colors.white,
+                                    shape: const StadiumBorder(),
+                                    elevation: 2,
+                                  ),
+                                  onPressed: () {
+                                    Navigator.of(context).pushNamedAndRemoveUntil(
+                                      '/',
+                                      (route) => false,
+                                    );
+                                  },
+                                  icon: const Icon(Icons.public, size: 18),
+                                  label: const Text(
+                                    'Duyệt Web & Tải Video Ngay',
+                                    style: TextStyle(fontWeight: FontWeight.bold),
+                                  ),
                                 ),
-                                onPressed: () {
-                                  Navigator.of(context).pushNamedAndRemoveUntil(
-                                    '/',
-                                    (route) => false,
-                                  );
-                                },
-                                icon: const Icon(Icons.public, size: 18),
-                                label: const Text(
-                                  'Duyệt Web & Tải Video Ngay',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  onPressed: _loadFiles,
+                                  icon: const Icon(
+                                    Icons.refresh,
+                                    color: Colors.white60,
+                                  ),
+                                  tooltip: 'Làm mới',
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              IconButton(
-                                onPressed: _loadFiles,
-                                icon: const Icon(
-                                  Icons.refresh,
-                                  color: Colors.white60,
-                                ),
-                                tooltip: 'Làm mới',
-                              ),
-                            ],
-                          ),
+                              ],
+                            ),
                         ],
                       ),
                     )
@@ -915,7 +969,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                         begin: Alignment.bottomCenter,
                                         end: Alignment.topCenter,
                                         colors: [
-                                          Colors.black.withOpacity(0.6),
+                                          Colors.black.withValues(alpha: 0.6),
                                           Colors.transparent,
                                         ],
                                       ),
@@ -933,7 +987,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                                     child: Container(
                                       padding: const EdgeInsets.all(2),
                                       decoration: BoxDecoration(
-                                        color: Colors.black.withOpacity(0.5),
+                                        color: Colors.black.withValues(alpha: 0.5),
                                         shape: BoxShape.circle,
                                       ),
                                       child: const Icon(

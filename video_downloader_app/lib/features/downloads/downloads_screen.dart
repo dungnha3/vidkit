@@ -3,23 +3,19 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:video_downloader_app/services/download_file_store.dart';
-import 'package:video_downloader_app/widgets/flat_ui.dart';
 import 'package:video_downloader_app/theme/app_theme.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/player/player_screen.dart';
-import 'package:video_downloader_app/features/security/services/vault_access_controller.dart';
 import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/services/clipboard_service.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
-import 'package:video_downloader_app/services/vault_service.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 
 part 'download_item.dart';
@@ -78,7 +74,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       onAdLoaded: (ad, generation) {
         if (mounted) {
           setState(() {
-            _bannerAd = ad as BannerAd;
+            _bannerAd = ad;
             _isBannerAdLoaded = true;
           });
         }
