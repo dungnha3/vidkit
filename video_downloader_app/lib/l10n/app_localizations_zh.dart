@@ -1126,6 +1126,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultMoveDescription => '移至保险箱会加密此文件，并从“文件”中移除其公开副本。';
 
   @override
+  String get vaultMoveCollisionWarning =>
+      '保险箱中已存在同名文件。现有受保护文件不会被覆盖。';
+
+  @override
   String get actionMove => '移至保险箱';
 
   @override

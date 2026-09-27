@@ -29,22 +29,27 @@ class BatchDownloadCoordinator {
   const BatchDownloadCoordinator({
     required this.addTask,
     required this.nextTaskId,
+    this.resolveReplayHeaders,
   });
 
   final Future<void> Function(DownloadTask task) addTask;
   final String Function() nextTaskId;
+  final Future<Map<String, String>?> Function(MediaItem item)?
+  resolveReplayHeaders;
 
   Future<BatchQueueResult> queue(List<MediaItem> items) async {
     final accepted = <MediaItem>[];
     final failures = <BatchQueueFailure>[];
     for (final item in items) {
-      final task = DownloadTask(
-        id: nextTaskId(),
-        url: item.url,
-        title: item.fileName,
-        mediaType: _mapType(item.type),
-      );
       try {
+        final replayHeaders = await resolveReplayHeaders?.call(item);
+        final task = DownloadTask(
+          id: nextTaskId(),
+          url: item.url,
+          title: item.fileName,
+          httpHeaders: replayHeaders,
+          mediaType: _mapType(item.type),
+        );
         await addTask(task);
         accepted.add(item);
       } catch (_) {

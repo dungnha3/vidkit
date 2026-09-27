@@ -18,6 +18,7 @@ class TabsNotifier extends Notifier<List<TabInstance>> {
   void closeTab(String id) {
     final activeId = ref.read(activeTabIdProvider);
     ref.read(detectedMediaProvider.notifier).removeTab(id);
+    ref.read(detectedMediaReplayProvider.notifier).removeTab(id);
     state = state.where((t) => t.id != id).toList();
     if (activeId == id) {
       if (state.isNotEmpty) {

@@ -6,7 +6,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
@@ -50,13 +49,6 @@ Future<void> main() async {
     } catch (e) {
       debugPrint('Error cleaning up temp cache: $e');
     }
-  }
-
-  // Load environment variables
-  try {
-    await dotenv.load();
-  } catch (e) {
-    debugPrint('Could not load .env: $e');
   }
 
   // Print environment config

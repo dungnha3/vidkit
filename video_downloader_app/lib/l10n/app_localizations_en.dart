@@ -1210,6 +1210,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Moving to Vault encrypts this file and removes its public copy from Files.';
 
   @override
+  String get vaultMoveCollisionWarning =>
+      'A file with this name already exists in the Vault. The existing protected file will not be overwritten.';
+
+  @override
   String get actionMove => 'Move';
 
   @override

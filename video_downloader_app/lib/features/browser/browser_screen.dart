@@ -14,6 +14,7 @@ import 'package:video_downloader_app/features/browser/providers/bookmarks_provid
 import 'package:video_downloader_app/features/browser/providers/history_provider.dart';
 import 'package:video_downloader_app/services/history_bookmarks_service.dart';
 import 'package:video_downloader_app/services/suggestion_service.dart';
+import 'package:video_downloader_app/services/browser_cookie_service.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
@@ -198,6 +199,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
   final ValueNotifier<bool> _isLoading = ValueNotifier(true);
   final ValueNotifier<double> _progress = ValueNotifier(0);
   final LegalComplianceService _legalService = LegalComplianceService.instance;
+  late final bool _adBlockReadyAtCreation;
   String? _mainFrameError;
 
   @override
@@ -232,10 +234,26 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    _adBlockReadyAtCreation = ref.read(adBlockManagerProvider).isInitialized;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final adBlockManager = ref.read(adBlockManagerProvider);
-      if (!adBlockManager.isInitialized) {
-        adBlockManager.initialize();
+      if (!_adBlockReadyAtCreation) {
+        try {
+          await adBlockManager.initialize();
+          if (!mounted) return;
+          final controller = ref
+              .read(tabsProvider.notifier)
+              .getController(widget.tabId);
+          if (controller != null) {
+            await _updateControllerAdBlockSettings(
+              controller,
+              ref.read(adBlockerEnabledProvider),
+              ref.read(adBlockDisabledDomainsProvider),
+            );
+          }
+        } catch (error) {
+          debugPrint('AdBlock initialization failed for BrowserView: $error');
+        }
       }
       if (mounted) {
         final l10n = AppLocalizations.of(context)!;
@@ -289,10 +307,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
 
     final adBlockManager = ref.read(adBlockManagerProvider);
     final blockers = isAdBlockActiveForPage
-        ? [
-            if (adBlockManager.getCssContentBlocker() != null)
-              adBlockManager.getCssContentBlocker()!,
-          ]
+        ? adBlockManager.getContentBlockers()
         : <ContentBlocker>[];
 
     await controller.setSettings(
@@ -365,10 +380,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
     final isPopupBlockActiveForPage =
         host.isEmpty || !popupBlockDisabledDomains.contains(host);
     final blockers = isAdBlockActiveForPage
-        ? [
-            if (adBlockManager.getCssContentBlocker() != null)
-              adBlockManager.getCssContentBlocker()!,
-          ]
+        ? adBlockManager.getContentBlockers()
         : <ContentBlocker>[];
 
     return Stack(
@@ -416,9 +428,14 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                     if (uri != null) {
                       try {
                         await NetworkDestinationPolicy.validate(uri);
+                        final tabs = ref.read(tabsProvider);
+                        final tabIndex = tabs.indexWhere(
+                          (tab) => tab.id == widget.tabId,
+                        );
                         _notifyVideoDetected(
                           videoUrl,
                           resourceType: resourceType,
+                          pageUrl: tabIndex == -1 ? '' : tabs[tabIndex].url,
                         );
                       } on NetworkDestinationException {
                         // Ignore media candidates targeting local/private networks.
@@ -462,6 +479,9 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                 .read(detectedMediaProvider.notifier)
                 .beginNavigation(widget.tabId);
             ref
+                .read(detectedMediaReplayProvider.notifier)
+                .beginNavigation(widget.tabId);
+            ref
                 .read(tabsProvider.notifier)
                 .updateUrl(widget.tabId, url?.toString() ?? '');
             ref.read(tabsProvider.notifier).setLoading(widget.tabId, true);
@@ -481,7 +501,8 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             if (isAdBlockActiveForPage) {
               final adBlockManager = ref.read(adBlockManagerProvider);
               if (adBlockManager.isInitialized) {
-                final css = adBlockManager.getAdBlockingCSS();
+                final pageHost = url?.host.toLowerCase() ?? '';
+                final css = adBlockManager.getAdBlockingCSSForHost(pageHost);
                 if (css.isNotEmpty) {
                   await controller.injectCSSCode(source: css);
                 }
@@ -685,8 +706,9 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
           pageHost.isNotEmpty &&
           !_isAdBlockDisabledForHost(pageHost, adBlockDisabledDomains);
 
-      // We still run Dart check for extra safety, but it's much faster now since video chunks are skipped.
-      // (Native ContentBlockers handle the rest)
+      // Domain blocking stays on the indexed Dart hot path on Android because
+      // Android WebView content blockers cannot represent ABP exception rules
+      // safely. Video chunks are skipped to keep playback smooth.
       if (isAdBlockActiveForPage) {
         final adBlockManager = ref.read(adBlockManagerProvider);
         if (adBlockManager.shouldBlockRequest(url)) {
@@ -703,9 +725,18 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
       }
     }
 
-    final contentType = request.headers?['Content-Type'] ?? '';
+    final contentType = _headerValue(request.headers, 'content-type') ?? '';
 
-    _notifyVideoDetected(url, contentType: contentType);
+    final tabs = ref.read(tabsProvider);
+    final tabIndex = tabs.indexWhere((tab) => tab.id == widget.tabId);
+    final pageUrl = tabIndex == -1 ? '' : tabs[tabIndex].url;
+
+    _notifyVideoDetected(
+      url,
+      contentType: contentType,
+      pageUrl: pageUrl,
+      requestHeaders: request.headers,
+    );
 
     return null; // null = không intercept, để WebView load bình thường
   }
@@ -714,6 +745,8 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
     String videoUrl, {
     String contentType = '',
     String resourceType = '',
+    String pageUrl = '',
+    Map<String, String>? requestHeaders,
   }) {
     final added = ref
         .read(detectedMediaProvider.notifier)
@@ -723,7 +756,32 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
           contentType: contentType,
           resourceType: resourceType,
         );
+    final known = added ||
+        (ref.read(detectedMediaProvider)[widget.tabId]?.contains(videoUrl) ??
+            false);
+    if (known) {
+      final sanitized = BrowserCookieService.sanitizeReplayHeaders(
+        requestHeaders,
+      );
+      ref
+          .read(detectedMediaReplayProvider.notifier)
+          .record(
+            tabId: widget.tabId,
+            url: videoUrl,
+            pageUrl: pageUrl,
+            requestHeaders: sanitized,
+          );
+    }
     if (added) debugPrint('🎬 Video auto-detected: $videoUrl');
+  }
+
+  String? _headerValue(Map<String, String>? headers, String name) {
+    if (headers == null || headers.isEmpty) return null;
+    final lower = name.toLowerCase();
+    for (final entry in headers.entries) {
+      if (entry.key.toLowerCase() == lower) return entry.value;
+    }
+    return null;
   }
 }
 

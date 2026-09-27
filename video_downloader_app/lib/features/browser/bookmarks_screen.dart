@@ -513,21 +513,10 @@ class _BookmarkLeading extends StatelessWidget {
       ),
       child: item.isFolder
           ? const Icon(Icons.folder, color: Colors.amber, size: 24)
-          : host.isEmpty
-          ? Icon(Icons.public, color: colors.primary, size: 20)
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(UiRadius.control),
-              child: Image.network(
-                Uri.https('www.google.com', '/s2/favicons', {
-                  'domain': host,
-                  'sz': '64',
-                }).toString(),
-                width: 40,
-                height: 40,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
-                    Icon(Icons.public, color: colors.primary, size: 20),
-              ),
+          : Icon(
+              host.isEmpty ? Icons.public : Icons.language,
+              color: colors.primary,
+              size: 20,
             ),
     );
   }

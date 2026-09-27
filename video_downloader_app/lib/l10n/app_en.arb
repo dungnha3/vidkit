@@ -403,6 +403,7 @@
   "actionSecure": "Secure",
   "vaultMoveTitle": "Move to Vault",
   "vaultMoveDescription": "Moving to Vault encrypts this file and removes its public copy from Files.",
+  "vaultMoveCollisionWarning": "A file with this name already exists in the Vault. The existing protected file will not be overwritten.",
   "actionMove": "Move",
   "vaultPinSetupRequired": "Set up a Vault PIN in Settings first.",
   "vaultProRequired": "Vault security requires VIP/Pro.",

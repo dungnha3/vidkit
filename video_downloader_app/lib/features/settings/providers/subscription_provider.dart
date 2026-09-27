@@ -14,6 +14,7 @@ class SubscriptionState {
     this.videoProPasses = 0,
     this.videoProPassReservationTaskId,
     this.isEntitlementLoaded = false,
+    this.entitlementLoadFailed = false,
   });
 
   factory SubscriptionState.fromJson(Map<String, dynamic> json) {
@@ -46,7 +47,13 @@ class SubscriptionState {
   final ProAccessType proAccessType;
   final int videoProPasses;
   final String? videoProPassReservationTaskId;
+
+  /// True once the current RevenueCat reconciliation attempt has resolved.
+  ///
+  /// A resolved failure is represented separately by [entitlementLoadFailed]
+  /// so consumers never have to treat an unknown paid entitlement as Free.
   final bool isEntitlementLoaded;
+  final bool entitlementLoadFailed;
 
   // ==========================================
   // COMPUTED PROPERTIES
@@ -74,6 +81,7 @@ class SubscriptionState {
     String? videoProPassReservationTaskId,
     bool clearVideoProPassReservation = false,
     bool? isEntitlementLoaded,
+    bool? entitlementLoadFailed,
   }) {
     return SubscriptionState(
       isPro: isPro ?? this.isPro,
@@ -83,6 +91,8 @@ class SubscriptionState {
           ? null
           : videoProPassReservationTaskId ?? this.videoProPassReservationTaskId,
       isEntitlementLoaded: isEntitlementLoaded ?? this.isEntitlementLoaded,
+      entitlementLoadFailed:
+          entitlementLoadFailed ?? this.entitlementLoadFailed,
     );
   }
 
@@ -160,6 +170,7 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
       isPro: isPro,
       proAccessType: accessType,
       isEntitlementLoaded: true,
+      entitlementLoadFailed: false,
     );
   }
 
@@ -229,8 +240,27 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
   // PERSISTENCE
   // ==========================================
 
-  void setEntitlementLoadFailed() {
-    state = state.copyWith(isEntitlementLoaded: true);
+  /// Completes the current entitlement attempt as failed without inventing a
+  /// Free result. Local rewarded-pass hydration is awaited first so the
+  /// failure marker cannot be overwritten by a late SharedPreferences load.
+  Future<void> setEntitlementLoadFailed() async {
+    await _ensureInitialized();
+    state = state.copyWith(
+      isEntitlementLoaded: true,
+      entitlementLoadFailed: true,
+    );
+  }
+
+  /// Marks paid entitlement as unsupported but authoritatively absent.
+  /// Used on platforms where RevenueCat purchase support is intentionally off.
+  Future<void> setEntitlementUnavailable() async {
+    await _ensureInitialized();
+    state = state.copyWith(
+      isPro: false,
+      proAccessType: ProAccessType.none,
+      isEntitlementLoaded: true,
+      entitlementLoadFailed: false,
+    );
   }
 
   Future<bool> _saveToStorage() async {

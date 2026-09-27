@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_downloader_app/services/analytics_service.dart';
 import 'package:video_downloader_app/services/settings_service.dart';
@@ -51,11 +52,15 @@ final analyticsEnabledProvider =
 class PersistentNotificationNotifier extends Notifier<bool> {
   bool _isMounted = true;
   int _revision = 0;
+  Future<void>? _loadFuture;
+
+  @visibleForTesting
+  Future<void> get whenLoaded => _loadFuture ?? Future<void>.value();
 
   @override
   bool build() {
     ref.onDispose(() => _isMounted = false);
-    _load();
+    _loadFuture = _load();
     return true;
   }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -42,6 +43,59 @@ class DownloadEngineStatus {
 
 class _UserCancellation {
   const _UserCancellation();
+}
+
+class _ResumeMetadata {
+  const _ResumeMetadata({
+    required this.sourceUrl,
+    required this.totalBytes,
+    required this.threadCount,
+    required this.validator,
+  });
+
+  final String sourceUrl;
+  final int totalBytes;
+  final int threadCount;
+  final String validator;
+
+  Map<String, Object> toJson() => {
+    'version': 1,
+    'sourceUrl': sourceUrl,
+    'totalBytes': totalBytes,
+    'threadCount': threadCount,
+    'validator': validator,
+  };
+
+  static _ResumeMetadata? tryParse(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic> || decoded['version'] != 1) {
+        return null;
+      }
+      final sourceUrl = decoded['sourceUrl'];
+      final totalBytes = decoded['totalBytes'];
+      final threadCount = decoded['threadCount'];
+      final validator = decoded['validator'];
+      if (sourceUrl is! String ||
+          totalBytes is! int ||
+          threadCount is! int ||
+          validator is! String ||
+          sourceUrl.isEmpty ||
+          totalBytes <= 0 ||
+          threadCount <= 0 ||
+          validator.isEmpty) {
+        return null;
+      }
+      return _ResumeMetadata(
+        sourceUrl: sourceUrl,
+        totalBytes: totalBytes,
+        threadCount: threadCount,
+        validator: validator,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 class MultiThreadDownloadEngine {
@@ -88,34 +142,70 @@ class MultiThreadDownloadEngine {
     _settlements[taskId] = settled.future;
 
     try {
+      final initialUrl = Uri.parse(url);
+      final requestHeaders = _sanitizeRequestHeaders(headers);
       // Resolve redirects explicitly so every destination is validated.
       final (
         validatedUrl,
         headResponse,
       ) = await (_injectedUrlResolver ?? _resolveDownloadUrl)(
-        Uri.parse(url),
+        initialUrl,
         cancelToken,
-        headers,
+        requestHeaders,
+      );
+      final resolvedHeaders = _headersForDestination(
+        initialUrl,
+        validatedUrl,
+        requestHeaders,
       );
       final contentLengthHeader = headResponse.headers.value('content-length');
       final acceptRanges = headResponse.headers.value('accept-ranges');
+      final contentRange = headResponse.headers.value('content-range');
 
       int totalBytes = 0;
-      if (contentLengthHeader != null) {
+      final rangedTotal = _totalBytesFromContentRange(contentRange);
+      if (rangedTotal != null) {
+        totalBytes = rangedTotal;
+      } else if (headResponse.statusCode != 206 && contentLengthHeader != null) {
         totalBytes = int.tryParse(contentLengthHeader) ?? 0;
       }
       _policy.validateDeclaredSize(totalBytes);
 
       final supportsRanges =
-          acceptRanges?.toLowerCase() == 'bytes' && totalBytes > 0;
-      bool canMultiThread = supportsRanges && maxThreads > 1;
-      int numThreads = canMultiThread ? maxThreads : 1;
+          (headResponse.statusCode == 206 ||
+              acceptRanges?.toLowerCase() == 'bytes') &&
+          totalBytes > 0;
+      final requestedThreads = maxThreads < 1 ? 1 : maxThreads;
+      final numThreads = supportsRanges && totalBytes > 1
+          ? (requestedThreads > totalBytes ? totalBytes : requestedThreads)
+          : 1;
+      final canMultiThread = numThreads > 1;
+      final resumeValidator = await _prepareResumeState(
+        savePath: savePath,
+        sourceUrl: initialUrl.toString(),
+        totalBytes: totalBytes,
+        threadCount: numThreads,
+        supportsRanges: supportsRanges,
+        response: headResponse,
+      );
       final availableBytes = await _freeBytesForPath(
         File(savePath).parent.path,
       );
-      final requiredBytes = totalBytes > 0
-          ? totalBytes * (canMultiThread ? 2 : 1)
+      final stagedBytes = totalBytes > 0
+          ? await _existingTransferBytes(
+              savePath,
+              numThreads: numThreads,
+              multiThread: canMultiThread,
+            )
+          : 0;
+      final remainingTransferBytes = totalBytes > 0
+          ? (stagedBytes >= totalBytes ? 0 : totalBytes - stagedBytes)
           : _policy.maxBytes;
+      // Multi-threaded downloads need one additional full-file allocation for
+      // the atomic merge. Existing part bytes already consume disk space, so
+      // only the missing transfer bytes are counted again here.
+      final requiredBytes = remainingTransferBytes +
+          (canMultiThread && totalBytes > 0 ? totalBytes : 0);
       _policy.validateAvailableBytes(availableBytes, requiredBytes);
 
       if (!canMultiThread) {
@@ -126,7 +216,8 @@ class MultiThreadDownloadEngine {
           totalBytes,
           supportsRanges,
           cancelToken,
-          headers,
+          resolvedHeaders,
+          resumeValidator,
           onProgress,
         ).timeout(_policy.deadline);
       } else {
@@ -137,7 +228,8 @@ class MultiThreadDownloadEngine {
           totalBytes,
           numThreads,
           cancelToken,
-          headers,
+          resolvedHeaders,
+          resumeValidator,
           onProgress,
         ).timeout(_policy.deadline);
       }
@@ -179,23 +271,40 @@ class MultiThreadDownloadEngine {
     Map<String, String>? headers,
   ) async {
     var current = await NetworkDestinationPolicy.validate(initial);
+    var currentHeaders = _sanitizeRequestHeaders(headers);
     for (
       var redirects = 0;
       redirects <= NetworkDestinationPolicy.maxRedirects;
       redirects++
     ) {
-      final response = await _dio.headUri(
+      var response = await _dio.headUri(
         current,
         cancelToken: cancelToken,
         options: Options(
           followRedirects: false,
-          headers: headers,
+          headers: currentHeaders,
           validateStatus: (status) =>
-              status != null && status >= 200 && status < 400,
+              status != null && status >= 200 && status < 500,
         ),
       );
-      final status = response.statusCode ?? 0;
+      var status = response.statusCode ?? 0;
+      if (status == 403 || status == 405 || status == 501) {
+        response = await _probeWithRangeGet(
+          current,
+          cancelToken,
+          currentHeaders,
+        );
+        status = response.statusCode ?? 0;
+      }
       if (status < 300) return (current, response);
+      if (status >= 400) {
+        throw DioException(
+          requestOptions: response.requestOptions,
+          response: response,
+          type: DioExceptionType.badResponse,
+          message: 'Media metadata request failed with HTTP $status.',
+        );
+      }
       final location = response.headers.value('location');
       if (location == null ||
           redirects == NetworkDestinationPolicy.maxRedirects) {
@@ -203,12 +312,42 @@ class MultiThreadDownloadEngine {
           'Unsafe or excessive redirect chain.',
         );
       }
-      current = await NetworkDestinationPolicy.validateRedirect(
+      final next = await NetworkDestinationPolicy.validateRedirect(
         current,
         location,
       );
+      currentHeaders = _headersForDestination(
+        current,
+        next,
+        currentHeaders,
+      );
+      current = next;
     }
     throw const NetworkDestinationException('Unsafe redirect chain.');
+  }
+
+  Future<Response<dynamic>> _probeWithRangeGet(
+    Uri uri,
+    CancelToken? cancelToken,
+    Map<String, String>? headers,
+  ) async {
+    final response = await _dio.getUri<ResponseBody>(
+      uri,
+      cancelToken: cancelToken,
+      options: Options(
+        followRedirects: false,
+        responseType: ResponseType.stream,
+        headers: {...?headers, 'Range': 'bytes=0-0'},
+        validateStatus: (status) =>
+            status != null && status >= 200 && status < 500,
+      ),
+    );
+    final body = response.data;
+    if (body != null) {
+      final subscription = body.stream.listen((_) {});
+      await subscription.cancel();
+    }
+    return response;
   }
 
   void cancel(String taskId) {
@@ -234,6 +373,7 @@ class MultiThreadDownloadEngine {
     bool supportsRanges,
     CancelToken cancelToken,
     Map<String, String>? headers,
+    String? resumeValidator,
     Function(DownloadEngineStatus) onProgress,
   ) async {
     DateTime lastTime = DateTime.now();
@@ -246,6 +386,7 @@ class MultiThreadDownloadEngine {
       existingBytes = 0;
     } else if (existingBytes == totalBytes) {
       await tempFile.rename(savePath);
+      await _deleteResumeMetadata(savePath);
       onProgress(
         DownloadEngineStatus(
           progress: 100,
@@ -278,6 +419,8 @@ class MultiThreadDownloadEngine {
             ...?headers,
             if (existingBytes > 0)
               'Range': 'bytes=$existingBytes-${totalBytes - 1}',
+            if (existingBytes > 0 && resumeValidator != null)
+              'If-Range': resumeValidator,
           },
         ),
         onReceiveProgress: (received, total) {
@@ -293,20 +436,24 @@ class MultiThreadDownloadEngine {
 
           if (elapsed > 500 || received == total) {
             final diff = resumedReceived - lastDownloaded;
-            final speedBytesPerSec = (diff / elapsed) * 1000;
+            final elapsedMs = elapsed <= 0 ? 1 : elapsed;
+            final speedBytesPerSec = (diff / elapsedMs) * 1000;
+            final reportedTotal = totalBytes > 0
+                ? totalBytes
+                : (total > 0 ? requestStart + total : 0);
 
             lastTime = now;
             lastDownloaded = resumedReceived;
 
             onProgress(
               DownloadEngineStatus(
-                progress: totalBytes > 0
-                    ? (resumedReceived / totalBytes) * 100
+                progress: reportedTotal > 0
+                    ? (resumedReceived / reportedTotal) * 100
                     : 0.0,
                 baseSpeed: _formatSpeed(speedBytesPerSec),
                 boostSpeed: '',
                 bytesReceived: resumedReceived,
-                totalBytes: totalBytes,
+                totalBytes: reportedTotal,
               ),
             );
           }
@@ -314,7 +461,8 @@ class MultiThreadDownloadEngine {
       );
     } on DioException catch (error) {
       final status = error.response?.statusCode;
-      if (existingBytes > 0 && (status == 200 || status == 416)) {
+      if (existingBytes > 0 &&
+          (status == 200 || status == 412 || status == 416)) {
         if (await tempFile.exists()) await tempFile.delete();
         return _downloadSingleThread(
           url,
@@ -323,6 +471,7 @@ class MultiThreadDownloadEngine {
           false,
           cancelToken,
           headers,
+          resumeValidator,
           onProgress,
         );
       }
@@ -342,6 +491,8 @@ class MultiThreadDownloadEngine {
       throw const DownloadPolicyException('Download size mismatch.');
     }
     await tempFile.rename(savePath);
+    await _deleteResumeMetadata(savePath);
+    final completedTotal = totalBytes > 0 ? totalBytes : actualBytes;
 
     onProgress(
       DownloadEngineStatus(
@@ -349,8 +500,8 @@ class MultiThreadDownloadEngine {
         baseSpeed: '0 B/s',
         boostSpeed: '',
         isCompleted: true,
-        bytesReceived: totalBytes,
-        totalBytes: totalBytes,
+        bytesReceived: actualBytes,
+        totalBytes: completedTotal,
       ),
     );
   }
@@ -362,6 +513,7 @@ class MultiThreadDownloadEngine {
     int numThreads,
     CancelToken cancelToken,
     Map<String, String>? headers,
+    String? resumeValidator,
     Function(DownloadEngineStatus) onProgress,
   ) async {
     int chunkSize = (totalBytes / numThreads).ceil();
@@ -399,6 +551,9 @@ class MultiThreadDownloadEngine {
           cancelToken: cancelToken,
           threadIndex: i,
           headers: headers,
+          resumeValidator: resumeValidator,
+          isResuming: existingBytes > 0 ||
+              bytesReceivedPerThread.any((bytes) => bytes > 0),
           onReceive: (received) {
             bytesReceivedPerThread[i] = received;
 
@@ -479,6 +634,7 @@ class MultiThreadDownloadEngine {
     );
 
     await _mergeFiles(savePath, numThreads, totalBytes);
+    await _deleteResumeMetadata(savePath);
 
     onProgress(
       DownloadEngineStatus(
@@ -501,32 +657,50 @@ class MultiThreadDownloadEngine {
     required CancelToken cancelToken,
     required int threadIndex,
     Map<String, String>? headers,
+    String? resumeValidator,
+    required bool isResuming,
     required Function(int) onReceive,
   }) async {
     final dio = _downloadClientFactory();
     final expectedBytes = end - start + 1;
     final requestStart = start + existingBytes;
-    final response = await dio.download(
-      url,
-      savePath,
-      cancelToken: cancelToken,
-      deleteOnError: false,
-      fileAccessMode: existingBytes > 0
-          ? FileAccessMode.append
-          : FileAccessMode.write,
-      options: Options(
-        followRedirects: false,
-        validateStatus: (status) => status == 206,
-        headers: {...?headers, 'Range': 'bytes=$requestStart-$end'},
-      ),
-      onReceiveProgress: (received, total) {
-        _policy.validateReceivedBytes(
-          existingBytes + received,
-          expectedRangeBytes: expectedBytes,
+    late final Response<dynamic> response;
+    try {
+      response = await dio.download(
+        url,
+        savePath,
+        cancelToken: cancelToken,
+        deleteOnError: false,
+        fileAccessMode: existingBytes > 0
+            ? FileAccessMode.append
+            : FileAccessMode.write,
+        options: Options(
+          followRedirects: false,
+          validateStatus: (status) => status == 206,
+          headers: {
+            ...?headers,
+            'Range': 'bytes=$requestStart-$end',
+            if (isResuming && resumeValidator != null)
+              'If-Range': resumeValidator,
+          },
+        ),
+        onReceiveProgress: (received, total) {
+          _policy.validateReceivedBytes(
+            existingBytes + received,
+            expectedRangeBytes: expectedBytes,
+          );
+          onReceive(existingBytes + received);
+        },
+      );
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (isResuming && (status == 200 || status == 412 || status == 416)) {
+        throw const DownloadPolicyException(
+          'Download source changed while resuming.',
         );
-        onReceive(existingBytes + received);
-      },
-    );
+      }
+      rethrow;
+    }
     final contentRange = response.headers.value('content-range');
     if (contentRange != 'bytes $requestStart-$end/*' &&
         !(contentRange?.startsWith('bytes $requestStart-$end/') ?? false)) {
@@ -549,33 +723,51 @@ class MultiThreadDownloadEngine {
     _policy.validateAvailableBytes(availableBytes, expectedBytes);
     final stagedPath = '$targetPath.merging';
     final targetFile = File(stagedPath);
-    final sink = targetFile.openWrite();
+    if (await targetFile.exists()) await targetFile.delete();
 
-    for (int i = 0; i < numThreads; i++) {
-      File partFile = File('$targetPath.part$i');
-      if (await partFile.exists()) {
-        await sink.addStream(partFile.openRead());
-        await partFile.delete();
+    final parts = <File>[];
+    for (var i = 0; i < numThreads; i++) {
+      final part = File('$targetPath.part$i');
+      if (!await part.exists()) {
+        throw const DownloadPolicyException('Download part is missing.');
       }
+      parts.add(part);
     }
-    await sink.close();
+
+    final sink = targetFile.openWrite();
+    try {
+      for (final part in parts) {
+        await sink.addStream(part.openRead());
+      }
+    } finally {
+      await sink.close();
+    }
     if (await targetFile.length() != expectedBytes) {
       await targetFile.delete();
       throw const DownloadPolicyException('Merged download size mismatch.');
     }
     await targetFile.rename(targetPath);
+    // Keep every part intact until the merged file has been validated and
+    // committed. A crash or disk error during merge can then resume without
+    // throwing away chunks that were already downloaded successfully.
+    for (final part in parts) {
+      if (await part.exists()) await part.delete();
+    }
   }
 
   Future<void> _cleanupDownloadFiles(String targetPath) async {
     final directory = File(targetPath).parent;
     final baseName = File(targetPath).uri.pathSegments.last;
     if (!await directory.exists()) return;
+    final partPattern = RegExp(
+      '^${RegExp.escape(baseName)}\\.part\\d+' + r'$',
+    );
     await for (final entity in directory.list()) {
       if (entity is! File) continue;
       final name = entity.uri.pathSegments.last;
       if (name == '$baseName.download' ||
           name == '$baseName.merging' ||
-          name.startsWith('$baseName.part')) {
+          partPattern.hasMatch(name)) {
         try {
           await entity.delete();
         } on FileSystemException {
@@ -583,6 +775,7 @@ class MultiThreadDownloadEngine {
         }
       }
     }
+    await _deleteResumeMetadata(targetPath);
   }
 
   Future<void> _cleanupDownloadFilesStrict(String targetPath) async {
@@ -597,6 +790,8 @@ class MultiThreadDownloadEngine {
       );
       if (name == '$baseName.download' ||
           name == '$baseName.merging' ||
+          name == '$baseName.resume.json' ||
+          name == '$baseName.resume.json.tmp' ||
           partPattern.hasMatch(name)) {
         await entity.delete();
       }
@@ -621,8 +816,223 @@ class MultiThreadDownloadEngine {
   }
 
   bool _isResumableInterruption(Object error) {
-    return (error is DioException && error.type != DioExceptionType.cancel) ||
-        error is TimeoutException;
+    if (error is TimeoutException) return true;
+    if (error is DownloadPolicyException && error.preserveStaging) return true;
+    if (error is! DioException) return false;
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+      case DioExceptionType.unknown:
+        return true;
+      case DioExceptionType.badResponse:
+        final status = error.response?.statusCode;
+        return status == 408 ||
+            status == 425 ||
+            status == 429 ||
+            (status != null && status >= 500 && status <= 599);
+      case DioExceptionType.cancel:
+      case DioExceptionType.badCertificate:
+        return false;
+    }
+  }
+
+  Future<int> _existingTransferBytes(
+    String targetPath, {
+    required int numThreads,
+    required bool multiThread,
+  }) async {
+    if (!multiThread) {
+      final staged = File('$targetPath.download');
+      return await staged.exists() ? await staged.length() : 0;
+    }
+
+    var total = 0;
+    for (var i = 0; i < numThreads; i++) {
+      final part = File('$targetPath.part$i');
+      if (await part.exists()) total += await part.length();
+    }
+    return total;
+  }
+
+  Future<String?> _prepareResumeState({
+    required String savePath,
+    required String sourceUrl,
+    required int totalBytes,
+    required int threadCount,
+    required bool supportsRanges,
+    required Response<dynamic> response,
+  }) async {
+    final validator = _resumeValidator(response);
+    final hasStaging = await _hasDownloadStaging(savePath);
+    final metadataFile = File('$savePath.resume.json');
+
+    if (!supportsRanges || totalBytes <= 0 || validator == null) {
+      if (hasStaging) {
+        await _cleanupDownloadFiles(savePath);
+      } else {
+        await _deleteResumeMetadata(savePath);
+      }
+      return null;
+    }
+
+    _ResumeMetadata? previous;
+    if (await metadataFile.exists()) {
+      try {
+        previous = _ResumeMetadata.tryParse(await metadataFile.readAsString());
+      } on FileSystemException {
+        previous = null;
+      }
+    }
+
+    final current = _ResumeMetadata(
+      sourceUrl: sourceUrl,
+      totalBytes: totalBytes,
+      threadCount: threadCount,
+      validator: validator,
+    );
+    final compatible =
+        previous != null &&
+        previous.sourceUrl == current.sourceUrl &&
+        previous.totalBytes == current.totalBytes &&
+        previous.threadCount == current.threadCount &&
+        previous.validator == current.validator;
+
+    if (hasStaging && !compatible) {
+      await _cleanupDownloadFiles(savePath);
+    } else {
+      // A stale merge target is never resumable. Part/download files are the
+      // only authoritative staging artifacts.
+      final merging = File('$savePath.merging');
+      if (await merging.exists()) await merging.delete();
+    }
+
+    await _writeResumeMetadata(metadataFile, current);
+    return validator;
+  }
+
+  Future<void> _writeResumeMetadata(
+    File metadataFile,
+    _ResumeMetadata metadata,
+  ) async {
+    final temp = File('${metadataFile.path}.tmp');
+    await temp.writeAsString(jsonEncode(metadata.toJson()), flush: true);
+    if (await metadataFile.exists()) await metadataFile.delete();
+    await temp.rename(metadataFile.path);
+  }
+
+  Future<void> _deleteResumeMetadata(String targetPath) async {
+    for (final path in <String>[
+      '$targetPath.resume.json',
+      '$targetPath.resume.json.tmp',
+    ]) {
+      final file = File(path);
+      if (!await file.exists()) continue;
+      try {
+        await file.delete();
+      } on FileSystemException {
+        // Best effort for normal failure cleanup. Strict discard handles the
+        // same files without swallowing errors.
+      }
+    }
+  }
+
+  Future<bool> _hasDownloadStaging(String targetPath) async {
+    final directory = File(targetPath).parent;
+    if (!await directory.exists()) return false;
+    final baseName = File(targetPath).uri.pathSegments.last;
+    final partPattern = RegExp(
+      '^${RegExp.escape(baseName)}\\.part\\d+' + r'$',
+    );
+    await for (final entity in directory.list()) {
+      if (entity is! File) continue;
+      final name = entity.uri.pathSegments.last;
+      if (name == '$baseName.download' ||
+          name == '$baseName.merging' ||
+          partPattern.hasMatch(name)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String? _resumeValidator(Response<dynamic> response) {
+    final etag = response.headers.value('etag')?.trim();
+    if (etag != null && etag.isNotEmpty && !etag.startsWith('W/')) {
+      return etag;
+    }
+    final lastModified = response.headers.value('last-modified')?.trim();
+    if (lastModified != null && lastModified.isNotEmpty) return lastModified;
+    return null;
+  }
+
+  Map<String, String>? _sanitizeRequestHeaders(Map<String, String>? headers) {
+    if (headers == null || headers.isEmpty) return null;
+    const forbidden = <String>{
+      'connection',
+      'content-length',
+      'host',
+      'if-range',
+      'proxy-authorization',
+      'range',
+      'te',
+      'trailer',
+      'transfer-encoding',
+      'upgrade',
+    };
+    final result = <String, String>{};
+    for (final entry in headers.entries) {
+      final name = entry.key.trim();
+      final value = entry.value.trim();
+      if (name.isEmpty || value.isEmpty) continue;
+      if (name.contains('\r') ||
+          name.contains('\n') ||
+          value.contains('\r') ||
+          value.contains('\n')) {
+        continue;
+      }
+      if (forbidden.contains(name.toLowerCase())) continue;
+      result[name] = value;
+    }
+    return result.isEmpty ? null : Map<String, String>.unmodifiable(result);
+  }
+
+  Map<String, String>? _headersForDestination(
+    Uri from,
+    Uri to,
+    Map<String, String>? headers,
+  ) {
+    final sanitized = _sanitizeRequestHeaders(headers);
+    if (sanitized == null || _sameOrigin(from, to)) return sanitized;
+
+    final result = <String, String>{};
+    for (final entry in sanitized.entries) {
+      final lower = entry.key.toLowerCase();
+      final isCredential =
+          lower == 'authorization' ||
+          lower == 'cookie' ||
+          lower == 'proxy-authorization' ||
+          lower == 'x-api-key' ||
+          lower == 'x-auth-token' ||
+          lower == 'x-authorization';
+      if (!isCredential) result[entry.key] = entry.value;
+    }
+    return result.isEmpty ? null : Map<String, String>.unmodifiable(result);
+  }
+
+  bool _sameOrigin(Uri first, Uri second) {
+    return first.scheme.toLowerCase() == second.scheme.toLowerCase() &&
+        first.host.toLowerCase() == second.host.toLowerCase() &&
+        first.port == second.port;
+  }
+
+  int? _totalBytesFromContentRange(String? contentRange) {
+    if (contentRange == null || contentRange.isEmpty) return null;
+    final match = RegExp(r'^bytes\s+\d+-\d+/(\d+)$', caseSensitive: false)
+        .firstMatch(contentRange.trim());
+    if (match == null) return null;
+    return int.tryParse(match.group(1)!);
   }
 
   String _formatSpeed(double bytesPerSec) {

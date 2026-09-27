@@ -8,6 +8,7 @@ import 'package:video_downloader_app/services/battery_optimization_service.dart'
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/features/player/player_screen.dart';
+import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
@@ -58,6 +59,7 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
   late List<ExtractFormat> _audioFormats;
   bool _isSubmitting = false;
   bool _isPlaying = false;
+  bool _isRetryingEntitlement = false;
   ExtractFormat? _submittingFormat;
   bool? _submittingIsAudio;
 
@@ -261,6 +263,9 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
 
   Future<bool> _ensureDownloadAccess(ExtractFormat format, bool isAudio) async {
     var subscription = ref.read(subscriptionProvider);
+    if (!subscription.isEntitlementLoaded || subscription.entitlementLoadFailed) {
+      return false;
+    }
     final requiresPro = isAudio
         ? FeatureGate.isPremiumAudioQuality(format.quality)
         : FeatureGate.isProVideoFormat(format);
@@ -284,6 +289,9 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
     String taskId,
   ) async {
     var subscription = ref.read(subscriptionProvider);
+    if (!subscription.isEntitlementLoaded || subscription.entitlementLoadFailed) {
+      return null;
+    }
     if (subscription.isPro) return false;
 
     if (subscription.hasVideoProPass) {
@@ -298,6 +306,19 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
         ? FeatureGate.canUseAudioQuality(subscription, format.quality)
         : FeatureGate.canUseVideoFormat(subscription, format);
     return allowed ? false : null;
+  }
+
+  Future<void> _retryEntitlementLoad() async {
+    if (_isRetryingEntitlement) return;
+    setState(() => _isRetryingEntitlement = true);
+    try {
+      await ref.read(purchaseServiceProvider).initialize();
+    } catch (_) {
+      // PurchaseService records the failed reconciliation in subscription
+      // state; this surface only needs to remain retryable.
+    } finally {
+      if (mounted) setState(() => _isRetryingEntitlement = false);
+    }
   }
 
   @visibleForTesting
@@ -348,6 +369,37 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
     final subscription = ref.watch(subscriptionProvider);
     if (!subscription.isEntitlementLoaded) {
       return const Center(child: CircularProgressIndicator());
+    }
+    if (subscription.entitlementLoadFailed) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(UiSpacing.standard),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l10n.operationFailed,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: UiSpacing.related),
+              OutlinedButton(
+                onPressed: _isRetryingEntitlement
+                    ? null
+                    : _retryEntitlementLoad,
+                child: _isRetryingEntitlement
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.actionRetry),
+              ),
+            ],
+          ),
+        ),
+      );
     }
     if (list.isEmpty) {
       return Center(

@@ -1185,6 +1185,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Di chuyển vào Thư mục bảo mật sẽ mã hóa tệp này và xóa bản công khai khỏi Tệp.';
 
   @override
+  String get vaultMoveCollisionWarning =>
+      'Đã có một tệp cùng tên trong Thư mục bảo mật. Tệp được bảo vệ hiện có sẽ không bị ghi đè.';
+
+  @override
   String get actionMove => 'Di chuyển';
 
   @override

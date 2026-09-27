@@ -1,11 +1,11 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_downloader_app/config/env_config.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 
 enum PurchaseAttemptStatus { purchased, cancelled, failed }
@@ -105,23 +105,22 @@ class PurchaseService {
     return attempt;
   }
 
-  /// Resolves the RevenueCat public SDK API key for the current platform from
-  /// .env. Debug builds retain the existing placeholder policy.
+  /// Resolves the RevenueCat public SDK API key from build-time defines.
   String get _revenueCatApiKey {
     if (kIsWeb) return 'web_placeholder_key';
 
+    final value = EnvConfig.instance.getRevenueCatApiKey();
+    if (value.isNotEmpty) return value;
     final envKey = Platform.isAndroid
         ? 'REVENUECAT_API_KEY_ANDROID'
         : 'REVENUECAT_API_KEY_IOS';
-    final value = dotenv.maybeGet(envKey);
-    if (value != null && value.isNotEmpty) return value;
     if (kReleaseMode) {
       throw StateError(
-        'Missing $envKey in .env — real RevenueCat API key required for release builds.',
+        'Missing $envKey build configuration for RevenueCat.',
       );
     }
     debugPrint(
-      'PurchaseService: $envKey not set in .env, IAP will not function until configured.',
+      'PurchaseService: $envKey not provided; IAP is disabled for this debug build.',
     );
     return Platform.isAndroid
         ? 'goog_PLACEHOLDER_DEV_ONLY'
@@ -129,23 +128,33 @@ class PurchaseService {
   }
 
   Future<void> _initializeOnce() async {
+    final notifier = _ref.read(subscriptionProvider.notifier);
     if (kIsWeb) {
       debugPrint('PurchaseService: In-App Purchases not supported on Web.');
+      await notifier.setEntitlementUnavailable();
       return;
     }
 
-    if (!_configured) {
-      await _gateway.configure(_revenueCatApiKey);
-      _configured = true;
-    }
+    try {
+      if (!_configured) {
+        await _gateway.configure(_revenueCatApiKey);
+        _configured = true;
+      }
 
-    if (!_listenerRegistered) {
-      _gateway.addCustomerInfoUpdateListener(_updateSubscriptionStatus);
-      _listenerRegistered = true;
-    }
+      if (!_listenerRegistered) {
+        _gateway.addCustomerInfoUpdateListener(_updateSubscriptionStatus);
+        _listenerRegistered = true;
+      }
 
-    final customerInfo = await _gateway.getCustomerInfo();
-    await _updateSubscriptionStatus(customerInfo);
+      final customerInfo = await _gateway.getCustomerInfo();
+      await _updateSubscriptionStatus(customerInfo);
+    } catch (_) {
+      // Resolve the loading state as an explicit failure rather than exposing
+      // a provisional Free entitlement. The original error is rethrown so
+      // callers can still surface retry UI and initialize() remains retryable.
+      await notifier.setEntitlementLoadFailed();
+      rethrow;
+    }
   }
 
   Future<void> _updateSubscriptionStatus(CustomerInfo customerInfo) async {

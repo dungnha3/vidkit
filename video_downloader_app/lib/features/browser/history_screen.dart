@@ -95,12 +95,6 @@ class _HistoryClearDialogState extends State<HistoryClearDialog> {
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
 
-  String? _faviconUrl(String url) {
-    final uri = Uri.tryParse(url);
-    if (uri == null || uri.host.isEmpty) return null;
-    return 'https://www.google.com/s2/favicons?domain=${uri.host}&sz=64';
-  }
-
   Future<bool> _removeHistoryItem(
     BuildContext context,
     WidgetRef ref,
@@ -270,7 +264,6 @@ class HistoryScreen extends ConsumerWidget {
     AppLocalizations l10n,
     ColorScheme colors,
   ) {
-    final faviconUrl = _faviconUrl(item.url);
     return Material(
       color: colors.surface,
       shape: RoundedRectangleBorder(
@@ -313,25 +306,19 @@ class HistoryScreen extends ConsumerWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(UiRadius.control),
-            child: faviconUrl == null
-                ? Icon(
-                    Icons.language,
-                    color: colors.onSurfaceVariant,
-                    size: 24,
-                  )
-                : Image.network(
-                    faviconUrl,
-                    width: 32,
-                    height: 32,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Icon(
-                      Icons.language,
-                      color: colors.onSurfaceVariant,
-                      size: 24,
-                    ),
-                  ),
+          leading: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(UiRadius.control),
+            ),
+            child: SizedBox.square(
+              dimension: 32,
+              child: Icon(
+                Icons.language,
+                color: colors.onSurfaceVariant,
+                size: 20,
+              ),
+            ),
           ),
           trailing: IconButton(
             icon: const Icon(Icons.close),

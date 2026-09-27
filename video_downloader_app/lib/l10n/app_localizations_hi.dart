@@ -1177,6 +1177,10 @@ class AppLocalizationsHi extends AppLocalizations {
       'वॉल्ट में ले जाने पर यह फ़ाइल एन्क्रिप्ट हो जाएगी और फ़ाइलों से इसकी सार्वजनिक कॉपी हट जाएगी।';
 
   @override
+  String get vaultMoveCollisionWarning =>
+      'वॉल्ट में इस नाम की फ़ाइल पहले से मौजूद है। मौजूदा सुरक्षित फ़ाइल को अधिलेखित नहीं किया जाएगा।';
+
+  @override
   String get actionMove => 'ले जाएँ';
 
   @override

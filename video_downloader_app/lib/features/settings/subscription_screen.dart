@@ -205,7 +205,29 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
         body: const Center(child: CircularProgressIndicator()),
       );
     }
-    
+
+    if (subscription.entitlementLoadFailed) {
+      return Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            onPressed: () => Navigator.of(context).pop<bool>(false),
+          ),
+        ),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(UiSpacing.section),
+            child: _StatusMessage(
+              message: l10n.subscriptionPackagesError,
+              onRetry: _loadPackages,
+            ),
+          ),
+        ),
+      );
+    }
+
     final selectedPackage = _selectedPackage;
     final billingDisclosure = selectedPackage == null
         ? null

@@ -137,7 +137,7 @@ class DownloadTask {
     this.nativeTaskId,
     this.filePath,
     this.errorMessage,
-    this.httpHeaders,
+    Map<String, String>? httpHeaders,
     DownloadMediaType? mediaType,
     bool isAudioOnly = false,
     this.audioBitrate = '128k',
@@ -148,7 +148,10 @@ class DownloadTask {
     this.pendingOutputPath,
     this.publicationId,
     this.publicationPath,
-  }) : mediaType =
+  }) : httpHeaders = httpHeaders == null
+           ? null
+           : Map<String, String>.unmodifiable(httpHeaders),
+       mediaType =
            mediaType ??
            (isAudioOnly ? DownloadMediaType.audio : DownloadMediaType.video),
        progress = ValueNotifier(progress),
@@ -169,7 +172,7 @@ class DownloadTask {
   String? nativeTaskId; // flutter_downloader task ID
   String? filePath; // local saved path (set on completion)
   String? errorMessage;
-  final Map<String, String>? httpHeaders;
+  Map<String, String>? httpHeaders;
 
   /// Persisted/publication media kind. This is authoritative for newly
   /// discovered batch items and remains non-null for legacy tasks.
@@ -325,6 +328,12 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   }
 
   Future<void> add(DownloadTask task) async {
+    // Do not let a user-created task race the asynchronous startup restore.
+    // Without this barrier, a late `_loadFromDb()` completion can replace the
+    // in-memory list and silently discard tasks added during app startup.
+    await whenRestored;
+    if (!ref.mounted) return;
+
     if (state.any((t) => t.id == task.id)) {
       throw StateError('A task with ID "${task.id}" already exists');
     }
@@ -419,6 +428,16 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     for (var i = 0; i < toStart && i < queued.length; i++) {
       final task = queued[i];
       if (!_startOperations.add(task.id)) continue;
+
+      // Reserve the concurrency slot synchronously. `starting` means the task
+      // owns one of the active slots while permission/destination/native setup
+      // is still in progress. This also prevents a second `_processQueue()`
+      // call from starting more than the configured concurrency cap.
+      task.isWaitingForWifi = false;
+      task.speed.value = '0 KB/s';
+      task.status.value = DownloadStatus.starting;
+      _updateNotification();
+
       unawaited(
         _startNativeDownload(task).whenComplete(() {
           _startOperations.remove(task.id);
@@ -478,6 +497,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     for (final task in state) {
       if (task.status.value == DownloadStatus.queued) {
         task.isWaitingForWifi = true;
+        task.speed.value = 'Chờ Wi‑Fi';
       }
     }
   }
@@ -847,12 +867,17 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     final previousPendingOutput = task.pendingOutputPath;
     final previousPublicationId = task.publicationId;
     final previousPublicationPath = task.publicationPath;
+    final previousHttpHeaders = task.httpHeaders;
     task.progress.value = 100;
     task.bytesReceived.value = task.totalBytes.value;
     task.recoveryPhase = DownloadRecoveryPhase.none;
     task.pendingOutputPath = null;
     task.publicationId = null;
     task.publicationPath = null;
+    // Request replay credentials are only needed while a transfer can still
+    // resume. Do not retain cookies/authorization in completed download
+    // history after the public file has been committed successfully.
+    task.httpHeaders = null;
     task.errorMessage = null;
     try {
       await _persistTask(task, statusOverride: DownloadStatus.completed);
@@ -863,6 +888,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       task.pendingOutputPath = previousPendingOutput;
       task.publicationId = previousPublicationId;
       task.publicationPath = previousPublicationPath;
+      task.httpHeaders = previousHttpHeaders;
       task.status.value = DownloadStatus.failed;
       task.errorMessage = 'Không thể lưu trạng thái hoàn tất: $error';
       _persistBestEffort(task);

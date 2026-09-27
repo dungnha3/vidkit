@@ -1194,6 +1194,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Mover a la bóveda cifra este archivo y elimina su copia pública de Archivos.';
 
   @override
+  String get vaultMoveCollisionWarning =>
+      'Ya existe un archivo con este nombre en la bóveda. El archivo protegido existente no se sobrescribirá.';
+
+  @override
   String get actionMove => 'Mover';
 
   @override

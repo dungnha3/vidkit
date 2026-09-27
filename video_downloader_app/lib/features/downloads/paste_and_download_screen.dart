@@ -13,6 +13,7 @@ import 'package:video_downloader_app/features/downloads/widgets/quality_picker_s
 import 'package:video_downloader_app/features/player/player_screen.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:video_downloader_app/models/extract_format.dart';
+import 'package:video_downloader_app/services/browser_cookie_service.dart';
 import 'package:video_downloader_app/services/legal_compliance_service.dart';
 import 'package:video_downloader_app/theme/app_theme.dart';
 import 'package:video_downloader_app/widgets/feature_guide_dialog.dart';
@@ -59,6 +60,7 @@ class _PasteAndDownloadScreenState
   var _resolutionSession = 0;
   var _isResolving = false;
   String? _resolvingInputUrl;
+  final Map<String, Map<String, String>> _capturedReplayHeaders = {};
 
   @override
   void initState() {
@@ -240,6 +242,7 @@ class _PasteAndDownloadScreenState
     String? pageUrl,
     String contentType = '',
     String resourceType = '',
+    Map<String, String>? requestHeaders,
   }) async {
     if (!PasteLinkController.isDownloadableMediaUrl(
       url,
@@ -259,6 +262,12 @@ class _PasteAndDownloadScreenState
         (session == null ||
             pageUrl == null ||
             _resolution.owns(session: session, pageUrl: pageUrl))) {
+      final sanitized = BrowserCookieService.sanitizeReplayHeaders(
+        requestHeaders,
+      );
+      if (sanitized != null) {
+        _capturedReplayHeaders[url] = sanitized;
+      }
       _resolution.addMediaUrl(
         url,
         session: session,
@@ -356,6 +365,7 @@ class _PasteAndDownloadScreenState
 
   void _changeLink() {
     _resolution.invalidate();
+    _capturedReplayHeaders.clear();
     _webViewController = null;
     _activeNavigationUrl = null;
     if (mounted) {
@@ -373,12 +383,37 @@ class _PasteAndDownloadScreenState
     String? videoTitle, {
     String? thumbnailUrl,
   }) async {
+    final pageUrl = _resolution.value.pageUrl;
+    final session = _resolutionSession;
+    final cookieService = ref.read(browserCookieServiceProvider);
+    final replayFormats = await Future.wait(
+      formats.map((format) async {
+        final replayHeaders = await cookieService.buildReplayHeaders(
+          mediaUrl: format.url,
+          pageUrl: pageUrl,
+          capturedHeaders: _capturedReplayHeaders[format.url],
+        );
+        return ExtractFormat(
+          quality: format.quality,
+          ext: format.ext,
+          url: format.url,
+          size: format.size,
+          isHLS: format.isHLS,
+          replayHeaders: replayHeaders ?? format.replayHeaders,
+          isAuthoritative: format.isAuthoritative,
+          displayHint: format.displayHint,
+        );
+      }),
+    );
+    if (!mounted || !_resolution.owns(session: session, pageUrl: pageUrl)) {
+      return;
+    }
     final started = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => QualityPickerSheet(
-        formats: formats,
+        formats: replayFormats,
         videoTitle: videoTitle,
         thumbnailUrl: thumbnailUrl,
         siteName: _sourceHost,
@@ -572,15 +607,17 @@ class _PasteAndDownloadScreenState
                                     },
                                     shouldInterceptRequest:
                                         (controller, request) async {
-                                          final contentType =
-                                              request
-                                                  .headers?['Content-Type'] ??
+                                          final contentType = _headerValue(
+                                                request.headers,
+                                                'content-type',
+                                              ) ??
                                               '';
                                            _inspectMediaCandidate(
                                              request.url.toString(),
                                              session: _resolutionSession,
                                              pageUrl: _resolution.value.pageUrl,
                                             contentType: contentType,
+                                            requestHeaders: request.headers,
                                           );
                                           return null;
                                         },
@@ -806,6 +843,15 @@ class _PasteAndDownloadScreenState
         );
       },
     );
+  }
+
+  String? _headerValue(Map<String, String>? headers, String name) {
+    if (headers == null || headers.isEmpty) return null;
+    final lower = name.toLowerCase();
+    for (final entry in headers.entries) {
+      if (entry.key.toLowerCase() == lower) return entry.value;
+    }
+    return null;
   }
 }
 

@@ -136,6 +136,24 @@ Future<void> _encryptFileIsolate(_EncryptPayload payload) async {
   }
 }
 
+/// Read exactly [length] bytes unless EOF is encountered before any byte.
+///
+/// [RandomAccessFile.read] may legally return fewer bytes than requested, so
+/// Vault framing must not assume a single read fills the requested buffer.
+Future<Uint8List?> _readExact(RandomAccessFile reader, int length) async {
+  final buffer = Uint8List(length);
+  var offset = 0;
+  while (offset < length) {
+    final read = await reader.readInto(buffer, offset, length);
+    if (read == 0) {
+      if (offset == 0) return null;
+      throw ArgumentError('Malformed vault file: unexpected end of file');
+    }
+    offset += read;
+  }
+  return buffer;
+}
+
 /// Decrypt file in a separate isolate using AES-256-GCM.
 Future<void> _decryptFileIsolate(_DecryptPayload payload) async {
   final inputFile = File(payload.inputPath);
@@ -146,18 +164,20 @@ Future<void> _decryptFileIsolate(_DecryptPayload payload) async {
   final writer = await outputFile.open(mode: FileMode.write);
 
   try {
-    final sizeBuffer = Uint8List(4);
+    const maxEncryptedChunkSize = (1024 * 1024) + 28;
     while (true) {
-      final bytesRead = await reader.readInto(sizeBuffer);
-      if (bytesRead == 0) break;
-      if (bytesRead < 4) {
-        throw ArgumentError('Malformed vault file: missing size header');
-      }
+      final sizeBuffer = await _readExact(reader, 4);
+      if (sizeBuffer == null) break;
 
       final size = ByteData.view(sizeBuffer.buffer).getUint32(0);
+      if (size < 28 || size > maxEncryptedChunkSize) {
+        throw ArgumentError(
+          'Malformed vault file: invalid encrypted chunk size $size',
+        );
+      }
 
-      final encChunk = await reader.read(size);
-      if (encChunk.length < size) {
+      final encChunk = await _readExact(reader, size);
+      if (encChunk == null) {
         throw ArgumentError(
           'Malformed vault file: declared chunk size exceeds file length',
         );
@@ -303,6 +323,33 @@ class VaultService {
     final dotIndex = filename.lastIndexOf('.');
     final extension = dotIndex >= 0 ? filename.substring(dotIndex) : '';
     return File('${directory.path}/$_vaultPlaintextPrefix$nonce$extension');
+  }
+
+  static Future<Digest> _fileDigest(File file) async {
+    if (!await file.exists()) {
+      throw FileSystemException('File does not exist', file.path);
+    }
+    return sha256.bind(file.openRead()).first;
+  }
+
+  static Future<void> _verifyPlaintextCopy({
+    required File expected,
+    required File actual,
+    required String failureMessage,
+  }) async {
+    if (!await actual.exists()) {
+      throw FileSystemException(failureMessage, actual.path);
+    }
+    final expectedLength = await expected.length();
+    final actualLength = await actual.length();
+    if (expectedLength != actualLength) {
+      throw FileSystemException(failureMessage, actual.path);
+    }
+    final expectedDigest = await _fileDigest(expected);
+    final actualDigest = await _fileDigest(actual);
+    if (expectedDigest != actualDigest) {
+      throw FileSystemException(failureMessage, actual.path);
+    }
   }
 
   // ==========================================
@@ -697,6 +744,9 @@ class VaultService {
   @visibleForTesting
   static void Function(File target)? testHookOnRenamePublicationFailure;
 
+  @visibleForTesting
+  static void Function(File stagingFile)? testHookAfterEncryption;
+
   static File installFileNoClobber({
     required File sourceFile,
     required Directory targetDir,
@@ -801,6 +851,9 @@ class VaultService {
     final stagingFile = File(
       '${vaultDir.path}/.vault_encrypt_${DateTime.now().microsecondsSinceEpoch}_$filename.enc',
     );
+    final cacheDir = await getTemporaryDirectory();
+    _ensureEpochAuthorized(epoch);
+    final verificationFile = _vaultPlaintextFile(cacheDir, filename);
 
     try {
       await compute(
@@ -812,15 +865,34 @@ class VaultService {
         ),
       );
 
+      testHookAfterEncryption?.call(stagingFile);
       final stagingExists = await stagingFile.exists();
       _ensureEpochAuthorized(epoch);
       final stagingLength = stagingExists ? await stagingFile.length() : 0;
       _ensureEpochAuthorized(epoch);
       if (!stagingExists || stagingLength == 0) {
-        throw Exception(
-          'Xác minh tệp mã hóa thất bại. Tệp nguồn được giữ nguyên để tránh mất mát dữ liệu.',
+        throw FileSystemException(
+          'Encrypted Vault staging verification failed; source file was preserved',
+          stagingFile.path,
         );
       }
+
+      await compute(
+        _decryptFileIsolate,
+        _DecryptPayload(
+          inputPath: stagingFile.path,
+          outputPath: verificationFile.path,
+          keyBytes: key,
+        ),
+      );
+      _ensureEpochAuthorized(epoch);
+      await _verifyPlaintextCopy(
+        expected: file,
+        actual: verificationFile,
+        failureMessage:
+            'Encrypted Vault round-trip verification failed; source file was preserved',
+      );
+      _ensureEpochAuthorized(epoch);
 
       final File finalVaultFile;
       if (overwrite) {
@@ -835,12 +907,14 @@ class VaultService {
           suffix: '.enc',
         );
       }
+      _ensureEpochAuthorized(epoch);
       file.deleteSync();
       debugPrint(
         'VaultService: encrypted and safely deleted original file: ${file.path} → ${finalVaultFile.path}',
       );
       return finalVaultFile;
     } finally {
+      if (verificationFile.existsSync()) verificationFile.deleteSync();
       if (stagingFile.existsSync()) stagingFile.deleteSync();
       if (createdVaultDir &&
           vaultDir.existsSync() &&
@@ -860,8 +934,12 @@ class VaultService {
     if (!vaultExists) return [];
     final files = vaultDir
         .listSync()
-        .where((e) => e is File && !e.path.endsWith('.nomedia'))
-        .map((e) => File(e.path))
+        .where((entry) {
+          if (entry is! File) return false;
+          final name = entry.uri.pathSegments.last;
+          return name.endsWith('.enc') && !name.startsWith('.vault_encrypt_');
+        })
+        .map((entry) => File(entry.path))
         .toList();
     _ensureEpochAuthorized(epoch);
     return files;
@@ -914,6 +992,9 @@ class VaultService {
       if (!await stagingFile.exists() || await stagingFile.length() == 0) {
         throw const FileSystemException('Decrypted file verification failed');
       }
+      final plaintextLength = await stagingFile.length();
+      final plaintextDigest = await _fileDigest(stagingFile);
+      _ensureEpochAuthorized(epoch);
 
       File finalFile;
       if (usesMediaStore) {
@@ -953,14 +1034,34 @@ class VaultService {
         }
       }
 
-      _ensureEpochAuthorized(epoch);
-      if (await finalFile.exists() && await finalFile.length() > 0) {
-        await vaultFile.delete();
-      } else {
-        throw const FileSystemException(
-          'Published file could not be verified in library',
-        );
+      try {
+        // Publication can race with an app lifecycle lock. Treat authorization
+        // revocation exactly like integrity failure and remove any newly
+        // published plaintext before propagating the failure.
+        _ensureEpochAuthorized(epoch);
+        if (!await finalFile.exists() ||
+            await finalFile.length() != plaintextLength) {
+          throw FileSystemException(
+            'Published file could not be verified in library',
+            finalFile.path,
+          );
+        }
+        final publishedDigest = await _fileDigest(finalFile);
+        _ensureEpochAuthorized(epoch);
+        if (publishedDigest != plaintextDigest) {
+          throw FileSystemException(
+            'Published file integrity verification failed; Vault copy was preserved',
+            finalFile.path,
+          );
+        }
+      } catch (_) {
+        if (await finalFile.exists()) {
+          await finalFile.delete();
+        }
+        rethrow;
       }
+      _ensureEpochAuthorized(epoch);
+      await vaultFile.delete();
 
       return finalFile;
     } finally {
@@ -1010,6 +1111,12 @@ class VaultService {
       );
 
       _ensureEpochAuthorized(epoch);
+      if (!await tempFile.exists() || await tempFile.length() == 0) {
+        throw const FileSystemException('Decrypted file verification failed');
+      }
+      final plaintextLength = await tempFile.length();
+      final plaintextDigest = await _fileDigest(tempFile);
+      _ensureEpochAuthorized(epoch);
       await tempFile.copy(stagingFile.path);
       _ensureEpochAuthorized(epoch);
 
@@ -1025,6 +1132,23 @@ class VaultService {
           baseFilename: filename,
         );
       }
+      try {
+        _ensureEpochAuthorized(epoch);
+        if (!await finalRestoredFile.exists() ||
+            await finalRestoredFile.length() != plaintextLength ||
+            await _fileDigest(finalRestoredFile) != plaintextDigest) {
+          throw FileSystemException(
+            'Restored file integrity verification failed; Vault copy was preserved',
+            finalRestoredFile.path,
+          );
+        }
+      } catch (_) {
+        if (await finalRestoredFile.exists()) {
+          await finalRestoredFile.delete();
+        }
+        rethrow;
+      }
+      _ensureEpochAuthorized(epoch);
       vaultFile.deleteSync();
       return finalRestoredFile;
     } finally {

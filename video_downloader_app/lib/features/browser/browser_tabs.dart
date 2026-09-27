@@ -1386,48 +1386,53 @@ class BrowserQuickLinksSection extends StatelessWidget {
           itemCount: links.length,
           itemBuilder: (context, index) {
             final link = links[index];
-            return GestureDetector(
-              onTap: () => onOpenUrl(link.url),
-              behavior: HitTestBehavior.opaque,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: link.decoration.copyWith(
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 2,
-                          offset: const Offset(0, 1),
+            return Semantics(
+              button: true,
+              label: link.name,
+              child: GestureDetector(
+                key: ValueKey('browser-quick-link-${link.name}'),
+                onTap: () => onOpenUrl(link.url),
+                behavior: HitTestBehavior.opaque,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 60,
+                      height: 60,
+                      decoration: link.decoration.copyWith(
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 2,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: Icon(
+                          link.icon,
+                          color: Colors.white,
+                          size: 28,
                         ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Icon(
-                        link.icon,
-                        color: Colors.white,
-                        size: 28,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    link.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF111827),
-                      height: 1.1,
+                    const SizedBox(height: 8),
+                    Text(
+                      link.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF111827),
+                        height: 1.1,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
@@ -2757,11 +2762,17 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
       builder: (sheetContext) => BrowserDownloadOptionsSheet(
         currentUrl: currentUrl,
         detectedMedia: detectedMedia,
-        onDetectedMedia: (url) => _showQualityPickerForDetected(
-          context,
-          url,
-          _browserDetectedMediaTitle(AppLocalizations.of(context)!, url),
-        ),
+        onDetectedMedia: (url) {
+          final title = _browserDetectedMediaTitle(
+            AppLocalizations.of(context)!,
+            url,
+          );
+          Navigator.pop(sheetContext);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            unawaited(_showQualityPickerForDetected(context, url, title));
+          });
+        },
         onPasteLink: () {
           Navigator.pop(sheetContext);
           Navigator.of(
@@ -2847,7 +2858,11 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
           _showBatchGrabber();
         },
         onViewProgress: () => ref.read(tabIndexProvider.notifier).setIndex(1),
-        onDownload: _queueBatchDownloads,
+        onDownload: (selected) => _queueBatchDownloads(
+          selected,
+          sourcePageUrl: pageUrl,
+          sourceTabId: activeTabId,
+        ),
       ),
     );
   }
@@ -2888,8 +2903,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   }
 
   Future<BatchQueueResult> _queueBatchDownloads(
-    List<MediaItem> selected,
-  ) async {
+    List<MediaItem> selected, {
+    required String sourcePageUrl,
+    required String? sourceTabId,
+  }) async {
     final l10n = AppLocalizations.of(context)!;
     // The awaiting sheet owns preparation errors and retry, so every queue
     // attempt stays inside its single-flight and accepted-result boundary.
@@ -2922,6 +2939,20 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     final coordinator = BatchDownloadCoordinator(
       addTask: ref.read(downloadsListProvider.notifier).add,
       nextTaskId: TaskIdGenerator.generateId,
+      resolveReplayHeaders: (item) async {
+        final replayContext = sourceTabId == null
+            ? null
+            : ref.read(detectedMediaReplayProvider)[sourceTabId]?[item.url];
+        return ref
+            .read(browserCookieServiceProvider)
+            .buildReplayHeaders(
+              mediaUrl: item.url,
+              pageUrl: replayContext?.pageUrl.isNotEmpty == true
+                  ? replayContext!.pageUrl
+                  : sourcePageUrl,
+              capturedHeaders: replayContext?.requestHeaders,
+            );
+      },
     );
     final result = await coordinator.queue(selected);
     if (result.failures.isNotEmpty && mounted) {
@@ -2932,11 +2963,39 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     return result;
   }
 
-  void _showQualityPickerForDetected(
+  Future<void> _showQualityPickerForDetected(
     BuildContext context,
     String url,
     String defaultTitle,
-  ) {
+  ) async {
+    final activeTabId = ref.read(activeTabIdProvider);
+    final tabs = ref.read(tabsProvider);
+    final activeTab = activeTabId == null || tabs.isEmpty
+        ? null
+        : tabs.firstWhere(
+            (tab) => tab.id == activeTabId,
+            orElse: () => tabs.first,
+          );
+    final replayContext = activeTabId == null
+        ? null
+        : ref.read(detectedMediaReplayProvider)[activeTabId]?[url];
+    final pageUrl = replayContext?.pageUrl.isNotEmpty == true
+        ? replayContext!.pageUrl
+        : activeTab?.url ?? '';
+    final replayHeaders = await ref
+        .read(browserCookieServiceProvider)
+        .buildReplayHeaders(
+          mediaUrl: url,
+          pageUrl: pageUrl,
+          capturedHeaders: replayContext?.requestHeaders,
+        );
+    if (!mounted || !context.mounted) return;
+    // Cookie retrieval crosses an async platform boundary. Do not surface a
+    // picker for a tab that is no longer active by the time it completes.
+    if (activeTabId != null && ref.read(activeTabIdProvider) != activeTabId) {
+      return;
+    }
+
     final hint = FeatureGate.inferQualityFromUrl(url);
     final baseFormat = ExtractFormat(
       url: url,
@@ -2945,6 +3004,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
       isAuthoritative: false,
       displayHint: hint,
       size: null,
+      replayHeaders: replayHeaders,
     );
 
     showModalBottomSheet(

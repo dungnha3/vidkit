@@ -1,5 +1,5 @@
-name: video_downloader_app
-description: "Video downloader app - Hybrid architecture v4.0 (IMPROVED)"
+﻿name: video_downloader_app
+description: "VidKit - browser-led video downloader and local media toolkit"
 publish_to: 'none'
 
 version: 1.0.0+3
@@ -40,16 +40,14 @@ dependencies:
   google_mobile_ads: ^5.1.0
   purchases_flutter: ^8.11.0
   url_launcher: ^6.3.2
-  flutter_dotenv: ^5.1.0
   
-  # NEW DEPENDENCIES FOR IMPROVEMENTS
   shared_preferences: ^2.2.2
   package_info_plus: ^9.0.1
   share_plus: ^7.2.1
   battery_plus: ^5.0.0
   connectivity_plus: ^6.1.5
 
-  # DOWNLOAD ENGINE - Sprint 1
+  # Download/background execution
   flutter_downloader: ^1.11.3
   workmanager: ^0.6.0
   file_picker: ^8.0.7
@@ -101,7 +99,6 @@ flutter:
   generate: true
 
   assets:
-    - .env
     - assets/logo.svg
 
   fonts:

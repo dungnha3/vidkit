@@ -390,6 +390,7 @@
   "actionSecure": "保护",
   "vaultMoveTitle": "移至保险箱",
   "vaultMoveDescription": "移至保险箱会加密此文件，并从“文件”中移除其公开副本。",
+  "vaultMoveCollisionWarning": "保险箱中已存在同名文件。现有受保护文件不会被覆盖。",
   "actionMove": "移至保险箱",
   "vaultPinSetupRequired": "请先在设置中配置保险箱 PIN。",
   "vaultProRequired": "保险箱安全功能需要 VIP/Pro。",

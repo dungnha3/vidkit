@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,6 +29,71 @@ final detectedMediaProvider =
     NotifierProvider<DetectedMediaNotifier, Map<String, List<String>>>(
       DetectedMediaNotifier.new,
     );
+
+@immutable
+class DetectedMediaReplayContext {
+  const DetectedMediaReplayContext({
+    required this.pageUrl,
+    this.requestHeaders = const <String, String>{},
+  });
+
+  final String pageUrl;
+  final Map<String, String> requestHeaders;
+}
+
+final detectedMediaReplayProvider = NotifierProvider<
+  DetectedMediaReplayNotifier,
+  Map<String, Map<String, DetectedMediaReplayContext>>
+>(DetectedMediaReplayNotifier.new);
+
+class DetectedMediaReplayNotifier
+    extends Notifier<Map<String, Map<String, DetectedMediaReplayContext>>> {
+  @override
+  Map<String, Map<String, DetectedMediaReplayContext>> build() => const {};
+
+  void record({
+    required String tabId,
+    required String url,
+    required String pageUrl,
+    Map<String, String>? requestHeaders,
+  }) {
+    final currentTab = state[tabId] ?? const {};
+    final previous = currentTab[url];
+    final nextHeaders = requestHeaders == null || requestHeaders.isEmpty
+        ? previous?.requestHeaders ?? const <String, String>{}
+        : Map<String, String>.unmodifiable(requestHeaders);
+    final normalizedPageUrl = pageUrl.trim().isEmpty
+        ? previous?.pageUrl ?? ''
+        : pageUrl.trim();
+    final nextTab = Map<String, DetectedMediaReplayContext>.unmodifiable({
+      ...currentTab,
+      url: DetectedMediaReplayContext(
+        pageUrl: normalizedPageUrl,
+        requestHeaders: nextHeaders,
+      ),
+    });
+    state = Map<String, Map<String, DetectedMediaReplayContext>>.unmodifiable({
+      ...state,
+      tabId: nextTab,
+    });
+  }
+
+  void beginNavigation(String tabId) {
+    state = Map<String, Map<String, DetectedMediaReplayContext>>.unmodifiable({
+      ...state,
+      tabId: const <String, DetectedMediaReplayContext>{},
+    });
+  }
+
+  void removeTab(String tabId) {
+    if (!state.containsKey(tabId)) return;
+    final next = Map<String, Map<String, DetectedMediaReplayContext>>.from(state)
+      ..remove(tabId);
+    state = Map<String, Map<String, DetectedMediaReplayContext>>.unmodifiable(
+      next,
+    );
+  }
+}
 
 class DetectedMediaNotifier extends Notifier<Map<String, List<String>>> {
   @override

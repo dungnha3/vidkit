@@ -390,6 +390,7 @@
   "actionSecure": "Proteger",
   "vaultMoveTitle": "Mover a la bóveda",
   "vaultMoveDescription": "Mover a la bóveda cifra este archivo y elimina su copia pública de Archivos.",
+  "vaultMoveCollisionWarning": "Ya existe un archivo con este nombre en la bóveda. El archivo protegido existente no se sobrescribirá.",
   "actionMove": "Mover",
   "vaultPinSetupRequired": "Primero configura un PIN de la bóveda en Ajustes.",
   "vaultProRequired": "La seguridad de la bóveda requiere VIP/Pro.",

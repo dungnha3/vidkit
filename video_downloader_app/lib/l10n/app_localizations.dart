@@ -2186,6 +2186,12 @@ abstract class AppLocalizations {
   /// **'Di chuyển vào Thư mục bảo mật sẽ mã hóa tệp này và xóa bản công khai khỏi Tệp.'**
   String get vaultMoveDescription;
 
+  /// No description provided for @vaultMoveCollisionWarning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã có một tệp cùng tên trong Thư mục bảo mật. Tệp được bảo vệ hiện có sẽ không bị ghi đè.'**
+  String get vaultMoveCollisionWarning;
+
   /// No description provided for @actionMove.
   ///
   /// In vi, this message translates to:

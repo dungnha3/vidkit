@@ -407,6 +407,7 @@
   "actionSecure": "Bảo mật",
   "vaultMoveTitle": "Di chuyển vào Thư mục bảo mật",
   "vaultMoveDescription": "Di chuyển vào Thư mục bảo mật sẽ mã hóa tệp này và xóa bản công khai khỏi Tệp.",
+  "vaultMoveCollisionWarning": "Đã có một tệp cùng tên trong Thư mục bảo mật. Tệp được bảo vệ hiện có sẽ không bị ghi đè.",
   "actionMove": "Di chuyển",
   "vaultPinSetupRequired": "Vui lòng thiết lập mã PIN cho Thư mục bảo mật trong Cài đặt trước.",
   "vaultProRequired": "Tính năng bảo mật Vault yêu cầu VIP/Pro.",

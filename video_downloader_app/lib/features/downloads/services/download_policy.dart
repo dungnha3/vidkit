@@ -26,17 +26,22 @@ class DownloadPolicy {
 
   void validateAvailableBytes(int availableBytes, int requiredBytes) {
     if (availableBytes - requiredBytes < minimumFreeBytes) {
-      throw DownloadPolicyException(
+      throw const DownloadPolicyException(
         'Not enough free storage to preserve the safety reserve.',
+        preserveStaging: true,
       );
     }
   }
 }
 
 class DownloadPolicyException implements Exception {
-  const DownloadPolicyException(this.message);
+  const DownloadPolicyException(
+    this.message, {
+    this.preserveStaging = false,
+  });
 
   final String message;
+  final bool preserveStaging;
 
   @override
   String toString() => message;
