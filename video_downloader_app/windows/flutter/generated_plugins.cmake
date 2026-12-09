@@ -5,8 +5,10 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   battery_plus
   connectivity_plus
-  ffmpeg_kit_flutter_new
+  ffmpeg_kit_flutter_new_audio
+  firebase_app_check
   firebase_core
+  firebase_remote_config
   flutter_secure_storage_windows
   local_auth_windows
   media_kit_video

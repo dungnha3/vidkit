@@ -22,7 +22,7 @@ class _VaultRouteGuardState extends ConsumerState<_VaultRouteGuard> {
         navigator.pop();
       } else {
         navigator.pushReplacement(
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (_) => const MainShell(initialTabIndex: 2),
           ),
         );
@@ -106,7 +106,7 @@ class MainShell extends ConsumerStatefulWidget {
 
 class _MainShellState extends ConsumerState<MainShell>
     with WidgetsBindingObserver {
-  StreamSubscription? _intentDataStreamSubscription;
+  StreamSubscription<dynamic>? _intentDataStreamSubscription;
   final _navKeys = [
     GlobalKey<NavigatorState>(),
     GlobalKey<NavigatorState>(),
@@ -118,20 +118,28 @@ class _MainShellState extends ConsumerState<MainShell>
   Listenable? _downloadStatusesListenable;
   List<DownloadTask> _observedDownloads = const [];
   Timer? _queueClearTimer;
+  String? _lastPromptedClipboardUrl;
 
   Future<void> _routeIncomingMedia(String path) async {
-    final file = File(path);
-    if (file.isAbsolute && await file.exists()) {
-      if (!mounted) return;
-      await Navigator.pushNamed(
-        context,
-        '/player',
-        arguments: {'filePath': file.path, 'title': file.uri.pathSegments.last},
-      );
-      return;
+    final destination = await resolveIncomingShareTarget(path);
+    if (!mounted || destination == null) return;
+    switch (destination.type) {
+      case IncomingShareDestinationType.player:
+        await Navigator.pushNamed(
+          context,
+          '/player',
+          arguments: {
+            'filePath': destination.target,
+            'title': destination.title,
+          },
+        );
+      case IncomingShareDestinationType.pasteDownload:
+        await Navigator.pushNamed(
+          context,
+          '/paste-download',
+          arguments: destination.target,
+        );
     }
-    if (!mounted) return;
-    await Navigator.pushNamed(context, '/paste-download', arguments: path);
   }
 
   @override
@@ -164,7 +172,7 @@ class _MainShellState extends ConsumerState<MainShell>
                 });
               }
             },
-            onError: (err) {
+            onError: (Object err) {
               debugPrint('getIntentDataStream error: $err');
             },
           );
@@ -277,10 +285,16 @@ class _MainShellState extends ConsumerState<MainShell>
 
     final l10n = AppLocalizations.of(context)!;
 
-    final clipboardText = await ClipboardService.getClipboardText();
-    if (clipboardText != null &&
-        ClipboardService.hasVideoUrl(clipboardText) &&
-        mounted) {
+    final rawClipboardText = await ClipboardService.getClipboardText();
+    final clipboardText = rawClipboardText?.trim();
+    if (clipboardText == null || clipboardText.isEmpty) {
+      _lastPromptedClipboardUrl = null;
+      return;
+    }
+    if (clipboardText == _lastPromptedClipboardUrl) return;
+
+    if (ClipboardService.hasVideoUrl(clipboardText) && mounted) {
+      _lastPromptedClipboardUrl = clipboardText;
       final domain =
           Uri.tryParse(clipboardText)?.host ?? l10n.clipboardUnknownLink;
 
@@ -313,8 +327,9 @@ class _MainShellState extends ConsumerState<MainShell>
     required bool isSelected,
     required int badgeCount,
   }) {
-    const activeColor = Color(0xFF2F6BFF);
-    const inactiveColor = Color(0xFF9AA4BD);
+    final colorScheme = Theme.of(context).colorScheme;
+    final activeColor = colorScheme.primary;
+    final inactiveColor = colorScheme.onSurfaceVariant;
     return Semantics(
       button: true,
       selected: isSelected,
@@ -350,7 +365,7 @@ class _MainShellState extends ConsumerState<MainShell>
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE5484D),
+                            color: colorScheme.error,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           constraints: const BoxConstraints(
@@ -360,8 +375,8 @@ class _MainShellState extends ConsumerState<MainShell>
                           child: Center(
                             child: Text(
                               '$badgeCount',
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: colorScheme.onError,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -393,7 +408,11 @@ class _MainShellState extends ConsumerState<MainShell>
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final tabIndex = ref.watch(tabIndexProvider);
-    final detectedCount = ref.watch(detectedMediaProvider).length;
+    final activeTabId = ref.watch(activeTabIdProvider);
+    final detectedMap = ref.watch(detectedMediaProvider);
+    final detectedCount = activeTabId != null
+        ? (detectedMap[activeTabId]?.length ?? 0)
+        : detectedMap.values.fold<int>(0, (sum, items) => sum + items.length);
 
     final downloads = ref.watch(downloadsListProvider);
     final activeDownloads = downloads
@@ -577,7 +596,7 @@ class _MainShellState extends ConsumerState<MainShell>
                       sourceUrl: task.url,
                       mediaType: task.mediaType,
                     );
-                    if (!context.mounted) return;
+                    if (!mounted) return;
                     if (file == null) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -590,7 +609,7 @@ class _MainShellState extends ConsumerState<MainShell>
                     _completedTasksQueue.clear();
                     await Navigator.push(
                       context,
-                      MaterialPageRoute(
+                      MaterialPageRoute<void>(
                         builder: (context) => PlayerScreen(
                           filePath: file.path,
                           title: task.title,
@@ -609,7 +628,7 @@ class _MainShellState extends ConsumerState<MainShell>
                     sourceUrl: task.url,
                     mediaType: task.mediaType,
                   );
-                  if (!context.mounted) return;
+                  if (!mounted) return;
                   if (file == null) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(l10n.downloadsShareFileMissing)),
@@ -636,8 +655,9 @@ class _MainShellState extends ConsumerState<MainShell>
                       final file = File(task.filePath!);
                       if (await file.exists()) {
                         final pinConfigured = await VaultService.hasPin();
+                        if (!mounted) return;
                         if (pinConfigured) {
-                          showDialog(
+                          await showDialog<void>(
                             context: context,
                             builder: (ctx) => AlertDialog(
                               title: Text(
@@ -669,6 +689,7 @@ class _MainShellState extends ConsumerState<MainShell>
                             ),
                           );
                         } else {
+                          if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text(l10n.vaultPinSetupRequired)),
                           );
@@ -769,10 +790,12 @@ class _MainShellState extends ConsumerState<MainShell>
       }
       await ref.read(fileMutationCoordinatorProvider).moveToVault(file);
       ref.read(downloadLibraryRevisionProvider.notifier).markChanged();
+      if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.vaultMoveSuccess)));
     } catch (e) {
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.fileMoveFailed)),
       );

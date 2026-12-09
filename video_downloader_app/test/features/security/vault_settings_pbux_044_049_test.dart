@@ -43,7 +43,7 @@ void main() {
     await VaultService.initializePin('1234');
     final saving = Completer<void>();
     final persisted = Completer<bool>();
-    security.failedAttemptsSaverOverride = (_, __) {
+    security.failedAttemptsSaverOverride = (_, _) {
       saving.complete();
       return persisted.future;
     };

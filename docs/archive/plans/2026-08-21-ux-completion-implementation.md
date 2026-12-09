@@ -94,15 +94,17 @@ Keep one completion observer, show the success result first and use one policy
 source for intervals and caps. Exclude detection, permissions, recovery,
 completion feedback and Vault from interstitial eligibility.
 
-### Task 7: Enforce the three-hour rewarded state
+### Task 7: Enforce the one-task rewarded pass
 
 **Files:**
 - Modify: `video_downloader_app/lib/services/feature_gate.dart`
 - Modify: `video_downloader_app/lib/features/settings/providers/subscription_provider.dart`
 - Modify: `video_downloader_app/lib/services/ad_service.dart`
 
-Persist expiry, restore it after process restart, and unlock only ad-free, 4K
-and batch download. Do not alter download thread count.
+Persist at most one earned pass, reserve it durably for the selected task,
+refund it if task creation fails, and repair interrupted reservations after
+restart. The pass grants that task Pro quality and speed only; it does not grant
+global ad-free or batch access.
 
 ## Phase 4 — Download and Files ownership
 
@@ -163,4 +165,3 @@ Replace custom tap targets with standard controls where practical, add semantic
 labels and selected states, enforce 48×48 targets and use color-scheme tokens.
 Run localization generation and `dart analyze lib/`. Defer the complete test
 suite and device matrix until the owner starts the final test phase.
-

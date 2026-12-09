@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:video_downloader_app/features/downloads/providers/downloads_prov
 import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
 import 'package:video_downloader_app/features/settings/settings_screen.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/main.dart' show registerBundledFontLicenses;
 import 'package:video_downloader_app/services/browser_cache_service.dart';
 import 'package:video_downloader_app/services/browser_cookie_service.dart';
 import 'package:video_downloader_app/services/battery_optimization_service.dart';
@@ -1154,4 +1156,13 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  test('bundled font OFL licenses are registered in LicenseRegistry', () async {
+    registerBundledFontLicenses();
+    final packages = <String>{};
+    await for (final entry in LicenseRegistry.licenses) {
+      packages.addAll(entry.packages);
+    }
+    expect(packages, containsAll(['Inter', 'JetBrains Mono', 'Sora']));
+  });
 }

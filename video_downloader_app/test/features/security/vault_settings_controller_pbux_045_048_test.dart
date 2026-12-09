@@ -147,7 +147,7 @@ void main() {
       security.biometricVerifierOverride = () async => VaultBiometricVerification.authenticated;
       final started = Completer<void>();
       final persist = Completer<bool>();
-      security.failedAttemptsSaverOverride = (_, __) {
+      security.failedAttemptsSaverOverride = (_, _) {
         started.complete();
         return persist.future;
       };

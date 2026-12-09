@@ -52,12 +52,15 @@ void main() {
       }
     });
 
-    test('persistentNotificationEnabledProvider initial state is true', () {
+    test('persistentNotificationEnabledProvider initial state is true', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
       final state = container.read(persistentNotificationEnabledProvider);
       expect(state, isTrue);
+      await container
+          .read(persistentNotificationEnabledProvider.notifier)
+          .whenLoaded;
     });
 
     test('analytics consent changes only after the service succeeds', () async {
@@ -100,6 +103,7 @@ void main() {
       final notifier = container.read(
         persistentNotificationEnabledProvider.notifier,
       );
+      await notifier.whenLoaded;
       await notifier.toggle(false);
 
       expect(container.read(persistentNotificationEnabledProvider), isFalse);
@@ -113,19 +117,16 @@ void main() {
           persistentNotificationEnabledProvider.notifier,
         );
 
+        await firstNotifier.whenLoaded;
         await Future<void>.sync(() => firstNotifier.toggle(false));
         firstContainer.dispose();
 
         final secondContainer = ProviderContainer();
         addTearDown(secondContainer.dispose);
         secondContainer.read(persistentNotificationEnabledProvider);
-
-        for (var attempt = 0; attempt < 20; attempt++) {
-          if (!secondContainer.read(persistentNotificationEnabledProvider)) {
-            break;
-          }
-          await Future<void>.delayed(Duration.zero);
-        }
+        await secondContainer
+            .read(persistentNotificationEnabledProvider.notifier)
+            .whenLoaded;
 
         expect(
           secondContainer.read(persistentNotificationEnabledProvider),

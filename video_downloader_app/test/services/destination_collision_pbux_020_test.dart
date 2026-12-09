@@ -496,7 +496,7 @@ void main() {
           loadExternalDirectory: () async => null,
           loadDocumentsDirectory: () async => restoreDir,
           loadPublicDirectory: (_) async => restoreDir,
-          publishPublicFile: (file, _) async => file,
+          publishPublicFile: (File file, _) async => file,
         );
         VaultService.testHookBeforeInstallPublication = (_, _) {
           throw const FileSystemException('Injected publication failure');

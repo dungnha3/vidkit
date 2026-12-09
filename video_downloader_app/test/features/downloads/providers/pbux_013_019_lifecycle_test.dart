@@ -77,7 +77,7 @@ class _Engine extends MultiThreadDownloadEngine {
     required String savePath,
     required int maxThreads,
     Map<String, String>? headers,
-    required Function(DownloadEngineStatus) onProgress,
+    required void Function(DownloadEngineStatus) onProgress,
   }) async {
     startCalls++;
     progressCallbacks.add(onProgress);
@@ -106,7 +106,7 @@ class _Store extends DownloadFileStore {
         loadExternalDirectory: () async => null,
         loadDocumentsDirectory: () async => root,
         loadPublicDirectory: (_) async => root,
-        publishPublicFile: (file, _) async => file,
+        publishPublicFile: (File file, _) async => file,
       );
 
   final Directory root;

@@ -68,7 +68,7 @@ class FakeVaultScreen extends StatelessWidget {
               ),
               onTap: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(
+                  MaterialPageRoute<void>(
                     builder: (_) => PlayerScreen(
                       filePath: file.videoUrl,
                       title: file.title,

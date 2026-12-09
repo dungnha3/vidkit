@@ -18,7 +18,7 @@ class SuggestionService {
     final url = 'https://suggestqueries.google.com/complete/search?client=firefox&q=${Uri.encodeComponent(query)}';
 
     try {
-      final response = await _dio.get(url);
+      final response = await _dio.get<dynamic>(url);
       if (response.statusCode == 200) {
         dynamic data;
         if (response.data is String) {
@@ -29,7 +29,7 @@ class SuggestionService {
         }
         if (data is List && data.length > 1 && data[1] is List) {
           // The suggestions are in the second element of the root array.
-          return List<String>.from(data[1]);
+          return List<String>.from(data[1] as Iterable<dynamic>);
         }
       }
       return [];

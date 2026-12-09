@@ -17,7 +17,6 @@ class DownloadTaskRecordCodec {
       'title': task.title,
       'progress': task.progress.value,
       'status': task.status.value.name,
-      'native_task_id': task.nativeTaskId,
       'file_path': task.filePath,
       'error_message': task.errorMessage,
       'http_headers': task.httpHeaders == null
@@ -31,6 +30,7 @@ class DownloadTaskRecordCodec {
       'pending_output_path': task.pendingOutputPath,
       'publication_id': task.publicationId,
       'publication_path': task.publicationPath,
+      'total_bytes': task.totalBytes.value,
       'created_at': createdAt,
     };
   }
@@ -53,13 +53,13 @@ class DownloadTaskRecordCodec {
       title: record['title']! as String,
       progress: (record['progress']! as num).toDouble(),
       status: status,
-      nativeTaskId: record['native_task_id'] as String?,
       filePath: record['file_path'] as String?,
       errorMessage: record['error_message'] as String?,
       httpHeaders: _decodeHeaders(record['http_headers'] as String?),
       mediaType: mediaType,
       audioBitrate: record['audio_bitrate'] as String? ?? '128k',
       hasOneVideoProAccess: (record['one_video_pro_access'] as int? ?? 0) == 1,
+      totalBytes: (record['total_bytes'] as num?)?.toInt() ?? 0,
       recoveryPhase: recoveryPhase,
       pendingOutputPath: record['pending_output_path'] as String?,
       publicationId: record['publication_id'] as String?,
@@ -95,9 +95,8 @@ class DownloadTaskRecordCodec {
 class DownloadDao {
   static const _dbName = 'downloads.db';
   static const _table = 'downloads';
-  DownloadDao({DatabaseFactory? databaseFactoryOverride, String? databasePath})
-    : _databaseFactoryOverride = databaseFactoryOverride,
-      _databasePath = databasePath ?? _dbName;
+  DownloadDao({this._databaseFactoryOverride, String? databasePath})
+    : _databasePath = databasePath ?? _dbName;
 
   final DatabaseFactory? _databaseFactoryOverride;
   final String _databasePath;
@@ -108,8 +107,8 @@ class DownloadDao {
     _db ??= await factory.openDatabase(
       _databasePath,
       options: OpenDatabaseOptions(
-        version: 6,
-        onCreate: (db, version) => _createV6(db),
+        version: 7,
+        onCreate: (db, version) => _createV7(db),
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
             // Add new columns introduced in v2
@@ -162,13 +161,18 @@ class DownloadDao {
               "UPDATE $_table SET media_type = 'audio' WHERE is_audio_only = 1",
             );
           }
+          if (oldVersion < 7) {
+            await db.execute(
+              'ALTER TABLE $_table ADD COLUMN total_bytes INTEGER NOT NULL DEFAULT 0',
+            );
+          }
         },
       ),
     );
     return _db!;
   }
 
-  static Future<void> _createV6(Database db) async {
+  static Future<void> _createV7(Database db) async {
     await db.execute('''
       CREATE TABLE $_table (
         id TEXT PRIMARY KEY,
@@ -188,6 +192,7 @@ class DownloadDao {
         pending_output_path TEXT,
         publication_id TEXT,
         publication_path TEXT,
+        total_bytes INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL
       )
     ''');
@@ -209,7 +214,6 @@ class DownloadDao {
       {
         'progress': task.progress.value,
         'status': (statusOverride ?? task.status.value).name,
-        'native_task_id': task.nativeTaskId,
         'file_path': task.filePath,
         'error_message': task.errorMessage,
         'recovery_phase': task.recoveryPhase.name,
@@ -218,6 +222,7 @@ class DownloadDao {
         'publication_path': task.publicationPath,
         'is_audio_only': task.isAudioOnly ? 1 : 0,
         'media_type': task.mediaType.name,
+        'total_bytes': task.totalBytes.value,
       },
       where: 'id = ?',
       whereArgs: [task.id],
@@ -243,13 +248,11 @@ class DownloadDao {
     String id,
     double progress,
     String status, {
-    String? nativeTaskId,
     String? filePath,
     String? errorMessage,
   }) async {
     final db = await _database;
     final values = <String, Object?>{'progress': progress, 'status': status};
-    if (nativeTaskId != null) values['native_task_id'] = nativeTaskId;
     if (filePath != null) values['file_path'] = filePath;
     if (errorMessage != null) values['error_message'] = errorMessage;
     await db.update(_table, values, where: 'id = ?', whereArgs: [id]);
@@ -293,16 +296,9 @@ class DownloadDao {
     return rows.map(DownloadTaskRecordCodec.fromRecord).toList();
   }
 
-  /// Find task by its flutter_downloader native task ID.
-  Future<DownloadTask?> getByNativeTaskId(String nativeTaskId) async {
-    final db = await _database;
-    final rows = await db.query(
-      _table,
-      where: 'native_task_id = ?',
-      whereArgs: [nativeTaskId],
-      limit: 1,
-    );
-    if (rows.isEmpty) return null;
-    return DownloadTaskRecordCodec.fromRecord(rows.first);
+  Future<void> close() async {
+    final db = _db;
+    _db = null;
+    if (db != null) await db.close();
   }
 }

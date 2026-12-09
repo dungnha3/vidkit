@@ -1,4 +1,4 @@
-name: Release Workflow (VGV Standard)
+﻿name: Release Workflow (VGV Standard)
 
 on:
   push:
@@ -18,27 +18,33 @@ jobs:
       contents: write
 
     steps:
-      - name: 📚 Git Checkout
+      - name: Git Checkout
         uses: actions/checkout@v4
 
-      - name: ☕ Setup Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: ${{ env.JAVA_VERSION }}
           cache: 'gradle'
 
-      - name: 🐦 Setup Flutter
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          flutter-version: '3.44.6'
           cache: true
 
-      - name: 📦 Install Dependencies
+      - name: Install Dependencies
         run: flutter pub get
         working-directory: ./video_downloader_app
 
-      - name: 🔐 Configure production signing
+      - name: Static Checks & Tests
+        run: |
+          dart analyze lib/ test/
+          flutter test --no-pub
+        working-directory: ./video_downloader_app
+
+      - name: Configure production signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -49,10 +55,9 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release.keystore
           printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$ANDROID_STORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" > key.properties
-          printf 'ENVIRONMENT=production\n' > ../.env
         working-directory: ./video_downloader_app/android
 
-      - name: 🛠️ Build APK (Release)
+      - name: Build APK (Release + Obfuscated)
         env:
           ADMOB_BANNER_AD_UNIT_ID_ANDROID: ${{ secrets.ADMOB_BANNER_AD_UNIT_ID_ANDROID }}
           ADMOB_INTERSTITIAL_AD_UNIT_ID_ANDROID: ${{ secrets.ADMOB_INTERSTITIAL_AD_UNIT_ID_ANDROID }}
@@ -60,6 +65,8 @@ jobs:
           REVENUECAT_API_KEY_ANDROID: ${{ secrets.REVENUECAT_API_KEY_ANDROID }}
         run: >-
           flutter build apk --release
+          --obfuscate
+          --split-debug-info=build/app/outputs/symbols
           --dart-define=ENVIRONMENT=production
           --dart-define=ADMOB_BANNER_AD_UNIT_ID_ANDROID=$ADMOB_BANNER_AD_UNIT_ID_ANDROID
           --dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID_ANDROID=$ADMOB_INTERSTITIAL_AD_UNIT_ID_ANDROID
@@ -67,7 +74,7 @@ jobs:
           --dart-define=REVENUECAT_API_KEY_ANDROID=$REVENUECAT_API_KEY_ANDROID
         working-directory: ./video_downloader_app
 
-      - name: 🛠️ Build App Bundle (Release)
+      - name: Build App Bundle (Release + Obfuscated)
         env:
           ADMOB_BANNER_AD_UNIT_ID_ANDROID: ${{ secrets.ADMOB_BANNER_AD_UNIT_ID_ANDROID }}
           ADMOB_INTERSTITIAL_AD_UNIT_ID_ANDROID: ${{ secrets.ADMOB_INTERSTITIAL_AD_UNIT_ID_ANDROID }}
@@ -75,6 +82,8 @@ jobs:
           REVENUECAT_API_KEY_ANDROID: ${{ secrets.REVENUECAT_API_KEY_ANDROID }}
         run: >-
           flutter build appbundle --release
+          --obfuscate
+          --split-debug-info=build/app/outputs/symbols
           --dart-define=ENVIRONMENT=production
           --dart-define=ADMOB_BANNER_AD_UNIT_ID_ANDROID=$ADMOB_BANNER_AD_UNIT_ID_ANDROID
           --dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID_ANDROID=$ADMOB_INTERSTITIAL_AD_UNIT_ID_ANDROID
@@ -82,29 +91,39 @@ jobs:
           --dart-define=REVENUECAT_API_KEY_ANDROID=$REVENUECAT_API_KEY_ANDROID
         working-directory: ./video_downloader_app
 
-      - name: 🔎 Verify release certificate
+      - name: Verify Release Certificate, Billing SDK & 16 KB Alignment
         env:
           ANDROID_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
         run: |
           test -n "$ANDROID_CERT_SHA256"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -name zipalign -type f | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > signer.txt
           grep -F "Signer #1 certificate SHA-256 digest: $ANDROID_CERT_SHA256" signer.txt
+          "$ZIPALIGN" -c -P 16 -v 4 build/app/outputs/flutter-apk/app-release.apk
+          cd android && ./gradlew :app:dependencies --configuration releaseRuntimeClasspath | grep -E "com\.android\.billingclient:billing:(8\.|9\.)"
         working-directory: ./video_downloader_app
 
-      - name: 🚀 Create GitHub Release
+      - name: Upload Dart Debug Symbols (Private Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-symbols-${{ github.ref_name }}
+          path: video_downloader_app/build/app/outputs/symbols
+          retention-days: 90
+
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: Release ${{ github.ref_name }}
           body: |
-            ## Video Downloader - ${{ github.ref_name }}
-            
-            ### 🎉 App Release Artifacts
-            - **APK Release:** Direct installation file for Android devices.
+            ## VidKit - ${{ github.ref_name }}
+
+            ### App Release Artifacts
+            - **APK Release:** Signed, R8-shrunk, obfuscated APK for direct Android verification.
             - **AAB Bundle:** Production bundle for Google Play Console deployment.
 
             ---
-            *Automated build by GitHub Actions CI/CD Pipeline (VGV Standard).*
+            *Automated build by GitHub Actions CI/CD Pipeline.*
           files: |
             video_downloader_app/build/app/outputs/flutter-apk/app-release.apk
             video_downloader_app/build/app/outputs/bundle/release/app-release.aab

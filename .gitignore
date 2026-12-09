@@ -63,3 +63,11 @@ coverage/
 
 # === Code Review Graph Database ===
 .code-review-graph/
+
+# === Temp & Local Envs ===
+venv/
+temp_edge/
+.superpowers/
+.codex/
+playwright_tests/test-results/
+playwright_tests/playwright-report/

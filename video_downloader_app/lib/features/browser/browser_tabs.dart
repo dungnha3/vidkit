@@ -53,29 +53,40 @@ class BrowserAddressBarView extends StatelessWidget {
             IconButton(
               padding: const EdgeInsets.all(12),
               tooltip: l10n.browserBackAction,
-                icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF6B7690), size: 22),
+              icon: Icon(
+                Icons.arrow_back_ios_new,
+                color: colors.onSurfaceVariant,
+                size: 22,
+              ),
               onPressed: onBack,
             ),
           Expanded(
             child: Container(
-              height: 40,
+              constraints: const BoxConstraints(minHeight: 44),
               decoration: BoxDecoration(
                 color: Theme.of(context).scaffoldBackgroundColor,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: colors.outlineVariant),
               ),
               child: Row(
                 children: [
                   const SizedBox(width: 12),
                   Icon(
                     !isStartPage ? Icons.shield : Icons.search,
-                    color: !isStartPage ? const Color(0xFF17A673) : const Color(0xFF9AA4BD),
+                    color: !isStartPage
+                        ? VidKitColors.success
+                        : colors.onSurfaceVariant,
                     size: 16,
                   ),
                   if (isAdBlockActiveForPage && blockedCount > 0 && !isStartPage) ...[
                     const SizedBox(width: 4),
                     Text(
                       '$blockedCount',
-                      style: const TextStyle(color: Color(0xFF17A673), fontSize: 11, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: VidKitColors.success,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                   const SizedBox(width: 8),
@@ -90,11 +101,17 @@ class BrowserAddressBarView extends StatelessWidget {
                               controller: urlController,
                               autofocus: true,
                               maxLines: 1,
-                              style: const TextStyle(color: Color(0xFF111827), fontSize: 14),
+                              style: TextStyle(
+                                color: colors.onSurface,
+                                fontSize: 14,
+                              ),
                               onChanged: onUrlChanged,
                               decoration: InputDecoration(
                                 hintText: l10n.browserSearchHint,
-                                hintStyle: const TextStyle(color: Color(0xFF9AA4BD), fontSize: 14),
+                                hintStyle: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                  fontSize: 14,
+                                ),
                                 border: InputBorder.none,
                                 focusedBorder: InputBorder.none,
                                 enabledBorder: InputBorder.none,
@@ -108,17 +125,26 @@ class BrowserAddressBarView extends StatelessWidget {
                               onEditingComplete: onEditingComplete,
                             )
                           : InkWell(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(22),
                               onTap: onAddressTap,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  isStartPage ? l10n.browserSearchHint : displayTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: isStartPage ? const Color(0xFF9AA4BD) : const Color(0xFF111827),
-                                    fontSize: 14,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    isStartPage
+                                        ? l10n.browserSearchHint
+                                        : displayTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isStartPage
+                                          ? colors.onSurfaceVariant
+                                          : colors.onSurface,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -127,9 +153,19 @@ class BrowserAddressBarView extends StatelessWidget {
                   ),
                   if (urlController.text.isNotEmpty)
                     IconButton(
+                      key: const ValueKey('browser-address-clear'),
+                      tooltip:
+                          MaterialLocalizations.of(context).deleteButtonTooltip,
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                      icon: const Icon(Icons.close, color: Color(0xFF9AA4BD), size: 16),
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      icon: Icon(
+                        Icons.close,
+                        color: colors.onSurfaceVariant,
+                        size: 18,
+                      ),
                       onPressed: () {
                         urlController.clear();
                         onUrlChanged('');
@@ -137,12 +173,15 @@ class BrowserAddressBarView extends StatelessWidget {
                       },
                     ),
                   if (isLoading)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
                       child: SizedBox(
                         width: 14,
                         height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2F6BFF)),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.primary,
+                        ),
                       ),
                     ),
                 ],
@@ -155,21 +194,25 @@ class BrowserAddressBarView extends StatelessWidget {
             icon: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF6B7690), width: 1.5),
+                border: Border.all(color: colors.onSurfaceVariant, width: 1.5),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
                 '$tabCount',
-                style: const TextStyle(color: Color(0xFF6B7690), fontSize: 11, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: colors.onSurfaceVariant,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
             tooltip: l10n.browserOpenTabsAction(tabCount),
-              onPressed: onShowTabs,
+            onPressed: onShowTabs,
           ),
           IconButton(
             padding: const EdgeInsets.all(12),
             tooltip: l10n.browserMenuAction,
-              icon: const Icon(Icons.menu, color: Color(0xFF6B7690), size: 24),
+            icon: Icon(Icons.menu, color: colors.onSurfaceVariant, size: 24),
             onPressed: onShowMenu,
           ),
         ],
@@ -1297,6 +1340,8 @@ class BrowserQuickLinksSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final links = [
       (
         name: 'Facebook',
@@ -1364,13 +1409,13 @@ class BrowserQuickLinksSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          "Quick links", // Hardcoded or l10n.browserQuickLinksTitle
-          style: const TextStyle(
+          l10n.browserQuickLinksTitle,
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 20,
             fontWeight: FontWeight.bold,
             letterSpacing: -0.5,
-            color: Color(0xFF111827),
+            color: colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 16),
@@ -1423,11 +1468,11 @@ class BrowserQuickLinksSection extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF111827),
+                        color: colorScheme.onSurface,
                         height: 1.1,
                       ),
                     ),
@@ -1868,13 +1913,19 @@ class BrowserTabStripView extends StatelessWidget {
 }
 
 class DetectedMediaDownloadButton extends StatelessWidget {
-  const DetectedMediaDownloadButton({required this.onPressed, super.key});
+  const DetectedMediaDownloadButton({
+    required this.onPressed,
+    this.count = 1,
+    super.key,
+  });
 
   final VoidCallback onPressed;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     final label = AppLocalizations.of(context)!.browserDetectedMediaAction;
+    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 24, right: 8),
       child: Semantics(
@@ -1884,15 +1935,45 @@ class DetectedMediaDownloadButton extends StatelessWidget {
         child: FloatingActionButton(
           onPressed: onPressed,
           tooltip: label,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          child: ClipOval(
-            child: SvgPicture.asset(
-              'assets/icon.svg',
-              width: 56,
-              height: 56,
-              fit: BoxFit.cover,
-            ),
+          backgroundColor: colors.primary,
+          foregroundColor: colors.onPrimary,
+          elevation: 4,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              const Icon(Icons.download_rounded, size: 28),
+              if (count > 0)
+                Positioned(
+                  top: -10,
+                  right: -12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.error,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: colors.surface, width: 1.5),
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 20,
+                      minHeight: 20,
+                    ),
+                    child: Center(
+                      child: Text(
+                        count > 99 ? '99+' : '$count',
+                        style: TextStyle(
+                          color: colors.onError,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -2206,9 +2287,7 @@ class BrowserScreen extends ConsumerStatefulWidget {
 }
 
 class _BrowserScreenState extends ConsumerState<BrowserScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late TabController _tabController;
-  ProviderSubscription<List<TabInstance>>? _tabsSubscription;
+    with WidgetsBindingObserver {
   ProviderSubscription<SubscriptionState>? _subscriptionSubscription;
   BannerAd? _bannerAd;
   bool _isBannerAdLoaded = false;
@@ -2226,30 +2305,6 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _tabController = TabController(
-      length: ref.read(tabsProvider).length,
-      vsync: this,
-    );
-    _tabsSubscription = ref.listenManual<List<TabInstance>>(tabsProvider, (
-      previous,
-      next,
-    ) {
-      if (!mounted || next.length == _tabController.length) return;
-      final previousController = _tabController;
-      final nextIndex = next.isEmpty
-          ? 0
-          : previousController.index < next.length
-          ? previousController.index
-          : next.length - 1;
-      setState(() {
-        _tabController = TabController(
-          length: next.length,
-          initialIndex: nextIndex,
-          vsync: this,
-        );
-      });
-      previousController.dispose();
-    });
 
     _adService = ref.read(adServiceProvider);
     _adService.addAdAuthorizationListener(_handleAdAuthorizationChanged);
@@ -2329,11 +2384,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   void dispose() {
     _batchScanGeneration++;
     WidgetsBinding.instance.removeObserver(this);
-    _tabsSubscription?.close();
     _subscriptionSubscription?.close();
     _adService.removeAdAuthorizationListener(_handleAdAuthorizationChanged);
     _releaseBannerAd(notify: false);
-    _tabController.dispose();
     _urlController.dispose();
     _debounceTimer?.cancel();
     super.dispose();
@@ -2455,7 +2508,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
           // Unused variables removed for clean FAB design
 
           return detectedMedia.isNotEmpty
-              ? DetectedMediaDownloadButton(onPressed: _showDownloadOptions)
+              ? DetectedMediaDownloadButton(
+                  count: detectedMedia.length,
+                  onPressed: _showDownloadOptions,
+                )
               : const SizedBox.shrink();
         },
       ),
@@ -2507,6 +2563,15 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
                 extentOffset: _urlController.text.length,
               );
             });
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || !_isEditingUrl || _urlController.text.isEmpty) {
+                return;
+              }
+              _urlController.selection = TextSelection(
+                baseOffset: 0,
+                extentOffset: _urlController.text.length,
+              );
+            });
             _fetchSuggestions(_urlController.text);
           },
           onUrlChanged: _onUrlChanged,
@@ -2521,7 +2586,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   }
 
   void _showTabManager() {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -2695,18 +2760,23 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     if (input.isEmpty) return 'https://www.google.com';
     if (input == 'about:blank') return 'about:blank';
 
-    // Check if it's a URL
-    if (input.contains('.') &&
-        !input.contains(' ') &&
-        (input.startsWith('http') ||
-            input.contains('.com') ||
-            input.contains('.net') ||
-            input.contains('.org') ||
-            input.contains('.vn'))) {
-      if (!input.startsWith('http')) {
-        return 'https://$input';
-      }
+    final lower = input.toLowerCase();
+    if (lower.startsWith('http://')) {
+      return 'https://${input.substring(7)}';
+    }
+    if (lower.startsWith('https://') ||
+        lower.contains('://') ||
+        lower.startsWith('javascript:') ||
+        lower.startsWith('data:') ||
+        lower.startsWith('file:')) {
       return input;
+    }
+
+    if (!input.contains(' ') &&
+        RegExp(
+          r'^(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,63}(?:[:/?#].*)?$',
+        ).hasMatch(input)) {
+      return 'https://$input';
     }
 
     // Otherwise search on Google
@@ -2752,7 +2822,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
         : ref.read(detectedMediaProvider)[activeTabId] ?? const <String>[];
     final currentUrl = activeTab?.url ?? '';
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -2846,9 +2916,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
       return;
     }
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF151B2C),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       builder: (_) => BatchDownloadSheet(
         items: items,
@@ -3007,7 +3077,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
       replayHeaders: replayHeaders,
     );
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -3031,8 +3101,18 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     final activeTabId = ref.read(activeTabIdProvider);
     if (activeTabId == null) return;
     final tabs = ref.read(tabsProvider);
-    final activeTab = tabs.firstWhere((tab) => tab.id == activeTabId);
+    final activeTab = tabs.where((tab) => tab.id == activeTabId).firstOrNull;
+    if (activeTab == null) return;
     final l10n = AppLocalizations.of(context)!;
+    final currentUrl = activeTab.url.trim();
+    if (currentUrl.isEmpty ||
+        currentUrl == 'about:blank' ||
+        currentUrl == 'homepage') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.browserStartPageBookmarkBlocked)),
+      );
+      return;
+    }
 
     final result = await showModalBottomSheet<BookmarkAddResult>(
       context: context,
@@ -3095,7 +3175,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   }
 
   void _showMainMenu() {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -3134,7 +3214,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   }
 
   void _showUserGuide() {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -3153,7 +3233,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   void _showLegalMenu() {
     final legalService = LegalComplianceService.instance;
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

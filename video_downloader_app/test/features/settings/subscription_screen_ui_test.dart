@@ -13,7 +13,7 @@ import 'package:video_downloader_app/theme/app_theme.dart';
 
 class _FixedSubscriptionNotifier extends SubscriptionNotifier {
   @override
-  SubscriptionState build() => const SubscriptionState();
+  SubscriptionState build() => const SubscriptionState(isEntitlementLoaded: true);
 }
 
 class _PackagePurchaseService extends Mock implements PurchaseService {

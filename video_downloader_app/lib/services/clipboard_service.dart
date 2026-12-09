@@ -1,77 +1,23 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class ClipboardService {
-  ClipboardService._();
-
+  /// Returns plain-text clipboard content, or null if unavailable.
   static Future<String?> getClipboardText() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    return data?.text;
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      return data?.text;
+    } catch (e) {
+      debugPrint('Failed to read clipboard: $e');
+      return null;
+    }
   }
 
+  /// Checks whether [text] is a valid HTTP or HTTPS URL.
   static bool hasVideoUrl(String text) {
     final uri = Uri.tryParse(text.trim());
-    return uri != null && uri.host.isNotEmpty;
-  }
-
-  static Future<void> showDownloadPrompt(BuildContext context, String url) async {
-    await showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF151B2C),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.link, color: Theme.of(context).colorScheme.primary, size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    'Video link detected!',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: Color(0xFFF9FAFB),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                url,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF3B30),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    Navigator.pushNamed(context, '/paste-download', arguments: url);
-                  },
-                  child: const Text('Download this video', style: TextStyle(fontWeight: FontWeight.w600)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
   }
 }

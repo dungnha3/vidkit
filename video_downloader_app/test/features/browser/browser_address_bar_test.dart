@@ -48,7 +48,6 @@ void main() {
       ),
     );
 
-    tester.allWidgets.whereType<Semantics>().forEach((w) => print('Semantics found: '));
     expect(find.text('Enter URL or search...'), findsOneWidget);
     expect(find.bySemanticsLabel('Address and search'), findsOneWidget);
     expect(find.byTooltip('Open 0 tabs'), findsOneWidget);

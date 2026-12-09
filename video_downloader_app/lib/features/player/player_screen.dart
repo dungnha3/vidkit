@@ -49,7 +49,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   late Player _player;
   VideoController? _controller;
   static const _pipChannel = MethodChannel(
-    'com.example.video_downloader_app/pip',
+    'com.nltdstudio.vidkit/pip',
   );
 
   // Gesture state
@@ -530,7 +530,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         child: Stack(
           children: [
             widget.videoSurface ??
-                Video(controller: _controller!, controls: NoVideoControls),
+                Video(controller: _controller!, controls: null),
 
             // Custom Figma Controls Overlay
             AnimatedOpacity(
@@ -766,8 +766,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                       var progress =
                                           position.inMilliseconds /
                                           duration.inMilliseconds;
-                                      if (progress.isNaN || progress.isInfinite)
+                                      if (progress.isNaN || progress.isInfinite) {
                                         progress = 0;
+                                      }
 
                                       final maxMilliseconds =
                                           duration.inMilliseconds > 0

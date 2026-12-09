@@ -19,10 +19,10 @@ void main() {
       loadExternalDirectory: () async => root,
       loadDocumentsDirectory: () async => root,
       loadPublicDirectory: (_) async => root,
-      publishPublicFile: (file, _) async => file,
-      preparePublication: (file, _) async =>
+      publishPublicFile: (File file, _) async => file,
+      preparePublication: (File file, _) async =>
           PreparedDownloadPublication(id: 'pub-1', path: destination.path),
-      commitPublication: (file, prepared) async {
+      commitPublication: (File file, PreparedDownloadPublication prepared) async {
         committed = true;
         await file.copy(prepared.path);
         await file.delete();

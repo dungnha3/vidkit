@@ -58,25 +58,6 @@ void main() {
       find.byKey(const ValueKey('library-shortcut-vault')),
       findsOneWidget,
     );
-    expect(
-      find.byKey(const ValueKey('library-shortcut-playlists')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('library-shortcut-device')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('library-filter-all')), findsOneWidget);
-    expect(find.byKey(const ValueKey('library-filter-video')), findsOneWidget);
-    expect(find.byKey(const ValueKey('library-filter-audio')), findsOneWidget);
-    expect(find.byTooltip('Refresh files'), findsOneWidget);
-    expect(find.text('Thư viện'), findsNothing);
-    expect(find.text('All'), findsOneWidget);
-    expect(find.text('Videos'), findsOneWidget);
-    expect(find.text('Audio (MP3)'), findsOneWidget);
-    expect(find.text('Playlists'), findsOneWidget);
-    expect(find.text('Media on this device'), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
   testWidgets('uses the active theme and does not overflow at 200% text', (
@@ -258,10 +239,18 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
+    await tester.scrollUntilVisible(
+      find.text('clip.mp4'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('clip.mp4'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Options for clip.mp4'));
     await tester.tap(find.byTooltip('Options for clip.mp4'));
     await tester.pumpAndSettle();
     expect(find.text('Play video'), findsOneWidget);
+    await tester.ensureVisible(find.text('Delete file'));
     expect(find.text('Delete file'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

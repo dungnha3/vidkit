@@ -95,8 +95,6 @@ void main() {
     );
     await pumpLoad(tester);
 
-    await tester.tap(find.byKey(const ValueKey('library-filter-button')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('library-filter-audio')));
     await tester.pump();
 

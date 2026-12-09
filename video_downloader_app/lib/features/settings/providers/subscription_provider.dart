@@ -118,6 +118,37 @@ final subscriptionProvider =
       SubscriptionNotifier.new,
     );
 
+/// Returns whether [entitlement] reflects an active recurring subscription.
+///
+/// Google Play subscriptions with base plans appear in
+/// `customerInfo.activeSubscriptions` as `<productId>:<basePlanId>`, whereas
+/// legacy Android or App Store entries use `<productId>`.
+bool hasActiveRecurringSubscriptionForEntitlement(
+  CustomerInfo customerInfo,
+  EntitlementInfo? entitlement,
+) {
+  final productIdentifier = entitlement?.productIdentifier;
+  if (entitlement?.isActive != true ||
+      productIdentifier == null ||
+      productIdentifier.isEmpty ||
+      entitlement?.periodType == PeriodType.prepaid) {
+    return false;
+  }
+
+  final planIdentifier = entitlement?.productPlanIdentifier;
+  if (planIdentifier != null && planIdentifier.isNotEmpty) {
+    final compositeIdentifier = '$productIdentifier:$planIdentifier';
+    return customerInfo.activeSubscriptions.any(
+      (id) => id == compositeIdentifier || id == productIdentifier,
+    );
+  }
+
+  final playPlanPrefix = '$productIdentifier:';
+  return customerInfo.activeSubscriptions.any(
+    (id) => id == productIdentifier || id.startsWith(playPlanPrefix),
+  );
+}
+
 class SubscriptionNotifier extends Notifier<SubscriptionState> {
   static const String _storageKey = 'subscription_state_v2';
   Future<void>? _initialization;
@@ -145,11 +176,10 @@ class SubscriptionNotifier extends Notifier<SubscriptionState> {
     final entitlement = customerInfo.entitlements.active['pro_access'];
     final isPro = entitlement?.isActive ?? false;
     final productIdentifier = entitlement?.productIdentifier;
-    final isRecurring =
-        isPro &&
-        productIdentifier != null &&
-        entitlement?.periodType != PeriodType.prepaid &&
-        customerInfo.activeSubscriptions.contains(productIdentifier);
+    final isRecurring = hasActiveRecurringSubscriptionForEntitlement(
+      customerInfo,
+      entitlement,
+    );
     final isLifetime =
         isPro &&
         !isRecurring &&

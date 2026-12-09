@@ -117,9 +117,9 @@ class LocalePreferenceNotifier
     );
     final operation = _writeTail.then<void>(
       (_) => _save(epoch, locale, previous),
-      onError: (_, __) => _save(epoch, locale, previous),
+      onError: (_, _) => _save(epoch, locale, previous),
     );
-    _writeTail = operation.then<void>((_) {}, onError: (_, __) {});
+    _writeTail = operation.then<void>((_) {}, onError: (_, _) {});
     return operation;
   }
 

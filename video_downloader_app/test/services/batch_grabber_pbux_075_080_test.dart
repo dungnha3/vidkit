@@ -30,7 +30,7 @@ void main() {
   });
 
   test('valid empty and fully filtered scans return empty', () {
-    expect(BatchGrabber.parseResults([]), isEmpty);
+    expect(BatchGrabber.parseResults(<dynamic>[]), isEmpty);
     expect(
       BatchGrabber.parseResults([
         {'url': 'blob:https://example.com/id', 'type': 'video'},

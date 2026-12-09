@@ -1,4 +1,6 @@
-﻿import 'package:video_downloader_app/services/notification_service.dart';
+﻿import 'package:video_downloader_app/core/providers/locale_provider.dart';
+import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/services/notification_service.dart';
 import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
 import 'dart:async';
 import 'dart:io';
@@ -134,7 +136,6 @@ class DownloadTask {
     double progress = 0,
     DownloadStatus status = DownloadStatus.queued,
     String speed = '0 KB/s',
-    this.nativeTaskId,
     this.filePath,
     this.errorMessage,
     Map<String, String>? httpHeaders,
@@ -169,7 +170,6 @@ class DownloadTask {
   final ValueNotifier<int> totalBytes;
 
   // Resume support fields (persisted to DownloadDao)
-  String? nativeTaskId; // flutter_downloader task ID
   String? filePath; // local saved path (set on completion)
   String? errorMessage;
   Map<String, String>? httpHeaders;
@@ -203,6 +203,9 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   DownloadDao get _dao => ref.read(downloadDaoProvider);
   NotificationService get _notifications =>
       ref.read(notificationServiceProvider);
+  AppLocalizations get _l10n => lookupAppLocalizations(
+    ref.mounted ? ref.read(localeProvider) : const Locale('en'),
+  );
 
   static const int _maxConcurrentDownloads = 3;
   
@@ -217,11 +220,18 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   final Set<String> _startOperations = {};
   int _connectivityGeneration = 0;
   Future<void>? _restoration;
+  Future<void> _foregroundServiceChain = Future<void>.value();
   Future<void> get whenRestored => _restoration ?? Future<void>.value();
+
+  @visibleForTesting
+  Future<void> get whenForegroundSynced => _foregroundServiceChain;
 
   @override
   List<DownloadTask> build() {
     ref.listen<bool>(persistentNotificationEnabledProvider, (previous, next) {
+      if (previous != next) _updateNotification();
+    });
+    ref.listen<Locale>(localeProvider, (previous, next) {
       if (previous != next) _updateNotification();
     });
     ref.listen<AsyncValue<bool>>(wifiOnlyDownloadProvider, (previous, next) {
@@ -231,11 +241,18 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       });
     }, fireImmediately: true);
 
+    if (!kIsWeb) {
+      FlutterForegroundTask.addTaskDataCallback(_handleForegroundTaskData);
+    }
+
     _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
       _handleConnectivityChanged,
     );
     _lifecycleListener = AppLifecycleListener(onResume: _refreshConnectivity);
     ref.onDispose(() {
+      if (!kIsWeb) {
+        FlutterForegroundTask.removeTaskDataCallback(_handleForegroundTaskData);
+      }
       _connectivitySubscription?.cancel();
       _lifecycleListener?.dispose();
     });
@@ -245,6 +262,90 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       _restoration = _loadFromDb();
     }
     return [];
+  }
+
+  void _handleForegroundTaskData(Object data) {
+    if (data is Map && data['type'] == 'foreground_timeout') {
+      unawaited(pauseAll());
+      _enqueueForegroundOp(() async {
+        try {
+          if (await FlutterForegroundTask.isRunningService) {
+            await FlutterForegroundTask.stopService();
+          }
+        } catch (_) {}
+      });
+    }
+  }
+
+  @visibleForTesting
+  Future<void> handleForegroundTaskDataForTesting(Object data) async {
+    if (data is Map && data['type'] == 'foreground_timeout') {
+      await pauseAll();
+      await _foregroundServiceChain;
+    }
+  }
+
+  bool _hasActiveForegroundWork() {
+    return state.any((task) {
+      final status = task.status.value;
+      return status == DownloadStatus.running ||
+          status == DownloadStatus.starting ||
+          status == DownloadStatus.converting ||
+          status == DownloadStatus.publishing ||
+          status == DownloadStatus.deleting ||
+          (status == DownloadStatus.queued &&
+              (_wifiOnlyEnabled != true || _isOnWifi == true));
+    });
+  }
+
+  Future<void> _enqueueForegroundOp(Future<void> Function() action) {
+    final next = _foregroundServiceChain
+        .then((_) => action())
+        .catchError((_) {});
+    _foregroundServiceChain = next;
+    return next;
+  }
+
+  Future<void> _ensureForegroundServiceStarted(
+    DownloadTask task,
+    int generation,
+  ) {
+    if (kIsWeb) return Future<void>.value();
+    return _enqueueForegroundOp(() async {
+      if (!ref.mounted || !_ownsStart(task, generation)) return;
+      try {
+        final isRunning = await FlutterForegroundTask.isRunningService;
+        if (!ref.mounted || !_ownsStart(task, generation)) return;
+        if (!isRunning) {
+          await FlutterForegroundTask.startService(
+            notificationTitle: _l10n.downloadsNotificationDownloadingTitle,
+            notificationText: task.title,
+            callback: startCallback,
+          );
+        } else {
+          await FlutterForegroundTask.updateService(
+            notificationTitle: _l10n.downloadsNotificationDownloadingTitle,
+            notificationText: task.title,
+          );
+        }
+      } catch (error) {
+        debugPrint('Foreground service start/update failed: $error');
+      }
+    });
+  }
+
+  void _syncForegroundServiceStopIfIdle() {
+    if (kIsWeb || _hasActiveForegroundWork()) return;
+    _enqueueForegroundOp(() async {
+      if (!ref.mounted || _hasActiveForegroundWork()) return;
+      try {
+        final isRunning = await FlutterForegroundTask.isRunningService;
+        if (!isRunning || !ref.mounted || _hasActiveForegroundWork()) return;
+        await FlutterForegroundTask.stopService();
+      } catch (error) {
+        debugPrint('Foreground service stop failed: $error');
+      }
+    });
   }
 
   // ==========================================
@@ -266,6 +367,19 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     if (!ref.mounted) return;
     state = dbTasks;
     if (dbTasks.isEmpty) return;
+
+    for (final task in dbTasks) {
+      if (task.status.value == DownloadStatus.completed &&
+          task.totalBytes.value <= 0 &&
+          task.filePath != null) {
+        try {
+          final file = File(task.filePath!);
+          if (await file.exists()) {
+            task.totalBytes.value = await file.length();
+          }
+        } catch (_) {}
+      }
+    }
 
     final deletedDuringRecovery = <String>{};
     for (final task in dbTasks) {
@@ -386,7 +500,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
         final status = t.status.value;
         if (status == DownloadStatus.converting ||
             status == DownloadStatus.publishing) {
-          return '${t.title} (Đang xử lý)';
+          return _l10n.downloadsNotificationProcessing(t.title);
         }
         final progress = t.progress.value.clamp(0, 100).round();
         return '${t.title} ($progress%)';
@@ -397,6 +511,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
         ),
       );
     }
+    _syncForegroundServiceStopIfIdle();
   }
 
   void _ignoreNotificationFailure(Future<void> operation) {
@@ -407,6 +522,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     if (_wifiOnlyEnabled == null) return;
     if (_wifiOnlyEnabled! && _isOnWifi != true) {
       _markQueuedTasksWaitingForWifi();
+      _syncForegroundServiceStopIfIdle();
       return;
     }
 
@@ -423,6 +539,10 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     final queued = state
         .where((t) => t.status.value == DownloadStatus.queued)
         .toList();
+    if (queued.isEmpty) {
+      _syncForegroundServiceStopIfIdle();
+      return;
+    }
     final toStart = _maxConcurrentDownloads - running;
 
     for (var i = 0; i < toStart && i < queued.length; i++) {
@@ -497,7 +617,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     for (final task in state) {
       if (task.status.value == DownloadStatus.queued) {
         task.isWaitingForWifi = true;
-        task.speed.value = 'Chờ Wi‑Fi';
+        task.speed.value = _l10n.downloadsWaitingWifi;
       }
     }
   }
@@ -512,9 +632,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       if (await downloadFileStore.requiresLegacyWritePermission()) {
         final permission = await Permission.storage.request();
         if (!permission.isGranted) {
-          throw const FileSystemException(
-            'Cần quyền lưu trữ để lưu tệp vào thư mục công khai',
-          );
+          throw FileSystemException(_l10n.downloadsStoragePermissionRequired);
         }
       }
       if (!_ownsStart(task, generation)) return;
@@ -536,29 +654,12 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       );
 
       // Gọi Engine mới tải đa luồng
+      await _ensureForegroundServiceStarted(task, generation);
 
-      if (!await FlutterForegroundTask.isRunningService) {
-        try {
-          await FlutterForegroundTask.startService(
-            notificationTitle: 'Đang tải xuống video',
-            notificationText: task.url.split('/').last,
-            callback: startCallback,
-          );
-        } catch (error) {
-          debugPrint('Foreground service failed to start: $error');
-        }
-      } else {
-        try {
-          await FlutterForegroundTask.updateService(
-            notificationTitle: 'Đang tải xuống video',
-            notificationText: task.url.split('/').last,
-          );
-        } catch (error) {
-          debugPrint('Foreground service update failed: $error');
-        }
+      if (!_ownsStart(task, generation)) {
+        _syncForegroundServiceStopIfIdle();
+        return;
       }
-
-      if (!_ownsStart(task, generation)) return;
 
       unawaited(
         _engine
@@ -569,29 +670,32 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
               maxThreads: maxThreads,
               headers: task.httpHeaders,
               onProgress: (status) {
-                if (!ref.mounted || _generationFor(task.id) != generation)
+                if (!ref.mounted || _generationFor(task.id) != generation) {
                   return;
+                }
 
                 if (status.isFailed) {
                   task.status.value = DownloadStatus.failed;
-                  task.errorMessage = status.error ?? 'Gián đoạn kết nối mạng';
-                  task.speed.value = 'Gián đoạn - Bấm thử lại';
+                  task.errorMessage =
+                      status.error ?? _l10n.downloadsNetworkInterrupted;
+                  task.speed.value = _l10n.downloadsInterruptedTapRetry;
                   _persistBestEffort(task);
                   if (ref.read(persistentNotificationEnabledProvider)) {
                     _ignoreNotificationFailure(
                       _notifications.showCompletionNotification(
-                        'Tải xuống bị gián đoạn',
-                        'Tệp "${task.title}" chưa hoàn tất. Bấm để thử lại.',
+                        _l10n.downloadsNotificationInterruptedTitle,
+                        _l10n.downloadsNotificationInterruptedBody(task.title),
                       ),
                     );
                   }
+                  _updateNotification();
                   _processQueue();
                 } else if (status.isCompleted) {
                   unawaited(
-                    _handleDownloadCompletion(task).catchError((error) async {
+                    _handleDownloadCompletion(task).catchError((Object error) async {
                       await _failCompletedFile(
                         task,
-                        'Không thể hoàn tất tải xuống: $error',
+                        _l10n.downloadsCompletionError('$error'),
                       );
                     }),
                   );
@@ -601,39 +705,45 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
                   task.bytesReceived.value = status.bytesReceived;
                   task.totalBytes.value = status.totalBytes;
 
-                  // Format UI tốc độ
-                  if (status.boostSpeed.isNotEmpty) {
-                    task.speed.value =
-                        '${status.baseSpeed} ${status.boostSpeed} • ${status.eta}';
-                  } else {
-                    task.speed.value = '${status.baseSpeed} • ${status.eta}';
-                  }
+                  // Format UI speed
+                  final speedPrefix = status.boostSpeed.isNotEmpty
+                      ? '${status.baseSpeed} ${status.boostSpeed}'
+                      : status.baseSpeed;
+                  task.speed.value = status.isMerging
+                      ? _l10n.downloadsPublishing
+                      : status.eta.isNotEmpty
+                      ? '$speedPrefix • ${status.eta}'
+                      : speedPrefix;
 
                   _persistBestEffort(task);
                   _updateNotification();
                 }
               },
             )
-            .catchError((error) async {
+            .catchError((Object error) async {
               if (!ref.mounted || _generationFor(task.id) != generation) return;
-              await _failCompletedFile(task, 'Tải xuống bị gián đoạn: $error');
+              await _failCompletedFile(
+                task,
+                _l10n.downloadsInterruptedError('$error'),
+              );
             }),
       );
     } catch (e) {
-      debugPrint('DownloadEngine: failed to start ${task.url}: $e');
+      debugPrint('DownloadEngine: failed to start task ${task.id}: $e');
       if (!ref.mounted || _generationFor(task.id) != generation) return;
       task.status.value = DownloadStatus.failed;
       task.errorMessage = e.toString();
       try {
         await _persistTask(task);
       } catch (_) {}
+      _updateNotification();
       _processQueue();
     }
   }
 
   Future<void> _handleDownloadCompletion(DownloadTask task) async {
     if (task.filePath == null) {
-      await _failCompletedFile(task, 'Không tìm thấy tệp đã tải xuống');
+      await _failCompletedFile(task, _l10n.downloadsFileNotFoundError);
       return;
     }
     if (task.recoveryPhase == DownloadRecoveryPhase.none &&
@@ -644,14 +754,14 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       task.recoveryPhase = DownloadRecoveryPhase.converting;
       task.pendingOutputPath = outputPath;
       task.status.value = DownloadStatus.converting;
-      task.speed.value = 'Đang chuyển đổi sang MP3...';
+      task.speed.value = _l10n.downloadsConverting;
       _updateNotification();
       try {
         await _persistTask(task);
       } catch (error) {
         await _failCompletedFile(
           task,
-          'Không thể lưu trạng thái chuyển đổi: $error',
+          _l10n.downloadsPersistConversionError('$error'),
         );
         return;
       }
@@ -663,7 +773,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
         onProgress: (percent) {
           if (!ref.mounted) return;
           task.progress.value = percent.toDouble();
-          task.speed.value = 'Đang chuyển đổi sang MP3 ($percent%)...';
+          task.speed.value = _l10n.downloadsConvertingProgress(percent);
           _persistBestEffort(task);
         },
       );
@@ -671,7 +781,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       if (newPath == null) {
         await _failCompletedFile(
           task,
-          'Không thể chuyển đổi tệp tải xuống sang MP3',
+          _l10n.downloadsConversionFailed,
         );
         return;
       }
@@ -686,8 +796,9 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
         task.recoveryPhase = DownloadRecoveryPhase.converting;
         task.pendingOutputPath = outputPath;
         task.status.value = DownloadStatus.failed;
-        task.errorMessage = 'Không thể lưu trạng thái chuyển đổi: $error';
+        task.errorMessage = _l10n.downloadsPersistConversionError('$error');
         _persistBestEffort(task);
+        _processQueue();
         return;
       }
       task.status.value = DownloadStatus.publishing;
@@ -710,9 +821,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   }) async {
     final sourcePath = task.filePath;
     if (sourcePath == null) {
-      final error = const FileSystemException(
-        'Không tìm thấy tệp đã tải xuống',
-      );
+      final error = FileSystemException(_l10n.downloadsFileNotFoundError);
       await _failCompletedFile(task, error.toString());
       return DownloadActionResult.failure(error);
     }
@@ -725,7 +834,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       } catch (error) {
         await _failCompletedFile(
           task,
-          'Không thể lưu trạng thái xuất bản: $error',
+          _l10n.downloadsPersistPublishError('$error'),
         );
         return DownloadActionResult.failure(error);
       }
@@ -758,7 +867,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       } catch (error) {
         await _failCompletedFile(
           task,
-          'Không thể kiểm tra tệp đã xuất bản: $error',
+          _l10n.downloadsVerifyFileError('$error'),
         );
         return DownloadActionResult.failure(error);
       }
@@ -783,7 +892,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
         task.recoveryPhase = DownloadRecoveryPhase.readyToPublish;
         await _failCompletedFile(
           task,
-          'Không thể chuẩn bị nơi lưu tệp: $error',
+          _l10n.downloadsPrepareDestinationError('$error'),
         );
         return DownloadActionResult.failure(error);
       }
@@ -845,7 +954,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
         } catch (persistError) {
           await _failCompletedFile(
             task,
-            'Không thể lưu trạng thái xuất bản lại: $persistError',
+            _l10n.downloadsPersistPublishError('$persistError'),
           );
           return DownloadActionResult.failure(persistError);
         }
@@ -856,7 +965,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       }
       await _failCompletedFile(
         task,
-        'Không thể lưu tệp vào bộ nhớ thiết bị: $error',
+        _l10n.downloadsSaveToDeviceError('$error'),
       );
       return DownloadActionResult.failure(error);
     }
@@ -868,6 +977,16 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     final previousPublicationId = task.publicationId;
     final previousPublicationPath = task.publicationPath;
     final previousHttpHeaders = task.httpHeaders;
+    if (task.filePath != null &&
+        (task.totalBytes.value <= 0 ||
+            task.mediaType == DownloadMediaType.audio)) {
+      try {
+        final completedFile = File(task.filePath!);
+        if (await completedFile.exists()) {
+          task.totalBytes.value = await completedFile.length();
+        }
+      } catch (_) {}
+    }
     task.progress.value = 100;
     task.bytesReceived.value = task.totalBytes.value;
     task.recoveryPhase = DownloadRecoveryPhase.none;
@@ -890,17 +1009,18 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       task.publicationPath = previousPublicationPath;
       task.httpHeaders = previousHttpHeaders;
       task.status.value = DownloadStatus.failed;
-      task.errorMessage = 'Không thể lưu trạng thái hoàn tất: $error';
+      task.errorMessage = _l10n.downloadsPersistCompleteError('$error');
       _persistBestEffort(task);
+      _processQueue();
       return DownloadActionResult.failure(error);
     }
 
     task.status.value = DownloadStatus.completed;
-    task.speed.value = 'Đã hoàn tất';
+    task.speed.value = _l10n.downloadsCompleted;
     if (ref.read(persistentNotificationEnabledProvider)) {
       _ignoreNotificationFailure(
         _notifications.showCompletionNotification(
-          'Hoàn tất tải xuống',
+          _l10n.downloadsNotificationCompletedTitle,
           task.title,
         ),
       );
@@ -960,7 +1080,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
         } catch (error) {
           await _failCompletedFile(
             task,
-            'Không thể khôi phục chuyển đổi: $error',
+            _l10n.downloadsRecoverConversionError('$error'),
           );
           return DownloadActionResult.failure(error);
         }
@@ -980,7 +1100,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
   Future<void> _failCompletedFile(DownloadTask task, String message) async {
     task.status.value = DownloadStatus.failed;
     task.errorMessage = message;
-    task.speed.value = 'Lưu tệp thất bại - Bấm thử lại';
+    task.speed.value = _l10n.downloadsSaveFailedTapRetry;
     try {
       await _persistTask(task, statusOverride: DownloadStatus.failed);
     } catch (_) {
@@ -991,7 +1111,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     if (ref.read(persistentNotificationEnabledProvider)) {
       _ignoreNotificationFailure(
         _notifications.showCompletionNotification(
-          'Không thể lưu tệp tải xuống',
+          _l10n.downloadsNotificationSaveFailedTitle,
           task.title,
         ),
       );
@@ -1031,7 +1151,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     if (ref.read(persistentNotificationEnabledProvider)) {
       _ignoreNotificationFailure(
         _notifications.showCompletionNotification(
-          'Hoàn tất tải xuống',
+          _l10n.downloadsNotificationCompletedTitle,
           task.title,
         ),
       );
@@ -1069,7 +1189,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
       _engine.cancel(id);
       await _engine.waitForSettlement(id);
       task.status.value = DownloadStatus.paused;
-      task.speed.value = 'Đã tạm dừng';
+      task.speed.value = _l10n.downloadsPaused;
       _updateNotification();
       _processQueue();
       return const DownloadActionResult.success();
@@ -1090,8 +1210,10 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     }
     final priorStatus = task.status.value;
     final priorError = task.errorMessage;
+    final priorSpeed = task.speed.value;
     try {
       task.errorMessage = null;
+      task.speed.value = _l10n.downloadsWaiting;
       await _persistTask(task, statusOverride: DownloadStatus.queued);
       task.status.value = DownloadStatus.queued;
       _processQueue();
@@ -1099,6 +1221,7 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     } catch (error) {
       task.status.value = priorStatus;
       task.errorMessage = priorError;
+      task.speed.value = priorSpeed;
       return DownloadActionResult.failure(error);
     }
   }
@@ -1169,8 +1292,9 @@ class DownloadsListNotifier extends Notifier<List<DownloadTask>> {
     } catch (error) {
       task.recoveryPhase = DownloadRecoveryPhase.deleting;
       task.status.value = DownloadStatus.failed;
-      task.errorMessage = 'Không thể hủy tải xuống: $error';
+      task.errorMessage = _l10n.downloadsDiscardError('$error');
       _persistBestEffort(task);
+      _processQueue();
       return DownloadActionResult.failure(error);
     }
   }
@@ -1321,7 +1445,14 @@ class MyTaskHandler extends TaskHandler {
   void onRepeatEvent(DateTime timestamp) {}
 
   @override
-  Future<void> onDestroy(DateTime timestamp, bool isServiceKill) async {}
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
+    if (isTimeout) {
+      FlutterForegroundTask.sendDataToMain({'type': 'foreground_timeout'});
+      try {
+        await FlutterForegroundTask.stopService();
+      } catch (_) {}
+    }
+  }
 
   @override
   void onReceiveData(Object data) {}

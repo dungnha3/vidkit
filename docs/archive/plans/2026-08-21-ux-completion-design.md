@@ -39,10 +39,11 @@ Rename, Move to Vault and Delete, with secondary actions under More.
 
 ## Monetization
 
-There is no tab limit. A rewarded ad unlocks three hours without ads plus 4K and
-batch download. It does not increase download thread count. Pro can enable
-multi-thread download, described only as increased download speed whose result
-depends on the server and network; no fixed multiplier is advertised.
+There is no tab limit. A rewarded claim grants Pro quality and multi-thread
+speed to exactly one persisted download task; ads and batch download remain
+locked. Persistent Pro can enable multi-thread download, described only as
+increased download speed whose result depends on the server and network; no
+fixed multiplier is advertised.
 
 The paywall renders real RevenueCat packages and localized prices, lists only
 implemented benefits and preserves the exact gated action. On successful
@@ -100,4 +101,3 @@ state their exact scope and require confirmation when they cannot be undone.
   losing context.
 - All supported locales show complete, uncorrupted copy.
 - The primary flows remain operable with screen readers and 200% text scaling.
-

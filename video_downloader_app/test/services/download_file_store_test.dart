@@ -72,10 +72,10 @@ void main() {
         loadCustomDirectory: () async => null,
         loadExternalDirectory: () async => root,
         loadDocumentsDirectory: () async => root,
-        loadPublicDirectory: (isAudioOnly) async => Directory(
+        loadPublicDirectory: (bool isAudioOnly) async => Directory(
           '${root.path}${Platform.pathSeparator}${isAudioOnly ? 'Music' : 'Movies'}${Platform.pathSeparator}VidKit',
         ),
-        publishPublicFile: (file, isAudioOnly) async {
+        publishPublicFile: (File file, bool isAudioOnly) async {
           publishedKinds.add(isAudioOnly);
           return File(
             '${root.path}${Platform.pathSeparator}${isAudioOnly ? 'Music' : 'Movies'}${Platform.pathSeparator}VidKit${Platform.pathSeparator}${file.uri.pathSegments.last}',
@@ -126,7 +126,7 @@ void main() {
         loadExternalDirectory: () async => root,
         loadDocumentsDirectory: () async => root,
         loadPublicDirectory: (_) async => root,
-        publishPublicFile: (file, _) async {
+        publishPublicFile: (File file, _) async {
           publishWasCalled = true;
           return file;
         },
@@ -155,7 +155,7 @@ void main() {
           loadExternalDirectory: () async => root,
           loadDocumentsDirectory: () async => root,
           loadPublicDirectory: (_) async => root,
-          publishPublicFile: (file, _) async => file,
+          publishPublicFile: (File file, _) async => file,
         );
 
         final prepared = await store.preparePublication(
@@ -198,7 +198,7 @@ void main() {
           loadExternalDirectory: () async => root,
           loadDocumentsDirectory: () async => root,
           loadPublicDirectory: (_) async => root,
-          publishPublicFile: (file, _) async => file,
+          publishPublicFile: (File file, _) async => file,
           publicationStateWriter: (reservation, state) async {
             if (state == 'published') {
               throw const FileSystemException('journal full');
@@ -312,7 +312,7 @@ void main() {
           if (type == DownloadMediaType.image) return pictures;
           return Directory('${root.path}${Platform.pathSeparator}${type.name}');
         },
-        publishPublicFile: (file, type) async => file,
+        publishPublicFile: (File file, DownloadMediaType type) async => file,
       );
 
       expect(

@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_downloader_app/features/downloads/providers/download_settings_provider.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
@@ -31,6 +33,21 @@ class _Dao extends DownloadDao {
   Future<void> insert(DownloadTask task) async {}
 
   @override
+  Future<void> update(
+    String id,
+    double progress,
+    String status, {
+    String? filePath,
+    String? errorMessage,
+  }) async {}
+
+  @override
+  Future<void> persistTaskLifecycle(
+    DownloadTask task, {
+    DownloadStatus? statusOverride,
+  }) async {}
+
+  @override
   Future<void> delete(String id) async {}
 }
 
@@ -47,6 +64,9 @@ class _Notifications implements NotificationService {
 
   @override
   Future<void> cancelPersistentNotification() async => cancelCalls++;
+
+  @override
+  Future<void> showCompletionNotification(String title, String body) async {}
 
   @override
   Future<bool> areNotificationsAllowed() async => true;
@@ -99,11 +119,19 @@ void main() {
   late _Connectivity connectivity;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     connectivity = _Connectivity();
     ConnectivityPlatform.instance = connectivity;
   });
 
-  tearDown(() => connectivity.close());
+  tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('flutter_foreground_task/methods'),
+          null,
+        );
+    await connectivity.close();
+  });
 
   test('persistent notification describes active task truthfully', () async {
     final notifications = _Notifications();
@@ -182,5 +210,137 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(notifications.activeDownloads, isNull);
     expect(notifications.cancelCalls, 1);
+  });
+
+  test('stops foreground service when active downloads drop to zero', () async {
+    var running = true;
+    var stopCalls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('flutter_foreground_task/methods'),
+          (call) async {
+            switch (call.method) {
+              case 'isRunningService':
+                return running;
+              case 'stopService':
+                stopCalls++;
+                running = false;
+                return true;
+              default:
+                return null;
+            }
+          },
+        );
+
+    final notifications = _Notifications();
+    final container = _container(notifications);
+    addTearDown(container.dispose);
+    final notifier = container.read(downloadsListProvider.notifier);
+    await notifier.whenRestored;
+
+    final task = DownloadTask(
+      id: 'active-1',
+      url: 'https://example.com/a.mp4',
+      title: 'A',
+      status: DownloadStatus.running,
+    );
+    // ignore: invalid_use_of_protected_member
+    notifier.state = [task];
+    notifier.markComplete('active-1');
+    await notifier.whenForegroundSynced;
+
+    expect(stopCalls, 1);
+    expect(running, isFalse);
+  });
+
+  test('skips foreground stop if a new active task starts concurrently', () async {
+    final isRunningGate = Completer<bool>();
+    var stopCalls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('flutter_foreground_task/methods'),
+          (call) async {
+            switch (call.method) {
+              case 'isRunningService':
+                return isRunningGate.future;
+              case 'stopService':
+                stopCalls++;
+                return true;
+              default:
+                return null;
+            }
+          },
+        );
+
+    final notifications = _Notifications();
+    final container = _container(notifications);
+    addTearDown(container.dispose);
+    final notifier = container.read(downloadsListProvider.notifier);
+    await notifier.whenRestored;
+
+    // Trigger stop check while state is idle.
+    notifier.updateNotificationForTesting();
+    await Future<void>.delayed(Duration.zero);
+
+    // Concurrently inject a newly running task before isRunningService settles.
+    // ignore: invalid_use_of_protected_member
+    notifier.state = [
+      DownloadTask(
+        id: 'concurrent-1',
+        url: 'https://example.com/c.mp4',
+        title: 'Concurrent',
+        status: DownloadStatus.running,
+      ),
+    ];
+    isRunningGate.complete(true);
+    await notifier.whenForegroundSynced;
+
+    expect(stopCalls, 0);
+  });
+
+  test('MyTaskHandler timeout stops service and pauses active tasks cleanly', () async {
+    var running = true;
+    var stopCalls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('flutter_foreground_task/methods'),
+          (call) async {
+            switch (call.method) {
+              case 'isRunningService':
+                return running;
+              case 'stopService':
+                stopCalls++;
+                running = false;
+                return true;
+              default:
+                return null;
+            }
+          },
+        );
+
+    final handler = MyTaskHandler();
+    await handler.onDestroy(DateTime.now(), true);
+    expect(stopCalls, 1);
+
+    final notifications = _Notifications();
+    final container = _container(notifications);
+    addTearDown(container.dispose);
+    final notifier = container.read(downloadsListProvider.notifier);
+    await notifier.whenRestored;
+
+    final task = DownloadTask(
+      id: 'timeout-1',
+      url: 'https://example.com/t.mp4',
+      title: 'Long Download',
+      status: DownloadStatus.running,
+    );
+    // ignore: invalid_use_of_protected_member
+    notifier.state = [task];
+
+    await notifier.handleForegroundTaskDataForTesting({
+      'type': 'foreground_timeout',
+    });
+
+    expect(task.status.value, DownloadStatus.paused);
   });
 }

@@ -567,7 +567,7 @@ class VaultSecurityService {
     try {
       // This would use platform channels to set FLAG_SECURE on Android
       // For iOS, this is handled differently
-      const platform = MethodChannel('com.videodowload.app/security');
+      const platform = MethodChannel('com.nltdstudio.vidkit/security');
       await platform.invokeMethod('enableSecureMode');
       debugPrint('🛡️ Screenshot blocking enabled');
     } catch (e) {
@@ -578,7 +578,7 @@ class VaultSecurityService {
   /// Disable screenshot blocking (call when leaving vault screen)
   Future<void> disableScreenshotBlocking() async {
     try {
-      const platform = MethodChannel('com.videodowload.app/security');
+      const platform = MethodChannel('com.nltdstudio.vidkit/security');
       await platform.invokeMethod('disableSecureMode');
       debugPrint('Screenshot blocking disabled');
     } catch (e) {

@@ -60,7 +60,7 @@ class _SplashScreenWidgetState extends ConsumerState<SplashScreenWidget>
     final isOnboardingCompleted = onboardingState.value ?? false;
     _isNavigating = true;
     Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
+      PageRouteBuilder<void>(
         pageBuilder: (context, animation, secondaryAnimation) =>
             isOnboardingCompleted ? const MainShell() : const OnboardingScreen(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {

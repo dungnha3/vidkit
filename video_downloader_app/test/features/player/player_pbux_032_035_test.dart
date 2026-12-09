@@ -357,7 +357,7 @@ void main() {
       await videoParams.close();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-            const MethodChannel('com.example.video_downloader_app/pip'),
+            const MethodChannel('com.nltdstudio.vidkit/pip'),
             null,
           );
     });
@@ -376,7 +376,7 @@ void main() {
     ).thenAnswer((_) async {});
     when(() => player.play()).thenAnswer((_) async {});
 
-    final channel = const MethodChannel('com.example.video_downloader_app/pip');
+    final channel = const MethodChannel('com.nltdstudio.vidkit/pip');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           if (call.method == 'isPipSupported') return true;

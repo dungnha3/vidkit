@@ -62,11 +62,13 @@ class BrowserCookieService {
       // header captured earlier by the WebView in that case.
       _removeCaseInsensitive(result, 'Cookie');
       final cookieHeader = cookies
-          .where((cookie) =>
-              cookie.name.trim().isNotEmpty &&
-              !_containsNewline(cookie.name) &&
-              !_containsNewline(cookie.value))
-          .map((cookie) => '${cookie.name}=${cookie.value}')
+          .where((cookie) {
+            final value = cookie.value?.toString() ?? '';
+            return cookie.name.trim().isNotEmpty &&
+                !_containsNewline(cookie.name) &&
+                !_containsNewline(value);
+          })
+          .map((cookie) => '${cookie.name}=${cookie.value?.toString() ?? ''}')
           .join('; ');
       if (cookieHeader.isNotEmpty) {
         _putCaseInsensitive(result, 'Cookie', cookieHeader);

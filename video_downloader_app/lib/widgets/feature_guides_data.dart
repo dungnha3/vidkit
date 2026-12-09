@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
+import 'package:video_downloader_app/theme/app_theme.dart';
 
 class GuideStep {
   final int stepNumber;
@@ -166,41 +167,56 @@ class FeatureGuidesData {
 
   // --- Mockup Builders ---
   static Widget _buildBrowserMockupStep1() {
-    return _buildMockupFrame(
-      header: 'https://example.com/video',
-      body: Center(
-        child: Icon(Icons.search, size: 48, color: const Color(0xFF00B074)),
+    return Builder(
+      builder: (context) => _buildMockupFrame(
+        header: 'https://example.com/video',
+        body: Center(
+          child: Icon(
+            Icons.search,
+            size: 48,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
       ),
     );
   }
 
   static Widget _buildBrowserMockupStep3([AppLocalizations? l10n]) {
-    return _buildMockupFrame(
-      header: l10n?.browserDetectedMediaAction ?? 'Media Detected',
-      body: Stack(
-        children: [
-          Container(color: Colors.black54),
-          Positioned(
-            bottom: 16,
-            right: 16,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: const BoxDecoration(
-                color: Color(0xFF374151),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x66374151),
-                    blurRadius: 12,
-                    spreadRadius: 4,
+    return Builder(
+      builder: (context) {
+        final colors = Theme.of(context).colorScheme;
+        return _buildMockupFrame(
+          header: l10n?.browserDetectedMediaAction ?? 'Media Detected',
+          body: Stack(
+            children: [
+              ColoredBox(color: VidKitColors.navy.withValues(alpha: 0.78)),
+              Positioned(
+                bottom: 16,
+                right: 16,
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.primary.withValues(alpha: 0.35),
+                        blurRadius: 12,
+                        spreadRadius: 2,
+                      ),
+                    ],
                   ),
-                ],
+                  child: Icon(
+                    Icons.download,
+                    color: colors.onPrimary,
+                    size: 28,
+                  ),
+                ),
               ),
-              child: const Icon(Icons.download, color: Colors.white, size: 28),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -224,42 +240,58 @@ class FeatureGuidesData {
   }
 
   static Widget _buildVaultMockupStep1(AppLocalizations l10n) {
-    return _buildMockupFrame(
-      header: l10n.vaultSetupPin,
-      body: Center(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(
-            4,
-            (index) => Container(
-              margin: const EdgeInsets.all(6),
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: index < 2 ? const Color(0xFF00B074) : Colors.grey[300],
+    return Builder(
+      builder: (context) {
+        final colors = Theme.of(context).colorScheme;
+        return _buildMockupFrame(
+          header: l10n.vaultSetupPin,
+          body: Center(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                4,
+                (index) => Container(
+                  margin: const EdgeInsets.all(6),
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: index < 2
+                        ? colors.primary
+                        : colors.outlineVariant,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   static Widget _buildVaultMockupStep2(AppLocalizations l10n) {
-    return _buildMockupFrame(
-      header: l10n.vaultMoveTitle,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.lock, size: 40, color: Color(0xFF00B074)),
-            const SizedBox(height: 8),
-            Text(
-              l10n.vaultMoveTitle,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-            ),
-          ],
+    return Builder(
+      builder: (context) => _buildMockupFrame(
+        header: l10n.vaultMoveTitle,
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.lock,
+                size: 40,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.vaultMoveTitle,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -268,106 +300,151 @@ class FeatureGuidesData {
   static Widget _buildVaultMockupStep3(AppLocalizations l10n) {
     return _buildMockupFrame(
       header: l10n.vaultTitle,
-      body: Center(
+      body: const Center(
         child: Icon(
           Icons.verified_user,
           size: 52,
-          color: const Color(0xFF00B074),
+          color: VidKitColors.success,
         ),
       ),
     );
   }
 
   static Widget _buildAudioMockupStep1(AppLocalizations l10n) {
-    return _buildMockupFrame(
-      header: l10n.filesActionExtractAudio,
-      body: Center(
-        child: Icon(Icons.audiotrack, size: 48, color: const Color(0xFF00B074)),
-      ),
-    );
-  }
-
-  static Widget _buildAudioMockupStep2(AppLocalizations l10n) {
-    return _buildMockupFrame(
-      header: l10n.guideAudioBackgroundPlaybackLabel,
-      body: Center(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.skip_previous, size: 28),
-            SizedBox(width: 16),
-            Icon(Icons.pause_circle_filled, size: 40, color: Color(0xFF00B074)),
-            SizedBox(width: 16),
-            Icon(Icons.skip_next, size: 28),
-          ],
+    return Builder(
+      builder: (context) => _buildMockupFrame(
+        header: l10n.filesActionExtractAudio,
+        body: Center(
+          child: Icon(
+            Icons.audiotrack,
+            size: 48,
+            color: Theme.of(context).colorScheme.primary,
+          ),
         ),
       ),
     );
   }
 
+  static Widget _buildAudioMockupStep2(AppLocalizations l10n) {
+    return Builder(
+      builder: (context) {
+        final colors = Theme.of(context).colorScheme;
+        return _buildMockupFrame(
+          header: l10n.guideAudioBackgroundPlaybackLabel,
+          body: Center(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.skip_previous, size: 28, color: colors.onSurface),
+                const SizedBox(width: 16),
+                Icon(
+                  Icons.pause_circle_filled,
+                  size: 40,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 16),
+                Icon(Icons.skip_next, size: 28, color: colors.onSurface),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   static Widget _buildAudioMockupStep3(AppLocalizations l10n) {
-    return _buildMockupFrame(
-      header: l10n.filesPlaylists,
-      body: Center(
-        child: Icon(
-          Icons.playlist_play,
-          size: 52,
-          color: const Color(0xFF00B074),
+    return Builder(
+      builder: (context) => _buildMockupFrame(
+        header: l10n.filesPlaylists,
+        body: Center(
+          child: Icon(
+            Icons.playlist_play,
+            size: 52,
+            color: Theme.of(context).colorScheme.primary,
+          ),
         ),
       ),
     );
   }
 
   static Widget _buildClipboardMockupStep1([AppLocalizations? l10n]) {
-    return _buildMockupFrame(
-      header: l10n?.actionCopyLink ?? 'Copy Video Link',
-      body: Center(
-        child: Icon(Icons.copy, size: 44, color: const Color(0xFF00B074)),
+    return Builder(
+      builder: (context) => _buildMockupFrame(
+        header: l10n?.actionCopyLink ?? 'Copy Video Link',
+        body: Center(
+          child: Icon(
+            Icons.copy,
+            size: 44,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
       ),
     );
   }
 
   static Widget _buildClipboardMockupStep2([AppLocalizations? l10n]) {
-    return _buildMockupFrame(
-      header: l10n?.guidePasteStep2Title ?? 'Preview & Download',
-      body: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.black87,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.play_circle_fill,
-                    size: 44,
-                    color: Colors.white,
+    return Builder(
+      builder: (context) {
+        final colors = Theme.of(context).colorScheme;
+        return _buildMockupFrame(
+          header: l10n?.guidePasteStep2Title ?? 'Preview & Download',
+          body: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: VidKitColors.navy,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Center(
+                      child: Icon(
+                        Icons.play_circle_fill,
+                        size: 44,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () {},
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00B074),
+                const SizedBox(height: 8),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(UiRadius.control),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.download,
+                          color: colors.onPrimary,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          l10n?.pasteDownloadAction ?? 'DOWNLOAD',
+                          style: TextStyle(
+                            color: colors.onPrimary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                icon: const Icon(Icons.download, color: Colors.white, size: 16),
-                label: Text(
-                  l10n?.pasteDownloadAction ?? 'DOWNLOAD',
-                  style: const TextStyle(color: Colors.white, fontSize: 11),
-                ),
-              ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -375,74 +452,94 @@ class FeatureGuidesData {
     required String header,
     required Widget body,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[300]!),
-      ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.grey[200],
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(11),
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    header,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black87,
-                    ),
-                    overflow: TextOverflow.ellipsis,
+    return Builder(
+      builder: (context) {
+        final colors = Theme.of(context).colorScheme;
+        return Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: colors.outline),
+          ),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainer,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(11),
                   ),
                 ),
-                const Icon(Icons.more_vert, size: 14, color: Colors.grey),
-              ],
-            ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        header,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: colors.onSurface,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Icon(
+                      Icons.more_vert,
+                      size: 14,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(child: body),
+            ],
           ),
-          Expanded(child: body),
-        ],
-      ),
+        );
+      },
     );
   }
 
   static Widget _buildQualityOption(String label, bool isSelected) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: isSelected ? const Color(0x1900B074) : Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isSelected ? const Color(0xFF00B074) : Colors.grey[300]!,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isSelected
-                ? Icons.radio_button_checked
-                : Icons.radio_button_unchecked,
-            size: 14,
-            color: isSelected ? const Color(0xFF00B074) : Colors.grey,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+    return Builder(
+      builder: (context) {
+        final colors = Theme.of(context).colorScheme;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? colors.primaryContainer.withValues(alpha: 0.45)
+                : colors.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isSelected ? colors.primary : colors.outline,
             ),
           ),
-        ],
-      ),
+          child: Row(
+            children: [
+              Icon(
+                isSelected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                size: 14,
+                color: isSelected ? colors.primary : colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: colors.onSurface,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

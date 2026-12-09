@@ -16,8 +16,8 @@ class NoAdsButton extends ConsumerWidget {
       tooltip: AppLocalizations.of(context)!.settingsUpgradeProTitle,
       color: Theme.of(context).colorScheme.primary,
       onPressed: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (context) => const SubscriptionScreen()),
+        Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<void>(builder: (context) => const SubscriptionScreen()),
         );
       },
       icon: const Icon(Icons.workspace_premium_outlined),

@@ -5,7 +5,6 @@
   "navBrowser": "ब्राउज़र",
   "navDownloads": "डाउनलोड",
   "navFiles": "लाइब्रेरी",
-  "navVault": "वॉल्ट",
   "navSettings": "सेटिंग्स",
   "settingsHelpAboutSection": "सहायता और जानकारी",
   "settingsLanguage": "भाषा",
@@ -32,20 +31,29 @@
   "settingsThemeDark": "डार्क",
   "settingsThemeLight": "लाइट",
   "settingsThemeSystem": "सिस्टम",
-  "vaultPinPrompt": "पिन दर्ज करें",
   "vaultSetupPin": "नया पिन सेट करें",
-  "vaultConfirmPin": "पिन की पुष्टि करें",
-  "vaultWrongPin": "गलत पिन",
   "browserSearchHint": "URL दर्ज करें या खोजें...",
   "browserSearchSuggestionsEmpty": "खोजने के लिए टाइप करें…",
   "browserSuggestionAction": "{suggestion} खोजें या खोलें",
-  "@browserSuggestionAction": {"placeholders": {"suggestion": {"type": "String"}}},
+  "@browserSuggestionAction": {
+    "placeholders": {
+      "suggestion": {
+        "type": "String"
+      }
+    }
+  },
   "browserDetectedMediaAction": "पहचाना गया वीडियो डाउनलोड करें",
   "browserBackAction": "वापस",
   "browserAddressBarLabel": "पता और खोज",
   "browserOpenTabsAction": "{count, plural, other{{count} टैब खोलें}}",
   "browserRunningDownloadsLabel": "{count, plural, =1{1 डाउनलोड प्रगति पर है} other{{count} डाउनलोड प्रगति पर हैं}}",
-  "@browserRunningDownloadsLabel": {"placeholders": {"count": {"type": "int"}}},
+  "@browserRunningDownloadsLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "browserMenuAction": "ब्राउज़र मेन्यू खोलें",
   "browserHistoryAction": "इतिहास",
   "browserAddBookmarkAction": "बुकमार्क जोड़ें",
@@ -88,12 +96,24 @@
   "downloadOptionsAudioTab": "ऑडियो (MP3)",
   "browserChooseDownloadPrompt": "चुनें कि क्या डाउनलोड करना है",
   "browserDetectedVideos": "{count} वीडियो मिले",
-  "@browserDetectedVideos": {"placeholders": {"count": {"type": "int"}}},
+  "@browserDetectedVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "browserBatchGrabberTitle": "बैच डाउनलोड",
   "browserBatchGrabberSubtitle": "इस पेज के सभी मीडिया डाउनलोड करें",
   "browserUnknownSource": "अज्ञात स्रोत",
   "browserVideoFrom": "{source} का वीडियो",
-  "@browserVideoFrom": {"placeholders": {"source": {"type": "String"}}},
+  "@browserVideoFrom": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "browserChooseQualityAction": "क्वालिटी चुनें",
   "browserBatchScanning": "इस पेज पर मीडिया खोजा जा रहा है…",
   "browserAdblockTitle": "विज्ञापन अवरोधक",
@@ -104,9 +124,6 @@
   "pauseAll": "सभी को रोकें",
   "resumeAll": "सभी फिर से शुरू करें",
   "vaultTitle": "वॉल्ट",
-  "vaultLocked": "लॉक है",
-  "vaultUnlockPrompt": "अनलॉक करने के लिए पिन दर्ज करें",
-  "browserHome": "होम",
   "browserBookmarks": "बुकमार्क",
   "browserBookmarksNestedTitle": "बुकमार्क फ़ोल्डर",
   "browserCreateFolderAction": "फ़ोल्डर बनाएं",
@@ -127,19 +144,42 @@
   "browserMoved": "स्थानांतरित किया गया",
   "browserDeleteAction": "हटाएँ",
   "browserDeleteTitle": "{name} हटाएँ?",
-  "@browserDeleteTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@browserDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "browserDeleteBookmarkConfirmation": "यह बुकमार्क स्थायी रूप से हटा दिया जाएगा।",
   "browserDeleteFolderConfirmation": "यह फ़ोल्डर और इसके अंदर की सभी चीज़ें स्थायी रूप से हटा दी जाएंगी।",
   "browserDeleted": "हटा दिया गया",
   "browserBookmarksLoading": "बुकमार्क लोड हो रहे हैं",
   "browserBookmarksEmpty": "अभी कोई बुकमार्क नहीं",
-  "browserBookmarksEmptyHint": "यहाँ देखने के लिए ब्राउज़र से कोई पेज सहेजें।",
   "browserBookmarkOptions": "{title} के विकल्प",
-  "@browserBookmarkOptions": {"placeholders": {"title": {"type": "String"}}},
+  "@browserBookmarkOptions": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserOpenFolderAction": "{title} फ़ोल्डर खोलें",
-  "@browserOpenFolderAction": {"placeholders": {"title": {"type": "String"}}},
+  "@browserOpenFolderAction": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserOpenBookmarkAction": "{title} बुकमार्क खोलें",
-  "@browserOpenBookmarkAction": {"placeholders": {"title": {"type": "String"}}},
+  "@browserOpenBookmarkAction": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserHistory": "इतिहास",
   "browserHistoryClearAction": "इतिहास साफ़ करें",
   "browserHistoryClearShort": "साफ़ करें",
@@ -158,28 +198,11 @@
   "vaultDeleteFailedProtected": "फ़ाइल हटाई नहीं जा सकी और सुरक्षित बनी हुई है। फिर कोशिश करें।",
   "vaultEmpty": "वॉल्ट खाली है",
   "vaultEmptySub": "सुरक्षित वीडियो यहां दिखाई देंगे",
-  "actionRestore": "पुनर्स्थापित करें",
   "queuedTasks": "{count} कार्य कतार में हैं",
   "@queuedTasks": {
     "placeholders": {
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "vaultDecryptError": "सुरक्षित फ़ाइल प्लेबैक त्रुटि: {error}",
-  "@vaultDecryptError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "vaultRestoreError": "पुनर्स्थापना त्रुटि: {error}",
-  "@vaultRestoreError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
       }
     }
   },
@@ -209,12 +232,10 @@
   "downloadsEmptyDesc": "ब्राउज़र से आपके द्वारा डाउनलोड किए गए वीडियो यहां दिखाई देंगे और प्रबंधित किए जाएंगे।",
   "downloadsActive": "डाउनलोड हो रहा है",
   "downloadsDoneTitle": "पूरा हुआ",
-  "downloadsWaitingMax": "प्रतीक्षा कर रहा है... (अधिकतम 3 समवर्ती डाउनलोड)",
   "downloadsWaitingWifi": "Wi-Fi की प्रतीक्षा",
   "wifiOnlyDownloadTitle": "केवल Wi-Fi पर डाउनलोड करें",
   "wifiOnlyDownloadSubtitle": "Wi-Fi उपलब्ध होने पर अपने आप प्रतीक्षा करें और जारी रखें",
   "downloadsStarting": "शुरू हो रहा है...",
-  "downloadsSpeedPrefix": "गति: ",
   "downloadsFailedDetail": "त्रुटि: {error}",
   "downloadsPausedProgress": "रोका गया ({progress}%)",
   "downloadsWaiting": "प्रतीक्षा…",
@@ -270,8 +291,12 @@
   "onboardingStepProgress": "चरण {current} / {total}",
   "@onboardingStepProgress": {
     "placeholders": {
-      "current": {"type": "int"},
-      "total": {"type": "int"}
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "onboardingSkip": "छोड़ें",
@@ -279,17 +304,6 @@
   "onboardingTerms": "उपयोग की शर्तें",
   "onboardingPrivacy": "गोपनीयता नीति",
   "onboardingAgreePrompt": "आगे बढ़ने के लिए उपयोग की शर्तों से सहमत हों",
-  "onboardingStartTrial": "Pro को 3 दिन मुफ़्त आज़माएँ",
-  "onboardingContinueFree": "मुफ़्त संस्करण के साथ जारी रखें",
-  "onboardingFreeVsProTitle": "अपना प्लान चुनें",
-  "onboardingFeatureNoAds": "विज्ञापन रहित",
-  "onboardingFeature4K": "4K और HD डाउनलोड",
-  "onboardingFeatureVault": "सुरक्षित वॉल्ट",
-  "onboardingFeatureTabs": "असीमित ब्राउज़र टैब",
-  "onboardingFeatureFree": "मुफ़्त प्लान",
-  "onboardingFeaturePro": "Pro प्लान",
-  "onboardingFeatureUnlimited": "असीमित",
-  "onboardingFeatureStandard": "मानक गुणवत्ता",
   "slide1Title": "स्मार्ट वेब ब्राउज़िंग",
   "slide1Desc": "सुरक्षित बिल्ट-इन ब्राउज़र से अपनी पसंदीदा वेबसाइट खोजें और देखें।",
   "slide2Title": "वीडियो स्ट्रीम की स्वतः पहचान",
@@ -308,7 +322,9 @@
   "settingsSaveLocationChanged": "सहेजने का स्थान बदलकर किया गया: {path}",
   "@settingsSaveLocationChanged": {
     "placeholders": {
-      "path": { "type": "String" }
+      "path": {
+        "type": "String"
+      }
     }
   },
   "settingsOpenSourceLicenses": "ओपन-सोर्स लाइसेंस",
@@ -318,7 +334,6 @@
   "subscriptionBenefit4k": "4K डाउनलोड गुणवत्ता",
   "subscriptionBenefitBatchDownloads": "बैच डाउनलोड",
   "subscriptionBenefitFastDownloads": "तेज़ मल्टी-थ्रेड डाउनलोड",
-  "subscriptionBenefitUnlimitedTabs": "असीमित ब्राउज़र टैब",
   "subscriptionLoadingPackages": "प्लान लोड हो रहे हैं…",
   "subscriptionPackagesUnavailable": "अभी कोई सदस्यता प्लान उपलब्ध नहीं है।",
   "subscriptionPackagesError": "सदस्यता प्लान लोड नहीं किए जा सके।",
@@ -337,7 +352,6 @@
   "subscriptionRestoreFailed": "आपकी खरीदारी पुनर्स्थापित नहीं की जा सकी।",
   "subscriptionTerms": "उपयोग की शर्तें",
   "subscriptionPrivacy": "गोपनीयता नीति",
-  "subscriptionBillingDisclosure": "सदस्यता आपके ऐप-स्टोर खाते में रद्द किए जाने तक अपने आप नवीनीकृत होती है। रद्द करने से अगला नवीनीकरण रुकता है, लेकिन इससे अपने आप धनवापसी का अनुरोध नहीं होता।",
   "subscriptionManage": "सदस्यता प्रबंधित करें",
   "subscriptionManageFailed": "सदस्यता प्रबंधन नहीं खुल सका।",
   "subscriptionActiveRecurring": "आपकी आवर्ती सदस्यता सक्रिय है।",
@@ -351,12 +365,6 @@
   "subscriptionPeriodWeeks": "{count} सप्ताह",
   "subscriptionPeriodMonths": "{count} महीने",
   "subscriptionPeriodYears": "{count} वर्ष",
-  "subscriptionDurationWeekly": "साप्ताहिक",
-  "subscriptionDurationMonthly": "मासिक",
-  "subscriptionDurationTwoMonths": "हर 2 महीने",
-  "subscriptionDurationThreeMonths": "हर 3 महीने",
-  "subscriptionDurationSixMonths": "हर 6 महीने",
-  "subscriptionDurationYearly": "वार्षिक",
   "subscriptionDurationLifetime": "आजीवन",
   "subscriptionDurationUnknown": "सदस्यता",
   "subscriptionRewardedWatch": "विज्ञापन देखें: एक वीडियो के लिए Pro",
@@ -371,12 +379,33 @@
   "onboardingTermsConnector": " और ",
   "clipboardUnknownLink": "लिंक",
   "clipboardLinkDetected": "क्लिपबोर्ड में लिंक मिला: {domain}",
-  "@clipboardLinkDetected": {"placeholders": {"domain": {"type": "String"}}},
+  "@clipboardLinkDetected": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
   "actionOpen": "खोलें",
   "downloadCompletedSingle": "डाउनलोड पूरा हुआ: {title}",
-  "@downloadCompletedSingle": {"placeholders": {"title": {"type": "String"}}},
+  "@downloadCompletedSingle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "downloadCompletedMultiple": "डाउनलोड पूरा हुआ: {title}\nऔर {count} अन्य वीडियो",
-  "@downloadCompletedMultiple": {"placeholders": {"title": {"type": "String"}, "count": {"type": "int"}}},
+  "@downloadCompletedMultiple": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "actionPlay": "चलाएँ",
   "actionShare": "साझा करें",
   "shareSheetTitle": "फ़ाइल साझा करें",
@@ -397,10 +426,15 @@
   "vaultMoveAuthenticationTitle": "वॉल्ट में ले जाने के लिए पुष्टि करें",
   "vaultMoveSuccess": "फ़ाइल सफलतापूर्वक वॉल्ट में ले जाई गई।",
   "filesVaultMoveProgress": "{filename} को एन्क्रिप्ट करके वॉल्ट में ले जाया जा रहा है",
-  "@filesVaultMoveProgress": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesVaultMoveProgress": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "guideNext": "आगे",
   "guideDone": "पूर्ण",
-  "guideShowHelp": "यह कैसे काम करता है",
   "guideBrowseAction": "वीडियो खोजें",
   "guideBrowseTitle": "ब्राउज़ करें और डाउनलोड करें",
   "guideBrowseSubtitle": "पेज पर मीडिया पहचानें और सहेजने के लिए चुनें",
@@ -481,24 +515,54 @@
   "playlistEmptyTitle": "अभी कोई प्लेलिस्ट नहीं",
   "playlistEmptyDescription": "सेव किए गए ऑडियो और वीडियो व्यवस्थित करने के लिए एक प्लेलिस्ट बनाएं।",
   "playlistItemCount": "{count, plural, =0{कोई आइटम नहीं} =1{1 आइटम} other{{count} आइटम}}",
-  "@playlistItemCount": {"placeholders": {"count": {"type": "int"}}},
+  "@playlistItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "playlistOptionsTooltip": "{name} के विकल्प",
-  "@playlistOptionsTooltip": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistOptionsTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPlayTooltip": "प्लेलिस्ट चलाएं",
   "playlistDetailEmptyTitle": "यह प्लेलिस्ट खाली है",
   "playlistDetailEmptyDescription": "सुनना शुरू करने के लिए लाइब्रेरी से फ़ाइलें जोड़ें।",
   "playlistRemoveTooltip": "प्लेलिस्ट से {name} हटाएं",
-  "@playlistRemoveTooltip": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistRemoveTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistUnavailableTitle": "प्लेलिस्ट उपलब्ध नहीं है",
   "playlistMissingFileLabel": "{name} अब डिवाइस पर नहीं है",
-  "@playlistMissingFileLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistMissingFileLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistNoPlayableTitle": "चलाने योग्य फ़ाइलें नहीं हैं",
   "playlistNoPlayableDescription": "इस प्लेलिस्ट को चलाने से पहले डिवाइस पर मौजूद न रहने वाली फ़ाइलें हटाएँ।",
   "filesActionAddToPlaylist": "प्लेलिस्ट में जोड़ें",
   "playlistSelectTitle": "प्लेलिस्ट में जोड़ें",
   "playlistAddFilesAction": "फ़ाइलें जोड़ें",
   "playlistAddedSuccess": "{name} में जोड़ा गया",
-  "@playlistAddedSuccess": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistAddedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistLoading": "प्लेलिस्ट लोड हो रही हैं",
   "playlistLoadError": "प्लेलिस्ट लोड नहीं हो सकीं",
   "playlistLoadErrorDescription": "आपकी प्लेलिस्ट लोड नहीं हो सकीं। फिर कोशिश करें।",
@@ -527,21 +591,51 @@
   "filesFilterAudioName": "ऑडियो",
   "filesFilterVideoName": "वीडियो",
   "filesFilteredEmpty": "इस फ़िल्टर से कोई {type} फ़ाइल मेल नहीं खाती।",
-  "@filesFilteredEmpty": {"placeholders": {"type": {"type": "String"}}},
+  "@filesFilteredEmpty": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "filesShowAll": "सभी फ़ाइलें दिखाएँ",
   "filesRefresh": "फ़ाइलें रीफ़्रेश करें",
   "filesLoading": "डाउनलोड की गई फ़ाइलें लोड हो रही हैं",
   "filesFileOptions": "{filename} के विकल्प",
-  "@filesFileOptions": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesFileOptions": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesActionSheetLabel": "{filename} के लिए फ़ाइल कार्रवाइयाँ",
-  "@filesActionSheetLabel": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesActionSheetLabel": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesActionPlayVideo": "वीडियो चलाएँ",
   "filesActionPlayAudio": "ऑडियो चलाएँ",
   "filesActionExtractAudio": "ऑडियो निकालें (M4A)",
   "filesAudioExtracting": "{filename} से ऑडियो निकाला जा रहा है…",
-  "@filesAudioExtracting": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesAudioExtracting": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesAudioSaved": "ऑडियो {filename} के रूप में सहेजा गया।",
-  "@filesAudioSaved": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesAudioSaved": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesAudioFailed": "ऑडियो नहीं निकाला जा सका। फिर कोशिश करें।",
   "filesVaultSetupTitle": "सुरक्षित वॉल्ट पिन सेट करें",
   "filesVaultAccessTitle": "सुरक्षित वॉल्ट पिन दर्ज करें",
@@ -564,9 +658,21 @@
   "filesVaultDecoyPinMatchError": "डिकॉय पिन मुख्य पिन से अलग होना चाहिए।",
   "filesVaultPinCreated": "सुरक्षित वॉल्ट पिन बना दिया गया है।",
   "filesVaultLocked": "सुरक्षित वॉल्ट लॉक है। {seconds} सेकंड बाद फिर कोशिश करें।",
-  "@filesVaultLocked": {"placeholders": {"seconds": {"type": "int"}}},
+  "@filesVaultLocked": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "filesVaultWrongPin": "गलत पिन। {attempts} प्रयास बाकी हैं।",
-  "@filesVaultWrongPin": {"placeholders": {"attempts": {"type": "int"}}},
+  "@filesVaultWrongPin": {
+    "placeholders": {
+      "attempts": {
+        "type": "int"
+      }
+    }
+  },
   "filesVaultWipeTitle": "सुरक्षित वॉल्ट लॉक है",
   "filesVaultWipeAttemptsExceeded": "कई बार गलत पिन दर्ज किया गया।",
   "filesVaultWipeDescription": "आप लॉक समाप्त होने तक प्रतीक्षा कर सकते हैं, या वॉल्ट रीसेट करने के लिए सुरक्षित वॉल्ट की हर फ़ाइल और पिन स्थायी रूप से मिटा सकते हैं। इसे वापस नहीं किया जा सकता।",
@@ -582,9 +688,21 @@
   "filesRenameHint": "नया फ़ाइल नाम",
   "filesRenameAction": "नाम बदलें",
   "filesDeleteTitle": "{filename} हटाएँ?",
-  "@filesDeleteTitle": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesDeleteTitle": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesDeleteConfirmation": "इससे {filename} इस डिवाइस से हमेशा के लिए हट जाएगी।",
-  "@filesDeleteConfirmation": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesDeleteConfirmation": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "settingsClearCookiesTitle": "कुकी साफ़ करें",
   "settingsClearCookiesSubtitle": "आपको वेबसाइटों में फिर से साइन इन करना पड़ सकता है",
   "clearCookiesDialogTitle": "सभी ब्राउज़र कुकी साफ़ करें?",
@@ -611,9 +729,24 @@
   "settingsRetryFailedInProgress": "विफल डाउनलोड फिर आज़माए जा रहे हैं",
   "settingsRetryFailedNone": "फिर आज़माने के लिए कोई विफल डाउनलोड नहीं है।",
   "settingsRetryFailedSuccess": "फिर कतार में रखे गए विफल डाउनलोड: {count}।",
-  "@settingsRetryFailedSuccess": {"placeholders": {"count": {"type": "int"}}},
+  "@settingsRetryFailedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsRetryFailedPartial": "फिर कतार में रखे गए: {retried}। फिर नहीं आज़माए जा सके: {failed}।",
-  "@settingsRetryFailedPartial": {"placeholders": {"retried": {"type": "int"}, "failed": {"type": "int"}}},
+  "@settingsRetryFailedPartial": {
+    "placeholders": {
+      "retried": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "settingsRetryFailedError": "विफल डाउनलोड को फिर कतार में नहीं रखा जा सका। कृपया फिर कोशिश करें।",
   "settingsClearCompletedTitle": "पूर्ण डाउनलोड रिकॉर्ड साफ़ करें",
   "settingsClearCompletedSubtitle": "डाउनलोड की गई फ़ाइलें इस डिवाइस पर बनी रहेंगी",
@@ -623,9 +756,24 @@
   "settingsClearCompletedInProgress": "पूर्ण डाउनलोड रिकॉर्ड साफ़ किए जा रहे हैं",
   "settingsClearCompletedNone": "साफ़ करने के लिए कोई पूर्ण डाउनलोड रिकॉर्ड नहीं है।",
   "settingsClearCompletedSuccess": "साफ़ किए गए पूर्ण डाउनलोड रिकॉर्ड: {count}।",
-  "@settingsClearCompletedSuccess": {"placeholders": {"count": {"type": "int"}}},
+  "@settingsClearCompletedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsClearCompletedPartial": "साफ़ किए गए: {cleared}। साफ़ नहीं किए जा सके: {failed}।",
-  "@settingsClearCompletedPartial": {"placeholders": {"cleared": {"type": "int"}, "failed": {"type": "int"}}},
+  "@settingsClearCompletedPartial": {
+    "placeholders": {
+      "cleared": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "settingsClearCompletedError": "पूर्ण डाउनलोड रिकॉर्ड साफ़ नहीं किए जा सके। कृपया फिर कोशिश करें।",
   "settingsPrivacySecuritySection": "गोपनीयता और सुरक्षा",
   "settingsDiagnosticsSubtitle": "वैकल्पिक। ऐप और डिवाइस की जानकारी, उपयोग इवेंट और क्रैश विवरण Google Firebase के साथ साझा करता है।",
@@ -641,16 +789,33 @@
   "vaultCurrentPinLabel": "वर्तमान PIN",
   "vaultUnlockAction": "अनलॉक करें",
   "vaultUseBiometricsAction": "बायोमेट्रिक्स का उपयोग करें",
-  "vaultLeaveAction": "सुरक्षित वॉल्ट से बाहर जाएं",
   "vaultRestoring": "बहाल किया जा रहा है…",
   "vaultFileOptions": "{filename} के विकल्प",
-  "@vaultFileOptions": {"placeholders": {"filename": {"type": "String"}}},
+  "@vaultFileOptions": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "vaultPlaySecureAction": "सुरक्षित रूप से चलाएं",
   "vaultRestoreAction": "लाइब्रेरी में बहाल करें",
   "vaultRestoreCollisionMessage": "\"{filename}\" नाम की फ़ाइल पहले से मौजूद है। इसे अलग कॉपी के रूप में बहाल करें?",
-  "@vaultRestoreCollisionMessage": {"placeholders": {"filename": {"type": "String"}}},
+  "@vaultRestoreCollisionMessage": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "vaultFilesProtected": "एन्क्रिप्टेड · {count} फ़ाइलें सुरक्षित",
-  "@vaultFilesProtected": {"placeholders": {"count": {"type": "int"}}},
+  "@vaultFilesProtected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "vaultSettingsTooltip": "वॉल्ट सेटिंग",
   "vaultSettingsAuthenticationTitle": "वॉल्ट सेटिंग खोलने के लिए प्रमाणित करें",
   "vaultAuthenticationTitle": "वॉल्ट पहुंच प्रमाणित करें",
@@ -693,7 +858,19 @@
   "playerErrorDescription": "फ़ाइल या कनेक्शन जाँचें, फिर दोबारा कोशिश करें।",
   "playerRetry": "दोबारा कोशिश करें",
   "playerTrackPosition": "{current} में से {total}: {name}",
-  "@playerTrackPosition": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}, "name": {"type": "String"}}},
+  "@playerTrackPosition": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playerMissingMediaTitle": "मीडिया अब उपलब्ध नहीं है",
   "playerMissingMediaDescription": "यह फ़ाइल अब उपलब्ध नहीं है। इसे हटाने या दूसरी फ़ाइल चुनने के लिए प्लेलिस्ट पर लौटें।",
   "playerReturnToPlaylist": "प्लेलिस्ट पर लौटें",
@@ -716,6 +893,214 @@
   "batchQueueRetry": "विफल फिर आज़माएँ",
   "batchViewProgress": "प्रगति देखें",
   "batchDone": "हो गया",
-  "@batchQueueQueued": {"placeholders": {"count": {"type": "int"}}},
-  "@batchQueueSummary": {"placeholders": {"accepted": {"type": "int"}, "failed": {"type": "int"}}}
+  "@batchQueueQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@batchQueueSummary": {
+    "placeholders": {
+      "accepted": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "filesSearchAction": "फ़ाइलें खोजें",
+  "filesSearchHint": "लाइब्रेरी फ़ाइलें खोजें...",
+  "filesSortTooltip": "फ़ाइलें क्रमबद्ध करें",
+  "filesSortNewest": "सबसे नया पहले",
+  "filesSortOldest": "सबसे पुराना पहले",
+  "filesSortName": "नाम (A–Z)",
+  "filesSortSize": "सबसे बड़ा आकार",
+  "filesSelectAction": "चुनें",
+  "filesSelectAllAction": "सभी चुनें",
+  "filesSelectedCount": "{count} चयनित",
+  "@filesSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeleteTitle": "{count} फ़ाइलें हटाएं?",
+  "@filesBulkDeleteTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeleteConfirmation": "यह चुनी गई {count} फ़ाइलों को इस डिवाइस से स्थायी रूप से हटा देगा।",
+  "@filesBulkDeleteConfirmation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkMoveTitle": "{count} फ़ाइलों को वॉल्ट में ले जाएं?",
+  "@filesBulkMoveTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeletedCount": "{count} फ़ाइल(ें) हटाई गईं।",
+  "@filesBulkDeletedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkMovedCount": "{count} फ़ाइल(ें) वॉल्ट में ले जाई गईं।",
+  "@filesBulkMovedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesActionViewImage": "छवि देखें",
+  "downloadsConverting": "MP3 में बदला जा रहा है…",
+  "downloadsConvertingProgress": "MP3 में बदला जा रहा है ({progress}%)…",
+  "@downloadsConvertingProgress": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsPublishing": "डिवाइस में सहेजा जा रहा है…",
+  "downloadsClearCompletedAction": "पूर्ण हटाएं",
+  "downloadsClearedCompletedMessage": "{count} पूर्ण रिकॉर्ड हटाए गए।",
+  "@downloadsClearedCompletedMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceMediaAllAlbums": "सभी वीडियो",
+  "deviceMediaAlbumLabel": "एल्बम",
+  "deviceMediaRefresh": "रीफ़्रेश करें",
+  "browserBookmarksSearchHint": "बुकमार्क खोजें...",
+  "browserBookmarksNoMatches": "आपकी खोज से कोई बुकमार्क मेल नहीं खाता।",
+  "browserStartPageBookmarkBlocked": "बुकमार्क सहेजने से पहले एक वेबपेज खोलें।",
+  "settingsRateAppTitle": "VidKit को रेट करें",
+  "settingsRateAppSubtitle": "ऐप स्टोर पर अपनी समीक्षा साझा करें",
+  "downloadsNotificationDownloadingTitle": "वीडियो डाउनलोड हो रहा है",
+  "downloadsNotificationProcessing": "{title} (प्रोसेस हो रहा है)",
+  "@downloadsNotificationProcessing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsStoragePermissionRequired": "सार्वजनिक फ़ोल्डरों में सहेजने के लिए संग्रहण अनुमति आवश्यक है",
+  "downloadsNetworkInterrupted": "नेटवर्क कनेक्शन बाधित हुआ",
+  "downloadsInterruptedTapRetry": "बाधित — पुनः प्रयास के लिए टैप करें",
+  "downloadsNotificationInterruptedTitle": "डाउनलोड बाधित",
+  "downloadsNotificationInterruptedBody": "\"{title}\" अधूरा है। पुनः प्रयास के लिए टैप करें।",
+  "@downloadsNotificationInterruptedBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsCompletionError": "डाउनलोड पूरा नहीं हो सका: {error}",
+  "@downloadsCompletionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsInterruptedError": "डाउनलोड बाधित: {error}",
+  "@downloadsInterruptedError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsFileNotFoundError": "डाउनलोड की गई फ़ाइल नहीं मिली",
+  "downloadsPersistConversionError": "रूपांतरण स्थिति सहेजी नहीं जा सकी: {error}",
+  "@downloadsPersistConversionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsConversionFailed": "डाउनलोड की गई फ़ाइल को MP3 में नहीं बदला जा सका",
+  "downloadsPersistPublishError": "फ़ाइल स्थिति सहेजी नहीं जा सकी: {error}",
+  "@downloadsPersistPublishError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsVerifyFileError": "सहेजी गई फ़ाइल सत्यापित नहीं हो सकी: {error}",
+  "@downloadsVerifyFileError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsPrepareDestinationError": "सहेजने का स्थान तैयार नहीं किया जा सका: {error}",
+  "@downloadsPrepareDestinationError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsSaveToDeviceError": "डिवाइस संग्रहण में फ़ाइल सहेजी नहीं जा सकी: {error}",
+  "@downloadsSaveToDeviceError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsPersistCompleteError": "पूर्ण स्थिति सहेजी नहीं जा सकी: {error}",
+  "@downloadsPersistCompleteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsNotificationCompletedTitle": "डाउनलोड पूर्ण हुआ",
+  "downloadsRecoverConversionError": "रूपांतरण फिर से शुरू नहीं हो सका: {error}",
+  "@downloadsRecoverConversionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsSaveFailedTapRetry": "सहेजना विफल — पुनः प्रयास के लिए टैप करें",
+  "downloadsNotificationSaveFailedTitle": "डाउनलोड सहेजा नहीं जा सका",
+  "downloadsDiscardError": "डाउनलोड रद्द नहीं किया जा सका: {error}",
+  "@downloadsDiscardError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "guideMockupBrowserTitle": "VidKit ब्राउज़र",
+  "guideMockupVideoSites": "वीडियो साइटें"
 }

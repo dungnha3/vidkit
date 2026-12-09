@@ -2,12 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
+import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
+import 'package:video_downloader_app/services/download_file_store.dart';
 import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import 'package:video_downloader_app/features/downloads/device_media_screen.dart';
 import 'package:video_downloader_app/features/player/playlist_screen.dart';
@@ -18,7 +20,7 @@ import 'package:video_downloader_app/features/security/services/vault_access_con
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/services/audio_extractor.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
-import 'package:video_downloader_app/services/performance_service.dart';
+import 'package:video_downloader_app/services/file_mutation_coordinator.dart';
 import 'package:video_downloader_app/services/social_features_service.dart';
 import 'package:video_downloader_app/services/thumbnail_service.dart';
 import 'package:video_downloader_app/services/vault_security_service.dart';
@@ -27,6 +29,85 @@ import 'package:video_downloader_app/theme/app_theme.dart';
 import 'package:video_downloader_app/services/media_file_type.dart';
 
 part 'file_actions.dart';
+
+enum _FilesSortOrder { newest, oldest, name, size }
+
+class _FileRenameDialog extends StatefulWidget {
+  const _FileRenameDialog({
+    required this.initialName,
+    required this.onRename,
+  });
+
+  final String initialName;
+  final Future<void> Function(String newName) onRename;
+
+  @override
+  State<_FileRenameDialog> createState() => _FileRenameDialogState();
+}
+
+class _FileRenameDialogState extends State<_FileRenameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
+  bool _isRenaming = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isRenaming) return;
+    final newName = _controller.text.trim();
+    if (newName.isEmpty) return;
+    setState(() => _isRenaming = true);
+    try {
+      await widget.onRename(newName);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isRenaming = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.fileRenameFailed)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return PopScope(
+      canPop: !_isRenaming,
+      child: AlertDialog(
+        scrollable: true,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+        title: Text(l10n.filesRenameTitle),
+        content: TextField(
+          controller: _controller,
+          enabled: !_isRenaming,
+          decoration: InputDecoration(hintText: l10n.filesRenameHint),
+          onSubmitted: (_) => _submit(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _isRenaming ? null : () => Navigator.of(context).pop(false),
+            child: Text(l10n.actionCancel),
+          ),
+          FilledButton(
+            onPressed: _isRenaming ? null : _submit,
+            child: _isRenaming
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(l10n.filesRenameAction),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class FilesScreen extends ConsumerStatefulWidget {
   const FilesScreen({
@@ -70,6 +151,12 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   bool _loading = false;
   Object? _loadError;
   String _filterType = 'all';
+  _FilesSortOrder _sortOrder = _FilesSortOrder.newest;
+  bool _showSearch = false;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+  bool _selectionMode = false;
+  final Set<String> _selectedPaths = <String>{};
 
   BannerAd? _bannerAd;
   bool _isBannerAdLoaded = false;
@@ -78,9 +165,27 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   @override
   void initState() {
     super.initState();
-    _loadFiles();
     _adService = ref.read(adServiceProvider);
+    _adService.addAdAuthorizationListener(_onAdAuthorizationChanged);
+    _loadFiles();
     _loadBannerAd();
+  }
+
+  void _onAdAuthorizationChanged() {
+    if (!mounted) return;
+    final subscription = ref.read(subscriptionProvider);
+    if (!FeatureGate.showBannerAds(subscription) ||
+        !_adService.adsMayBeRequested) {
+      if (_bannerAd != null || _isBannerAdLoaded) {
+        _bannerAd?.dispose();
+        setState(() {
+          _bannerAd = null;
+          _isBannerAdLoaded = false;
+        });
+      }
+    } else if (_bannerAd == null) {
+      _loadBannerAd();
+    }
   }
 
   void _loadBannerAd() {
@@ -90,13 +195,21 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
     _adService.loadBannerAd(
       owner: 'FilesScreen',
       adSize: AdSize.banner,
-      onAdLoaded: (ad, _) {
-        if (mounted) {
-          setState(() {
-            _bannerAd = ad;
-            _isBannerAdLoaded = true;
-          });
+      onAdLoaded: (ad, generation) {
+        final currentSubscription =
+            mounted ? ref.read(subscriptionProvider) : null;
+        if (!mounted ||
+            currentSubscription == null ||
+            !FeatureGate.showBannerAds(currentSubscription) ||
+            !_adService.isAdGenerationAuthorized(generation)) {
+          ad.dispose();
+          return;
         }
+        _bannerAd?.dispose();
+        setState(() {
+          _bannerAd = ad;
+          _isBannerAdLoaded = true;
+        });
       },
       onAdFailedToLoad: (ad, error) {
         ad.dispose();
@@ -106,10 +219,51 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
 
   @override
   void dispose() {
+    _adService.removeAdAuthorizationListener(_onAdAuthorizationChanged);
+    _searchController.dispose();
     _bannerAd?.dispose();
     super.dispose();
   }
 
+  static bool _isVisibleLibraryFile(File file) {
+    final pathLower = file.path.toLowerCase();
+    final name = file.uri.pathSegments.isEmpty
+        ? ''
+        : file.uri.pathSegments.last.toLowerCase();
+    if (name.isEmpty || name.startsWith('.')) return false;
+    const ignoredExtensions = <String>[
+      '.enc',
+      '.tmp',
+      '.partial',
+      '.part',
+      '.crdownload',
+      '.pub',
+    ];
+    for (final ext in ignoredExtensions) {
+      if (name.endsWith(ext)) return false;
+    }
+    if (pathLower.contains('${Platform.pathSeparator}.pending${Platform.pathSeparator}') ||
+        pathLower.contains('${Platform.pathSeparator}vault${Platform.pathSeparator}')) {
+      return false;
+    }
+    return file.existsSync() && file.statSync().size > 0;
+  }
+
+  static DateTime _safeModified(File file) {
+    try {
+      return file.statSync().modified;
+    } catch (_) {
+      return DateTime.fromMillisecondsSinceEpoch(0);
+    }
+  }
+
+  static int _safeSize(File file) {
+    try {
+      return file.statSync().size;
+    } catch (_) {
+      return 0;
+    }
+  }
 
   Future<void> _loadFiles() async {
     setState(() {
@@ -117,34 +271,73 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
       _loadError = null;
     });
     try {
-      if (widget.loadDirectories == null) {
-        if (await Permission.videos.isDenied) {
-          await Permission.videos.request();
+      final all = <File>[];
+      final seenPaths = <String>{};
+
+      void addCandidate(FileSystemEntity entity) {
+        if (entity is! File) return;
+        final normalized = entity.path;
+        if (seenPaths.contains(normalized)) return;
+        if (!_isVisibleLibraryFile(entity)) return;
+        seenPaths.add(normalized);
+        all.add(entity);
+      }
+
+      if (widget.loadDirectories != null) {
+        final dirs = await widget.loadDirectories!();
+        for (final dir in dirs) {
+          for (final entry in dir.listSync()) {
+            addCandidate(entry);
+          }
+        }
+      } else {
+        final candidateDirs = <String, Directory>{};
+        try {
+          for (final dir in await downloadFileStore.directories()) {
+            candidateDirs[dir.path] = dir;
+          }
+        } catch (_) {}
+        final appDir = await getExternalStorageDirectory();
+        if (appDir != null) candidateDirs[appDir.path] = appDir;
+        try {
+          final docsDir = await getApplicationDocumentsDirectory();
+          candidateDirs[docsDir.path] = docsDir;
+        } catch (_) {}
+
+        for (final dir in candidateDirs.values) {
+          try {
+            if (!dir.existsSync()) continue;
+            for (final entry in dir.listSync()) {
+              addCandidate(entry);
+            }
+          } on FileSystemException {
+            // Skip inaccessible directories cleanly.
+          }
+        }
+
+        final tasks = ref.read(downloadsListProvider);
+        for (final task in tasks) {
+          if (task.status.value != DownloadStatus.completed) continue;
+          for (final path in <String?>[task.filePath, task.publicationPath]) {
+            if (path == null || path.trim().isEmpty) continue;
+            addCandidate(File(path));
+          }
         }
       }
 
-      List<Directory> dirs = [];
-      if (widget.loadDirectories != null) {
-        dirs = await widget.loadDirectories!();
-      } else {
-        final appDir = await getExternalStorageDirectory();
-        if (appDir != null) dirs.add(appDir);
-      }
-      
-      final all = <FileSystemEntity>[];
-      for (final dir in dirs) {
-        all.addAll(
-          dir.listSync().where((e) => e is File && e.existsSync() && e.statSync().size > 0)
-        );
-      }
-      all.sort(
-        (a, b) => b.statSync().modified.compareTo(a.statSync().modified),
-      );
+      all.sort((a, b) => _safeModified(b).compareTo(_safeModified(a)));
 
       final thumbs = <String, String>{};
       for (final f in all) {
-        final path = widget.thumbnailPathFor != null ? await widget.thumbnailPathFor!(f.path) : await ThumbnailService.getThumbnailPath(f.path);
-        if (path != null && await File(path).exists()) {
+        String? path;
+        if (widget.thumbnailPathFor != null) {
+          path = await widget.thumbnailPathFor!(f.path);
+        } else if (_isImage(f)) {
+          path = f.path;
+        } else if (_isVideo(f)) {
+          path = await ThumbnailService.getThumbnailPath(f.path);
+        }
+        if (path != null && File(path).existsSync()) {
           thumbs[f.path] = path;
         }
       }
@@ -153,6 +346,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         setState(() {
           _files = all;
           _thumbnails = thumbs;
+          _selectedPaths.removeWhere((p) => !seenPaths.contains(p));
+          if (_selectedPaths.isEmpty && all.isEmpty) {
+            _selectionMode = false;
+          }
         });
       }
     } catch (e) {
@@ -161,6 +358,8 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         setState(() {
           _files = [];
           _thumbnails = {};
+          _selectedPaths.clear();
+          _selectionMode = false;
           _loadError = e;
         });
       }
@@ -497,8 +696,8 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
       }
       await _resumePendingVaultIntent();
     } else if (dialogOutcome == false) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const FakeVaultScreen()),
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(builder: (_) => const FakeVaultScreen()),
       );
     }
   }
@@ -614,8 +813,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
           );
     if (!authenticated || !mounted) return;
 
+    final rootNavigator = Navigator.of(context, rootNavigator: true);
     showDialog<void>(
       context: context,
+      useRootNavigator: true,
       barrierDismissible: false,
       builder: (_) => Center(
         child: Semantics(
@@ -624,25 +825,36 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         ),
       ),
     );
+    var progressDialogOpen = true;
+    void dismissProgressDialog() {
+      if (progressDialogOpen &&
+          rootNavigator.mounted &&
+          rootNavigator.canPop()) {
+        progressDialogOpen = false;
+        rootNavigator.pop();
+      }
+    }
 
     try {
       if (widget.moveToVault != null) {
         await widget.moveToVault!(file);
       } else {
-        await VaultService.moveToVault(file);
+        await ref.read(fileMutationCoordinatorProvider).moveToVault(file);
       }
       await _loadFiles();
+      dismissProgressDialog();
       if (!mounted) return;
-      Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.vaultMoveSuccess)),
       );
     } catch (_) {
+      dismissProgressDialog();
       if (!mounted) return;
-      Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.fileMoveFailed)),
       );
+    } finally {
+      dismissProgressDialog();
     }
   }
 
@@ -678,81 +890,88 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   }
 
   Future<void> _renameFile(File file) async {
-    final l10n = AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: file.uri.pathSegments.last);
-    await showDialog<void>(
+    final renamed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
-        title: Text(l10n.filesRenameTitle),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(hintText: l10n.filesRenameHint),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              try {
-                final newName = controller.text.trim();
-                if (newName.isNotEmpty) {
-                  final newPath = '${file.parent.path}${Platform.pathSeparator}$newName';
-                  file.renameSync(newPath);
-                  _loadFiles();
-                }
-              } catch (_) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.fileRenameFailed)),
-                );
-              }
-              Navigator.of(dialogContext).pop();
-            },
-            child: Text(l10n.filesRenameAction),
-          ),
-        ],
+      barrierDismissible: false,
+      builder: (_) => _FileRenameDialog(
+        initialName: file.uri.pathSegments.last,
+        onRename: (newName) =>
+            ref.read(fileMutationCoordinatorProvider).rename(file, newName),
       ),
     );
-    controller.dispose();
+    if (renamed == true && mounted) {
+      await _loadFiles();
+    }
   }
 
   Future<void> _deleteFile(File file) async {
     final l10n = AppLocalizations.of(context)!;
     final filename = file.uri.pathSegments.last;
+    var isDeleting = false;
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
-        title: Text(l10n.filesDeleteTitle(filename)),
-        content: Text(l10n.filesDeleteConfirmation(filename)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.actionCancel),
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => PopScope(
+          canPop: !isDeleting,
+          child: AlertDialog(
+            scrollable: true,
+            backgroundColor: Theme.of(
+              dialogContext,
+            ).colorScheme.surfaceContainerHigh,
+            title: Text(l10n.filesDeleteTitle(filename)),
+            content: Text(l10n.filesDeleteConfirmation(filename)),
+            actions: [
+              TextButton(
+                onPressed: isDeleting
+                    ? null
+                    : () => Navigator.of(dialogContext).pop(),
+                child: Text(l10n.actionCancel),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(
+                    dialogContext,
+                  ).colorScheme.errorContainer,
+                  foregroundColor: Theme.of(
+                    dialogContext,
+                  ).colorScheme.onErrorContainer,
+                ),
+                onPressed: isDeleting
+                    ? null
+                    : () async {
+                        setDialogState(() => isDeleting = true);
+                        try {
+                          await ref
+                              .read(fileMutationCoordinatorProvider)
+                              .delete(file);
+                          if (dialogContext.mounted) {
+                            Navigator.of(dialogContext).pop();
+                          }
+                          if (mounted) {
+                            await _loadFiles();
+                          }
+                        } catch (_) {
+                          if (dialogContext.mounted) {
+                            setDialogState(() => isDeleting = false);
+                          }
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(l10n.fileDeleteFailed)),
+                            );
+                          }
+                        }
+                      },
+                child: isDeleting
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.actionDelete),
+              ),
+            ],
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.errorContainer,
-              foregroundColor: Theme.of(dialogContext).colorScheme.onErrorContainer,
-            ),
-            onPressed: () {
-              try {
-                file.deleteSync();
-                _loadFiles();
-              } catch (_) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.fileDeleteFailed)),
-                );
-              }
-              Navigator.of(dialogContext).pop();
-            },
-            child: Text(l10n.actionDelete),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -774,6 +993,44 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
   bool _isAudio(File f) {
     final ext = f.path.split('.').last.toLowerCase();
     return ['mp3', 'm4a', 'wav', 'aac', 'flac', 'ogg', 'wma'].contains(ext);
+  }
+
+  bool _isImage(File f) {
+    final ext = f.path.split('.').last.toLowerCase();
+    return ['jpg', 'jpeg', 'png', 'webp', 'gif'].contains(ext);
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _selectionMode = false;
+      _selectedPaths.clear();
+    });
+  }
+
+  void _toggleFileSelected(File file) {
+    setState(() {
+      _selectionMode = true;
+      if (_selectedPaths.contains(file.path)) {
+        _selectedPaths.remove(file.path);
+      } else {
+        _selectedPaths.add(file.path);
+      }
+    });
+  }
+
+  void _toggleSelectAll(List<File> visibleFiles) {
+    setState(() {
+      final allSelected =
+          visibleFiles.isNotEmpty &&
+          visibleFiles.every((f) => _selectedPaths.contains(f.path));
+      if (allSelected) {
+        _selectedPaths.clear();
+      } else {
+        _selectedPaths
+          ..clear()
+          ..addAll(visibleFiles.map((f) => f.path));
+      }
+    });
   }
 
   void _addToPlaylist(File file) {
@@ -944,14 +1201,51 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(downloadLibraryRevisionProvider, (_, _) {
+      _loadFiles();
+    });
+    ref.listen<SubscriptionState>(subscriptionProvider, (_, next) {
+      final shouldShow = FeatureGate.showBannerAds(next);
+      if (!shouldShow && (_bannerAd != null || _isBannerAdLoaded)) {
+        _bannerAd?.dispose();
+        setState(() {
+          _bannerAd = null;
+          _isBannerAdLoaded = false;
+        });
+      } else if (shouldShow && _bannerAd == null) {
+        _loadBannerAd();
+      }
+    });
+
     final l10n = AppLocalizations.of(context)!;
     final colors = Theme.of(context).colorScheme;
-    final filteredFiles = _files.where((file) {
-      if (file is! File) return false;
-      if (_filterType == 'video') return _isVideo(file);
-      if (_filterType == 'audio') return _isAudio(file);
+    final subscription = ref.watch(subscriptionProvider);
+    final query = _searchQuery.trim().toLowerCase();
+    final filteredFiles = _files.whereType<File>().where((file) {
+      if (_filterType == 'video' && !_isVideo(file)) return false;
+      if (_filterType == 'audio' && !_isAudio(file)) return false;
+      if (query.isNotEmpty) {
+        final name = file.uri.pathSegments.last.toLowerCase();
+        if (!name.contains(query)) return false;
+      }
       return true;
     }).toList();
+
+    filteredFiles.sort((a, b) {
+      return switch (_sortOrder) {
+        _FilesSortOrder.newest => _safeModified(b).compareTo(_safeModified(a)),
+        _FilesSortOrder.oldest => _safeModified(a).compareTo(_safeModified(b)),
+        _FilesSortOrder.name =>
+          a.uri.pathSegments.last.toLowerCase().compareTo(
+            b.uri.pathSegments.last.toLowerCase(),
+          ),
+        _FilesSortOrder.size => _safeSize(b).compareTo(_safeSize(a)),
+      };
+    });
+
+    final selectedFiles = filteredFiles
+        .where((f) => _selectedPaths.contains(f.path))
+        .toList(growable: false);
 
     Widget shortcut({
       required Key key,
@@ -959,17 +1253,50 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
       required String label,
       required VoidCallback onPressed,
       String? tooltip,
+      bool compactTile = false,
     }) {
-      final button = OutlinedButton.icon(
-        key: key,
-        onPressed: onPressed,
-        icon: Icon(icon, size: 20),
-        label: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
-        style: OutlinedButton.styleFrom(
-          alignment: Alignment.centerLeft,
-          minimumSize: const Size.fromHeight(52),
-        ),
-      );
+      final Widget button;
+      if (compactTile) {
+        button = OutlinedButton(
+          key: key,
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(
+              horizontal: UiSpacing.compact,
+              vertical: UiSpacing.related,
+            ),
+            minimumSize: const Size(48, 76),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(UiRadius.card),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 22),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ],
+          ),
+        );
+      } else {
+        button = OutlinedButton.icon(
+          key: key,
+          onPressed: onPressed,
+          icon: Icon(icon, size: 20),
+          label: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
+          style: OutlinedButton.styleFrom(
+            alignment: Alignment.centerLeft,
+            minimumSize: const Size.fromHeight(52),
+          ),
+        );
+      }
       return tooltip == null ? button : Tooltip(message: tooltip, child: button);
     }
 
@@ -1023,6 +1350,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
         );
       }
       if (filteredFiles.isEmpty) {
+        final hasActiveQuery = query.isNotEmpty;
         final message = switch (_filterType) {
           'audio' => l10n.filesFilteredEmpty(l10n.filesFilterAudioName),
           'video' => l10n.filesFilteredEmpty(l10n.filesFilterVideoName),
@@ -1048,15 +1376,24 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: UiSpacing.section),
-                  if (_filterType != 'all')
+                  if (_filterType != 'all' || hasActiveQuery)
                     FilledButton(
-                      onPressed: () => setState(() => _filterType = 'all'),
+                      onPressed: () => setState(() {
+                        _filterType = 'all';
+                        _searchController.clear();
+                        _searchQuery = '';
+                      }),
                       child: Text(l10n.filesShowAll),
                     )
                   else
                     FilledButton.icon(
-                      onPressed: () => Navigator.of(context)
-                          .pushNamedAndRemoveUntil('/', (route) => false),
+                      key: const ValueKey('library-empty-browse'),
+                      onPressed: () {
+                        ref.read(tabIndexProvider.notifier).setIndex(0);
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        }
+                      },
                       icon: const Icon(Icons.public),
                       label: Text(l10n.guideBrowseAction),
                     ),
@@ -1083,11 +1420,26 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
           ),
           delegate: SliverChildBuilderDelegate(
             (context, index) {
-              final file = filteredFiles[index] as File;
+              final file = filteredFiles[index];
               final filename = file.uri.pathSegments.last;
               final isVideo = _isVideo(file);
               final isAudio = _isAudio(file);
+              final isImage = _isImage(file);
               final thumbnail = _thumbnails[file.path];
+              final isSelected = _selectedPaths.contains(file.path);
+
+              Widget fallbackPreview() => Center(
+                child: Icon(
+                  isVideo
+                      ? Icons.video_library
+                      : isAudio
+                      ? Icons.music_note
+                      : isImage
+                      ? Icons.image_outlined
+                      : Icons.insert_drive_file,
+                  color: colors.onSurfaceVariant,
+                ),
+              );
 
               return Material(
                 color: colors.surfaceContainerLow,
@@ -1095,6 +1447,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () async {
+                    if (_selectionMode) {
+                      _toggleFileSelected(file);
+                      return;
+                    }
                     if (isVideo || isAudio) {
                       if (!await file.exists()) {
                         if (context.mounted) {
@@ -1111,31 +1467,25 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                         '/player',
                         arguments: {'filePath': file.path, 'title': filename},
                       );
+                    } else if (isImage) {
+                      await _showImagePreviewDialog(context, file);
                     } else {
                       _showFileDetailBottomSheet(context, file);
                     }
                   },
-                  onLongPress: () => _showFileDetailBottomSheet(context, file),
+                  onLongPress: () => _toggleFileSelected(file),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       if (thumbnail != null)
-                        LazyLoadImage(
-                          imageUrl: thumbnail,
+                        Image.file(
+                          File(thumbnail),
                           fit: BoxFit.cover,
-                          placeholder: ColoredBox(color: colors.surfaceContainerLow),
+                          cacheWidth: 360,
+                          errorBuilder: (_, _, _) => fallbackPreview(),
                         )
                       else
-                        Center(
-                          child: Icon(
-                            isVideo
-                                ? Icons.video_library
-                                : isAudio
-                                ? Icons.music_note
-                                : Icons.insert_drive_file,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
+                        fallbackPreview(),
                       Positioned(
                         left: 0,
                         right: 0,
@@ -1168,20 +1518,51 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                           ),
                         ),
                       ),
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: IconButton(
-                          tooltip: l10n.filesFileOptions(filename),
-                          onPressed: () => _showFileDetailBottomSheet(context, file),
-                          icon: const Icon(Icons.more_vert),
-                          color: Colors.white,
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.black.withValues(alpha: 0.45),
-                            minimumSize: const Size(48, 48),
+                      if (_selectionMode)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: Icon(
+                            isSelected
+                                ? Icons.check_circle
+                                : Icons.radio_button_unchecked,
+                            color: isSelected ? colors.primary : Colors.white,
+                          ),
+                        )
+                      else
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          child: IconButton(
+                            tooltip: l10n.filesFileOptions(filename),
+                            onPressed: () =>
+                                _showFileDetailBottomSheet(context, file),
+                            icon: const Icon(Icons.more_vert),
+                            color: Colors.white,
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.black.withValues(
+                                alpha: 0.45,
+                              ),
+                              minimumSize: const Size(48, 48),
+                            ),
                           ),
                         ),
-                      ),
+                      if (_selectionMode && isSelected)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: colors.primary,
+                                  width: 2,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  UiRadius.card,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -1195,154 +1576,342 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: colors.surface,
-                border: Border(
-                  bottom: BorderSide(color: colors.outlineVariant),
+      appBar: _selectionMode
+          ? AppBar(
+              leading: IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                onPressed: _exitSelectionMode,
+                icon: const Icon(Icons.close),
+              ),
+              title: Text(l10n.filesSelectedCount(_selectedPaths.length)),
+              actions: [
+                IconButton(
+                  tooltip: l10n.filesSelectAllAction,
+                  onPressed: () => _toggleSelectAll(filteredFiles),
+                  icon: const Icon(Icons.select_all),
+                ),
+              ],
+            )
+          : AppBar(
+              title: Text(
+                l10n.filesLibraryTitle,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              padding: const EdgeInsets.fromLTRB(
-                UiSpacing.content,
-                UiSpacing.related,
-                UiSpacing.compact,
-                UiSpacing.related,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.filesLibraryTitle,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.filesRefresh,
-                    onPressed: _loading ? null : _loadFiles,
-                    icon: const Icon(Icons.refresh),
-                  ),
-                  IconButton(
-                    tooltip: l10n.filesSettings,
-                    onPressed: () => Navigator.pushNamed(context, '/settings'),
-                    icon: const Icon(Icons.settings_outlined),
-                  ),
-                ],
-              ),
+              actions: [
+                IconButton(
+                  key: const ValueKey('library-search-toggle'),
+                  tooltip: l10n.filesSearchAction,
+                  onPressed: () => setState(() {
+                    _showSearch = !_showSearch;
+                    if (!_showSearch) {
+                      _searchController.clear();
+                      _searchQuery = '';
+                    }
+                  }),
+                  icon: Icon(_showSearch ? Icons.search_off : Icons.search),
+                ),
+                IconButton(
+                  tooltip: l10n.filesRefresh,
+                  onPressed: _loading ? null : _loadFiles,
+                  icon: const Icon(Icons.refresh),
+                ),
+                IconButton(
+                  tooltip: l10n.filesSettings,
+                  onPressed: () => Navigator.pushNamed(context, '/settings'),
+                  icon: const Icon(Icons.settings_outlined),
+                ),
+              ],
             ),
-            Expanded(
-              child: CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      UiSpacing.standard,
-                      UiSpacing.standard,
-                      UiSpacing.standard,
-                      UiSpacing.compact,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final singleColumn = constraints.maxWidth < 360 ||
-                              MediaQuery.textScalerOf(context).scale(1) > 1.3;
-                          final itemWidth = singleColumn
-                              ? constraints.maxWidth
-                              : (constraints.maxWidth - UiSpacing.compact) / 2;
-                          return Wrap(
-                            spacing: UiSpacing.compact,
-                            runSpacing: UiSpacing.compact,
+      body: Column(
+        children: [
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    UiSpacing.standard,
+                    UiSpacing.standard,
+                    UiSpacing.standard,
+                    UiSpacing.compact,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final threeColumn =
+                            constraints.maxWidth >= 340 &&
+                            MediaQuery.textScalerOf(context).scale(1) <= 1.25;
+                        if (threeColumn) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SizedBox(
-                                width: itemWidth,
+                              Expanded(
                                 child: shortcut(
                                   key: const ValueKey('library-shortcut-vault'),
                                   icon: Icons.lock_outline,
                                   label: l10n.filesVaultShortcut,
                                   tooltip: l10n.filesOpenVault,
                                   onPressed: _openSecureVault,
+                                  compactTile: true,
                                 ),
                               ),
-                              SizedBox(
-                                width: itemWidth,
+                              const SizedBox(width: UiSpacing.compact),
+                              Expanded(
                                 child: shortcut(
-                                  key: const ValueKey('library-shortcut-playlists'),
+                                  key: const ValueKey(
+                                    'library-shortcut-playlists',
+                                  ),
                                   icon: Icons.queue_music,
                                   label: l10n.filesPlaylists,
                                   onPressed: () => Navigator.of(context).push(
-                                    MaterialPageRoute(
+                                    MaterialPageRoute<void>(
                                       builder: (_) => const PlaylistScreen(),
                                     ),
                                   ),
+                                  compactTile: true,
                                 ),
                               ),
-                              SizedBox(
-                                width: itemWidth,
+                              const SizedBox(width: UiSpacing.compact),
+                              Expanded(
                                 child: shortcut(
-                                  key: const ValueKey('library-shortcut-device'),
+                                  key: const ValueKey(
+                                    'library-shortcut-device',
+                                  ),
                                   icon: Icons.perm_media_outlined,
                                   label: l10n.filesDeviceMedia,
                                   onPressed: () => Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => const DeviceMediaScreen(),
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          const DeviceMediaScreen(),
                                     ),
                                   ),
+                                  compactTile: true,
                                 ),
                               ),
                             ],
                           );
-                        },
-                      ),
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            shortcut(
+                              key: const ValueKey('library-shortcut-vault'),
+                              icon: Icons.lock_outline,
+                              label: l10n.filesVaultShortcut,
+                              tooltip: l10n.filesOpenVault,
+                              onPressed: _openSecureVault,
+                            ),
+                            const SizedBox(height: UiSpacing.compact),
+                            shortcut(
+                              key: const ValueKey(
+                                'library-shortcut-playlists',
+                              ),
+                              icon: Icons.queue_music,
+                              label: l10n.filesPlaylists,
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const PlaylistScreen(),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: UiSpacing.compact),
+                            shortcut(
+                              key: const ValueKey('library-shortcut-device'),
+                              icon: Icons.perm_media_outlined,
+                              label: l10n.filesDeviceMedia,
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const DeviceMediaScreen(),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
+                ),
+                if (_showSearch)
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       UiSpacing.standard,
                       UiSpacing.compact,
                       UiSpacing.standard,
-                      UiSpacing.compact,
+                      0,
                     ),
                     sliver: SliverToBoxAdapter(
-                      child: Wrap(
-                        spacing: UiSpacing.compact,
-                        runSpacing: UiSpacing.compact,
-                        children: [
-                          filterChip(
-                            'all',
-                            l10n.filesFilterAll,
-                            const ValueKey('library-filter-all'),
-                          ),
-                          filterChip(
-                            'video',
-                            l10n.filesFilterVideo,
-                            const ValueKey('library-filter-video'),
-                          ),
-                          filterChip(
-                            'audio',
-                            l10n.filesFilterAudio,
-                            const ValueKey('library-filter-audio'),
-                          ),
-                        ],
+                      child: TextField(
+                        key: const ValueKey('library-search-field'),
+                        controller: _searchController,
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
+                        decoration: InputDecoration(
+                          hintText: l10n.filesSearchHint,
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _searchQuery.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: MaterialLocalizations.of(
+                                    context,
+                                  ).deleteButtonTooltip,
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                  icon: const Icon(Icons.clear),
+                                ),
+                          isDense: true,
+                        ),
                       ),
                     ),
                   ),
-                  contentSliver(),
-                ],
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    UiSpacing.standard,
+                    UiSpacing.compact,
+                    UiSpacing.standard,
+                    UiSpacing.compact,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: Wrap(
+                      spacing: UiSpacing.compact,
+                      runSpacing: UiSpacing.compact,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        filterChip(
+                          'all',
+                          l10n.filesFilterAll,
+                          const ValueKey('library-filter-all'),
+                        ),
+                        filterChip(
+                          'video',
+                          l10n.filesFilterVideo,
+                          const ValueKey('library-filter-video'),
+                        ),
+                        filterChip(
+                          'audio',
+                          l10n.filesFilterAudio,
+                          const ValueKey('library-filter-audio'),
+                        ),
+                        PopupMenuButton<_FilesSortOrder>(
+                          key: const ValueKey('library-sort-button'),
+                          tooltip: l10n.filesSortTooltip,
+                          icon: const Icon(Icons.sort),
+                          initialValue: _sortOrder,
+                          onSelected: (value) =>
+                              setState(() => _sortOrder = value),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: _FilesSortOrder.newest,
+                              child: Text(l10n.filesSortNewest),
+                            ),
+                            PopupMenuItem(
+                              value: _FilesSortOrder.oldest,
+                              child: Text(l10n.filesSortOldest),
+                            ),
+                            PopupMenuItem(
+                              value: _FilesSortOrder.name,
+                              child: Text(l10n.filesSortName),
+                            ),
+                            PopupMenuItem(
+                              value: _FilesSortOrder.size,
+                              child: Text(l10n.filesSortSize),
+                            ),
+                          ],
+                        ),
+                        if (_files.isNotEmpty && !_selectionMode)
+                          ActionChip(
+                            key: const ValueKey('library-select-button'),
+                            avatar: const Icon(Icons.checklist, size: 18),
+                            label: Text(l10n.filesSelectAction),
+                            onPressed: () =>
+                                setState(() => _selectionMode = true),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                contentSliver(),
+              ],
+            ),
+          ),
+          if (_selectionMode)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border(
+                  top: BorderSide(color: colors.outlineVariant),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: UiSpacing.compact,
+                    vertical: UiSpacing.compact,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextButton.icon(
+                          key: const ValueKey('library-bulk-playlist'),
+                          onPressed: selectedFiles.isEmpty
+                              ? null
+                              : () => _bulkAddToPlaylist(selectedFiles),
+                          icon: const Icon(Icons.playlist_add),
+                          label: Text(
+                            l10n.filesActionAddToPlaylist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: TextButton.icon(
+                          key: const ValueKey('library-bulk-vault'),
+                          onPressed: selectedFiles.isEmpty
+                              ? null
+                              : () => _bulkMoveToVault(selectedFiles),
+                          icon: const Icon(Icons.lock_outline),
+                          label: Text(
+                            l10n.filesVaultShortcut,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: TextButton.icon(
+                          key: const ValueKey('library-bulk-delete'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.error,
+                          ),
+                          onPressed: selectedFiles.isEmpty
+                              ? null
+                              : () => _bulkDeleteFiles(selectedFiles),
+                          icon: const Icon(Icons.delete_outline),
+                          label: Text(
+                            l10n.actionDelete,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            if (FeatureGate.showAds(ref.watch(subscriptionProvider)) &&
-                _isBannerAdLoaded &&
-                _bannerAd != null)
-              SizedBox(
-                width: _bannerAd!.size.width.toDouble(),
-                height: _bannerAd!.size.height.toDouble(),
-                child: AdWidget(ad: _bannerAd!),
-              ),
-          ],
-        ),
+          if (FeatureGate.showBannerAds(subscription) &&
+              _isBannerAdLoaded &&
+              _bannerAd != null)
+            SizedBox(
+              width: _bannerAd!.size.width.toDouble(),
+              height: _bannerAd!.size.height.toDouble(),
+              child: AdWidget(ad: _bannerAd!),
+            ),
+        ],
       ),
     );
   }

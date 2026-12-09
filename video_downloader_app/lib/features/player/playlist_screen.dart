@@ -187,7 +187,7 @@ class PlaylistScreen extends ConsumerWidget {
               ),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
+                MaterialPageRoute<void>(
                   builder: (_) => PlaylistDetailScreen(playlistId: playlist.id),
                 ),
               ),
@@ -269,7 +269,7 @@ class PlaylistDetailScreen extends ConsumerWidget {
 
     await Navigator.push(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(
           playlistPaths: resolution.playablePaths,
           initialIndex: resolution.selectedIndex ?? 0,
@@ -406,79 +406,82 @@ class PlaylistDetailScreen extends ConsumerWidget {
                               final alreadyIn = currentPlaylist.filePaths
                                   .contains(file.path);
                               final isPending = pendingPath == file.path;
-                              return ListTile(
-                                key: ValueKey('add-file-tile-$name'),
-                                leading: Icon(
-                                  name.endsWith('.mp3') || name.endsWith('.m4a')
-                                      ? Icons.music_note
-                                      : Icons.video_file,
-                                  color: colors.primary,
-                                ),
-                                title: Text(
-                                  name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                trailing: isPending
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : alreadyIn
-                                    ? Icon(
-                                        Icons.check_circle,
-                                        color: colors.primary,
-                                      )
-                                    : const Icon(Icons.add_circle_outline),
-                                onTap: pendingPath != null
-                                    ? null
-                                    : () async {
-                                        setSheetState(
-                                          () => pendingPath = file.path,
-                                        );
-                                        try {
-                                          if (alreadyIn) {
-                                            await ref
-                                                .read(
-                                                  playlistsProvider.notifier,
-                                                )
-                                                .removeFileFromPlaylist(
-                                                  playlist.id,
-                                                  file.path,
-                                                );
-                                          } else {
-                                            await ref
-                                                .read(
-                                                  playlistsProvider.notifier,
-                                                )
-                                                .addFileToPlaylist(
-                                                  playlist.id,
-                                                  file.path,
-                                                );
-                                          }
-                                        } catch (_) {
-                                          if (sheetContext.mounted) {
-                                            ScaffoldMessenger.of(
-                                              sheetContext,
-                                            ).showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  l10n.playlistOperationFailed,
+                              return KeyedSubtree(
+                                key: ValueKey(file.path),
+                                child: ListTile(
+                                  key: ValueKey('add-file-tile-$name'),
+                                  leading: Icon(
+                                    name.endsWith('.mp3') || name.endsWith('.m4a')
+                                        ? Icons.music_note
+                                        : Icons.video_file,
+                                    color: colors.primary,
+                                  ),
+                                  title: Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  trailing: isPending
+                                      ? const SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : alreadyIn
+                                      ? Icon(
+                                          Icons.check_circle,
+                                          color: colors.primary,
+                                        )
+                                      : const Icon(Icons.add_circle_outline),
+                                  onTap: pendingPath != null
+                                      ? null
+                                      : () async {
+                                          setSheetState(
+                                            () => pendingPath = file.path,
+                                          );
+                                          try {
+                                            if (alreadyIn) {
+                                              await ref
+                                                  .read(
+                                                    playlistsProvider.notifier,
+                                                  )
+                                                  .removeFileFromPlaylist(
+                                                    playlist.id,
+                                                    file.path,
+                                                  );
+                                            } else {
+                                              await ref
+                                                  .read(
+                                                    playlistsProvider.notifier,
+                                                  )
+                                                  .addFileToPlaylist(
+                                                    playlist.id,
+                                                    file.path,
+                                                  );
+                                            }
+                                          } catch (_) {
+                                            if (sheetContext.mounted) {
+                                              ScaffoldMessenger.of(
+                                                sheetContext,
+                                              ).showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    l10n.playlistOperationFailed,
+                                                  ),
                                                 ),
-                                              ),
-                                            );
+                                              );
+                                            }
+                                          } finally {
+                                            if (sheetContext.mounted) {
+                                              setSheetState(
+                                                () => pendingPath = null,
+                                              );
+                                            }
                                           }
-                                        } finally {
-                                          if (sheetContext.mounted) {
-                                            setSheetState(
-                                              () => pendingPath = null,
-                                            );
-                                          }
-                                        }
-                                      },
+                                        },
+                                ),
                               );
                             },
                           ),
@@ -570,58 +573,63 @@ class PlaylistDetailScreen extends ConsumerWidget {
           final name = file.uri.pathSegments.last;
           final exists = file.existsSync();
 
-          return Card(
-            key: ValueKey('playlist-detail-item-$name'),
-            margin: const EdgeInsets.fromLTRB(
-              UiSpacing.content,
-              0,
-              UiSpacing.content,
-              UiSpacing.related,
-            ),
-            elevation: 0,
-            color: colors.surface,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(UiRadius.overlay),
-              side: BorderSide(color: colors.outlineVariant),
-            ),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: UiSpacing.standard,
-                vertical: UiSpacing.compact,
+          return KeyedSubtree(
+            key: ValueKey(path),
+            child: Card(
+              key: ValueKey('playlist-detail-item-$name'),
+              margin: const EdgeInsets.fromLTRB(
+                UiSpacing.content,
+                0,
+                UiSpacing.content,
+                UiSpacing.related,
               ),
-              leading: Icon(
-                exists ? Icons.music_note : Icons.error_outline,
-                color: exists ? colors.primary : colors.error,
+              elevation: 0,
+              color: colors.surface,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(UiRadius.overlay),
+                side: BorderSide(color: colors.outlineVariant),
               ),
-              title: Semantics(
-                label: exists ? name : l10n.playlistMissingFileLabel(name),
-                child: Text(
-                  name,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: exists ? colors.onSurface : colors.onSurfaceVariant,
-                    decoration: exists ? null : TextDecoration.lineThrough,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: UiSpacing.standard,
+                  vertical: UiSpacing.compact,
+                ),
+                leading: Icon(
+                  exists ? Icons.music_note : Icons.error_outline,
+                  color: exists ? colors.primary : colors.error,
+                ),
+                title: Semantics(
+                  label: exists ? name : l10n.playlistMissingFileLabel(name),
+                  child: Text(
+                    name,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: exists
+                          ? colors.onSurface
+                          : colors.onSurfaceVariant,
+                      decoration: exists ? null : TextDecoration.lineThrough,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              trailing: IconButton(
-                tooltip: l10n.playlistRemoveTooltip(name),
-                icon: Icon(
-                  Icons.remove_circle_outline,
-                  color: colors.onSurfaceVariant,
+                trailing: IconButton(
+                  tooltip: l10n.playlistRemoveTooltip(name),
+                  icon: Icon(
+                    Icons.remove_circle_outline,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  onPressed: () =>
+                      _showRemoveConfirmation(context, ref, playlist, path),
                 ),
-                onPressed: () =>
-                    _showRemoveConfirmation(context, ref, playlist, path),
+                onTap: exists
+                    ? () => _openPlayablePlaylist(
+                        context,
+                        playlist,
+                        selectedIndex: index,
+                      )
+                    : null,
               ),
-              onTap: exists
-                  ? () => _openPlayablePlaylist(
-                      context,
-                      playlist,
-                      selectedIndex: index,
-                    )
-                  : null,
             ),
           );
         },

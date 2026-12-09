@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_downloader_app/features/downloads/providers/download_settings_provider.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
@@ -56,7 +57,6 @@ class _NoOpDao extends DownloadDao {
     String status, {
     String? errorMessage,
     String? filePath,
-    String? nativeTaskId,
   }) async {}
 
   @override
@@ -65,13 +65,24 @@ class _NoOpDao extends DownloadDao {
 
 class _FakeNotificationService implements NotificationService {
   @override
+  Future<void> initialize() async {}
+
+  @override
   Future<bool> areNotificationsAllowed() async => false;
 
   @override
   Future<bool> requestPermissions() async => false;
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => null;
+  Future<void> showPersistentNotification({
+    required List<String> activeDownloads,
+  }) async {}
+
+  @override
+  Future<void> showCompletionNotification(String title, String body) async {}
+
+  @override
+  Future<void> cancelPersistentNotification() async {}
 }
 
 class _WifiOnlyDisabledNotifier extends WifiOnlyDownloadNotifier {
@@ -124,9 +135,12 @@ void _seedTasks(ProviderContainer container, List<DownloadTask> tasks) {
 // ---------------------------------------------------------------------------
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late _FakeConnectivityPlatform connectivity;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     connectivity = _FakeConnectivityPlatform();
     ConnectivityPlatform.instance = connectivity;
   });
@@ -139,8 +153,8 @@ void main() {
   test('resumeAll leaves failed tasks unchanged', () async {
     final container = _makeContainer();
     addTearDown(container.dispose);
-    // Let provider build settle.
-    await Future<void>.delayed(Duration.zero);
+    final notifier = container.read(downloadsListProvider.notifier);
+    await notifier.whenRestored;
 
     final paused = DownloadTask(
       id: 'paused-1',
@@ -158,7 +172,6 @@ void main() {
 
     _seedTasks(container, [paused, failed]);
 
-    final notifier = container.read(downloadsListProvider.notifier);
     await notifier.resumeAll();
 
     // The paused task must have left the paused state (queued or beyond).
@@ -176,7 +189,8 @@ void main() {
   test('resumeAll on a failed-only queue leaves all tasks unchanged', () async {
     final container = _makeContainer();
     addTearDown(container.dispose);
-    await Future<void>.delayed(Duration.zero);
+    final notifier = container.read(downloadsListProvider.notifier);
+    await notifier.whenRestored;
 
     final failed1 = DownloadTask(
       id: 'failed-1',
@@ -195,7 +209,6 @@ void main() {
 
     _seedTasks(container, [failed1, failed2]);
 
-    final notifier = container.read(downloadsListProvider.notifier);
     await notifier.resumeAll();
 
     expect(failed1.status.value, DownloadStatus.failed,
@@ -207,7 +220,8 @@ void main() {
   test('resumeAll does not change completed task status', () async {
     final container = _makeContainer();
     addTearDown(container.dispose);
-    await Future<void>.delayed(Duration.zero);
+    final notifier = container.read(downloadsListProvider.notifier);
+    await notifier.whenRestored;
 
     final completed = DownloadTask(
       id: 'completed-1',
@@ -225,7 +239,6 @@ void main() {
 
     _seedTasks(container, [completed, failed]);
 
-    final notifier = container.read(downloadsListProvider.notifier);
     await notifier.resumeAll();
 
     expect(completed.status.value, DownloadStatus.completed,

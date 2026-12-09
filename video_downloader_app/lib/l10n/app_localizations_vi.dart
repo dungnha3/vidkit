@@ -25,9 +25,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get navFiles => 'Thư viện';
 
   @override
-  String get navVault => 'Bảo mật';
-
-  @override
   String get navSettings => 'Cài đặt';
 
   @override
@@ -107,16 +104,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsThemeSystem => 'Hệ thống';
 
   @override
-  String get vaultPinPrompt => 'Nhập mã PIN';
-
-  @override
   String get vaultSetupPin => 'Tạo mã PIN mới';
-
-  @override
-  String get vaultConfirmPin => 'Xác nhận mã PIN';
-
-  @override
-  String get vaultWrongPin => 'Mã PIN không đúng';
 
   @override
   String get browserSearchHint => 'Nhập URL hoặc tìm kiếm...';
@@ -349,15 +337,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get vaultTitle => 'Bảo mật';
 
   @override
-  String get vaultLocked => 'Đã khóa';
-
-  @override
-  String get vaultUnlockPrompt => 'Nhập mã PIN để mở khóa';
-
-  @override
-  String get browserHome => 'Trang chủ';
-
-  @override
   String get browserBookmarks => 'Đánh dấu';
 
   @override
@@ -437,10 +416,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get browserBookmarksEmpty => 'Chưa có dấu trang';
 
   @override
-  String get browserBookmarksEmptyHint =>
-      'Lưu một trang từ trình duyệt để xem tại đây.';
-
-  @override
   String browserBookmarkOptions(String title) {
     return 'Tùy chọn cho $title';
   }
@@ -497,11 +472,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get vaultDecrypting => 'Đang giải mã an toàn...';
 
   @override
-  String vaultDecryptError(String error) {
-    return 'Lỗi phát tệp bảo mật: $error';
-  }
-
-  @override
   String get actionDeletePermanently => 'Xóa Vĩnh Viễn';
 
   @override
@@ -513,18 +483,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không thể xóa tệp và tệp vẫn được bảo vệ. Hãy thử lại.';
 
   @override
-  String vaultRestoreError(String error) {
-    return 'Lỗi khôi phục: $error';
-  }
-
-  @override
   String get vaultEmpty => 'Thư mục bảo mật trống';
 
   @override
   String get vaultEmptySub => 'Các video được bảo mật sẽ hiển thị ở đây';
-
-  @override
-  String get actionRestore => 'Khôi phục';
 
   @override
   String get onboardingNext => 'Tiếp tục';
@@ -549,39 +511,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get onboardingAgreePrompt =>
       'Vui lòng đồng ý với Điều khoản sử dụng để tiếp tục';
-
-  @override
-  String get onboardingStartTrial => 'Dùng thử Pro 3 ngày miễn phí';
-
-  @override
-  String get onboardingContinueFree => 'Tiếp tục với bản Free';
-
-  @override
-  String get onboardingFreeVsProTitle => 'Chọn gói dịch vụ của bạn';
-
-  @override
-  String get onboardingFeatureNoAds => 'Không quảng cáo';
-
-  @override
-  String get onboardingFeature4K => 'Tải video 4K/HD';
-
-  @override
-  String get onboardingFeatureVault => 'Thư mục bảo mật';
-
-  @override
-  String get onboardingFeatureTabs => 'Số Tab không giới hạn';
-
-  @override
-  String get onboardingFeatureFree => 'Bản Free';
-
-  @override
-  String get onboardingFeaturePro => 'Bản Pro';
-
-  @override
-  String get onboardingFeatureUnlimited => 'Không giới hạn';
-
-  @override
-  String get onboardingFeatureStandard => 'Chất lượng thường';
 
   @override
   String get slide1Title => 'Duyệt web thông minh';
@@ -692,9 +621,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get downloadsDoneTitle => 'HOÀN TẤT';
 
   @override
-  String get downloadsWaitingMax => 'Đang chờ... (Tải tối đa 3 video cùng lúc)';
-
-  @override
   String get downloadsWaitingWifi => 'Chờ Wi‑Fi';
 
   @override
@@ -705,9 +631,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get downloadsStarting => 'Đang bắt đầu...';
-
-  @override
-  String get downloadsSpeedPrefix => 'Tốc độ: ';
 
   @override
   String downloadsFailedDetail(String error) {
@@ -939,10 +862,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get subscriptionBenefitFastDownloads => 'Tải đa luồng nhanh hơn';
 
   @override
-  String get subscriptionBenefitUnlimitedTabs =>
-      'Không giới hạn tab trình duyệt';
-
-  @override
   String get subscriptionLoadingPackages => 'Đang tải các gói…';
 
   @override
@@ -1002,10 +921,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get subscriptionPrivacy => 'Chính sách bảo mật';
 
   @override
-  String get subscriptionBillingDisclosure =>
-      'Gói đăng ký tự động gia hạn cho đến khi bạn hủy trong tài khoản cửa hàng ứng dụng. Việc hủy chỉ dừng lần gia hạn tiếp theo và không tự động tạo yêu cầu hoàn tiền.';
-
-  @override
   String get subscriptionManage => 'Quản lý gói đăng ký';
 
   @override
@@ -1063,24 +978,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String subscriptionPeriodYears(int count) {
     return '$count năm';
   }
-
-  @override
-  String get subscriptionDurationWeekly => 'Hàng tuần';
-
-  @override
-  String get subscriptionDurationMonthly => 'Hàng tháng';
-
-  @override
-  String get subscriptionDurationTwoMonths => 'Mỗi 2 tháng';
-
-  @override
-  String get subscriptionDurationThreeMonths => 'Mỗi 3 tháng';
-
-  @override
-  String get subscriptionDurationSixMonths => 'Mỗi 6 tháng';
-
-  @override
-  String get subscriptionDurationYearly => 'Hàng năm';
 
   @override
   String get subscriptionDurationLifetime => 'Trọn đời';
@@ -1215,9 +1112,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get guideDone => 'Hoàn thành';
-
-  @override
-  String get guideShowHelp => 'Cách sử dụng';
 
   @override
   String get guideBrowseAction => 'Duyệt tìm video';
@@ -2002,9 +1896,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get vaultUseBiometricsAction => 'Dùng sinh trắc học';
 
   @override
-  String get vaultLeaveAction => 'Rời Thư mục bảo mật';
-
-  @override
   String get vaultRestoring => 'Đang khôi phục…';
 
   @override
@@ -2247,4 +2138,208 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get batchDone => 'Xong';
+
+  @override
+  String get filesSearchAction => 'Tìm tệp';
+
+  @override
+  String get filesSearchHint => 'Tìm tệp trong thư viện...';
+
+  @override
+  String get filesSortTooltip => 'Sắp xếp tệp';
+
+  @override
+  String get filesSortNewest => 'Mới nhất';
+
+  @override
+  String get filesSortOldest => 'Cũ nhất';
+
+  @override
+  String get filesSortName => 'Tên (A–Z)';
+
+  @override
+  String get filesSortSize => 'Dung lượng lớn nhất';
+
+  @override
+  String get filesSelectAction => 'Chọn nhiều';
+
+  @override
+  String get filesSelectAllAction => 'Chọn tất cả';
+
+  @override
+  String filesSelectedCount(int count) {
+    return 'Đã chọn $count';
+  }
+
+  @override
+  String filesBulkDeleteTitle(int count) {
+    return 'Xóa $count tệp?';
+  }
+
+  @override
+  String filesBulkDeleteConfirmation(int count) {
+    return 'Hành động này sẽ xóa vĩnh viễn $count tệp đã chọn khỏi thiết bị.';
+  }
+
+  @override
+  String filesBulkMoveTitle(int count) {
+    return 'Đưa $count tệp vào Két bảo mật?';
+  }
+
+  @override
+  String filesBulkDeletedCount(int count) {
+    return 'Đã xóa $count tệp.';
+  }
+
+  @override
+  String filesBulkMovedCount(int count) {
+    return 'Đã đưa $count tệp vào Két bảo mật.';
+  }
+
+  @override
+  String get filesActionViewImage => 'Xem ảnh';
+
+  @override
+  String get downloadsConverting => 'Đang chuyển đổi sang MP3…';
+
+  @override
+  String downloadsConvertingProgress(int progress) {
+    return 'Đang chuyển đổi sang MP3 ($progress%)…';
+  }
+
+  @override
+  String get downloadsPublishing => 'Đang lưu vào thiết bị…';
+
+  @override
+  String get downloadsClearCompletedAction => 'Dọn mục đã xong';
+
+  @override
+  String downloadsClearedCompletedMessage(int count) {
+    return 'Đã dọn $count mục đã tải xong.';
+  }
+
+  @override
+  String get deviceMediaAllAlbums => 'Tất cả video';
+
+  @override
+  String get deviceMediaAlbumLabel => 'Album';
+
+  @override
+  String get deviceMediaRefresh => 'Làm mới';
+
+  @override
+  String get browserBookmarksSearchHint => 'Tìm dấu trang...';
+
+  @override
+  String get browserBookmarksNoMatches =>
+      'Không có dấu trang nào khớp tìm kiếm.';
+
+  @override
+  String get browserStartPageBookmarkBlocked =>
+      'Hãy mở một trang web trước khi lưu dấu trang.';
+
+  @override
+  String get settingsRateAppTitle => 'Đánh giá VidKit';
+
+  @override
+  String get settingsRateAppSubtitle => 'Gửi đánh giá trên cửa hàng ứng dụng';
+
+  @override
+  String get downloadsNotificationDownloadingTitle => 'Đang tải xuống video';
+
+  @override
+  String downloadsNotificationProcessing(String title) {
+    return '$title (Đang xử lý)';
+  }
+
+  @override
+  String get downloadsStoragePermissionRequired =>
+      'Cần quyền lưu trữ để lưu tệp vào thư mục công khai';
+
+  @override
+  String get downloadsNetworkInterrupted => 'Gián đoạn kết nối mạng';
+
+  @override
+  String get downloadsInterruptedTapRetry => 'Gián đoạn - Bấm thử lại';
+
+  @override
+  String get downloadsNotificationInterruptedTitle => 'Tải xuống bị gián đoạn';
+
+  @override
+  String downloadsNotificationInterruptedBody(String title) {
+    return 'Tệp \"$title\" chưa hoàn tất. Bấm để thử lại.';
+  }
+
+  @override
+  String downloadsCompletionError(String error) {
+    return 'Không thể hoàn tất tải xuống: $error';
+  }
+
+  @override
+  String downloadsInterruptedError(String error) {
+    return 'Tải xuống bị gián đoạn: $error';
+  }
+
+  @override
+  String get downloadsFileNotFoundError => 'Không tìm thấy tệp đã tải xuống';
+
+  @override
+  String downloadsPersistConversionError(String error) {
+    return 'Không thể lưu trạng thái chuyển đổi: $error';
+  }
+
+  @override
+  String get downloadsConversionFailed =>
+      'Không thể chuyển đổi tệp tải xuống sang MP3';
+
+  @override
+  String downloadsPersistPublishError(String error) {
+    return 'Không thể lưu trạng thái xuất bản: $error';
+  }
+
+  @override
+  String downloadsVerifyFileError(String error) {
+    return 'Không thể kiểm tra tệp đã xuất bản: $error';
+  }
+
+  @override
+  String downloadsPrepareDestinationError(String error) {
+    return 'Không thể chuẩn bị nơi lưu tệp: $error';
+  }
+
+  @override
+  String downloadsSaveToDeviceError(String error) {
+    return 'Không thể lưu tệp vào bộ nhớ thiết bị: $error';
+  }
+
+  @override
+  String downloadsPersistCompleteError(String error) {
+    return 'Không thể lưu trạng thái hoàn tất: $error';
+  }
+
+  @override
+  String get downloadsNotificationCompletedTitle => 'Hoàn tất tải xuống';
+
+  @override
+  String downloadsRecoverConversionError(String error) {
+    return 'Không thể khôi phục chuyển đổi: $error';
+  }
+
+  @override
+  String get downloadsSaveFailedTapRetry => 'Lưu tệp thất bại - Bấm thử lại';
+
+  @override
+  String get downloadsNotificationSaveFailedTitle =>
+      'Không thể lưu tệp tải xuống';
+
+  @override
+  String downloadsDiscardError(String error) {
+    return 'Không thể hủy tải xuống: $error';
+  }
+
+  @override
+  String get guideMockupBrowserTitle => 'Trình duyệt VidKit';
+
+  @override
+  String get guideMockupVideoSites => 'Trang web video';
 }

@@ -1,6 +1,7 @@
 ﻿package com.nltdstudio.vidkit
 
 import android.content.Intent
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
@@ -26,7 +27,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity: FlutterActivity() {
-    private val PIP_METHOD_CHANNEL = "com.example.video_downloader_app/pip"
+    private val PIP_METHOD_CHANNEL = "com.nltdstudio.vidkit/pip"
     private val publicationPreferencesName = "vidkit_publications"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -50,11 +51,20 @@ class MainActivity: FlutterActivity() {
                         result.error("INVALID_ARGS", "Picture in picture aspect ratio must be positive", null)
                         return@setMethodCallHandler
                     }
-                    val rational = Rational(width, height)
-                    val params = PictureInPictureParams.Builder()
-                        .setAspectRatio(rational)
-                        .build()
-                    result.success(enterPictureInPictureMode(params))
+                    try {
+                        val ratio = width.toDouble() / height.toDouble()
+                        val rational = when {
+                            ratio > 2.39 -> Rational(239, 100)
+                            ratio < 1.0 / 2.39 -> Rational(100, 239)
+                            else -> Rational(width, height)
+                        }
+                        val params = PictureInPictureParams.Builder()
+                            .setAspectRatio(rational)
+                            .build()
+                        result.success(enterPictureInPictureMode(params))
+                    } catch (e: Exception) {
+                        result.error("PIP_FAILED", e.message, null)
+                    }
                 }
                 "isPipSupported" -> {
                     result.success(
@@ -67,7 +77,7 @@ class MainActivity: FlutterActivity() {
         }
 
         // --- Default Browser Settings Channel ---
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.video_downloader_app/default_browser").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nltdstudio.vidkit/default_browser").setMethodCallHandler { call, result ->
             if (call.method == "openDefaultBrowserSettings") {
                 try {
                     val intent = Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
@@ -83,7 +93,7 @@ class MainActivity: FlutterActivity() {
         }
 
         // --- Audio Extractor Channel ---
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.video_downloader_app/audio_extractor").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nltdstudio.vidkit/audio_extractor").setMethodCallHandler { call, result ->
             if (call.method == "extractAudio") {
                 val inputPath = call.argument<String>("inputPath")
                 val outputPath = call.argument<String>("outputPath")
@@ -96,12 +106,16 @@ class MainActivity: FlutterActivity() {
                         )
                         return@setMethodCallHandler
                     }
-                    val success = extractAudio(inputPath, outputPath)
-                    if (success) {
-                        result.success(outputPath)
-                    } else {
-                        result.error("EXTRACTION_FAILED", "Failed to extract audio natively", null)
-                    }
+                    Thread {
+                        val success = extractAudio(inputPath, outputPath)
+                        runOnUiThread {
+                            if (success) {
+                                result.success(outputPath)
+                            } else {
+                                result.error("EXTRACTION_FAILED", "Failed to extract audio natively", null)
+                            }
+                        }
+                    }.start()
                 } else {
                     result.error("INVALID_ARGS", "Missing inputPath or outputPath", null)
                 }
@@ -111,14 +125,14 @@ class MainActivity: FlutterActivity() {
         }
 
         // --- Security (Screenshot Blocking) Channel ---
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.videodowload.app/security").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nltdstudio.vidkit/security").setMethodCallHandler { call, result ->
             when (call.method) {
                 "enableSecureMode" -> {
-                    activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                     result.success(null)
                 }
                 "disableSecureMode" -> {
-                    activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -126,7 +140,7 @@ class MainActivity: FlutterActivity() {
         }
 
         // --- Named share targets with generic chooser fallback ---
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.video_downloader_app/target_share").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nltdstudio.vidkit/target_share").setMethodCallHandler { call, result ->
             if (call.method != "shareToApp") {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -167,7 +181,7 @@ class MainActivity: FlutterActivity() {
             }
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.video_downloader_app/battery_optimization").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nltdstudio.vidkit/battery_optimization").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isIgnoringBatteryOptimizations" -> {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
@@ -189,7 +203,7 @@ class MainActivity: FlutterActivity() {
             }
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.videodowload.app/storage").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nltdstudio.vidkit/storage").setMethodCallHandler { call, result ->
             if (call.method != "getFreeBytes") {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -206,7 +220,7 @@ class MainActivity: FlutterActivity() {
             }
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example.video_downloader_app/media_store").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nltdstudio.vidkit/media_store").setMethodCallHandler { call, result ->
             val mediaType = call.argument<String>("mediaType")
                 ?: if (call.argument<Boolean>("isAudioOnly") == true) "audio" else "video"
             when (call.method) {
@@ -290,6 +304,27 @@ class MainActivity: FlutterActivity() {
                         } catch (error: Exception) {
                             result.error("ABANDON_FAILED", error.message ?: "Publication could not be abandoned", null)
                         }
+                    }
+                }
+                "deletePublicMedia" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank()) {
+                        result.error("INVALID_PATH", "A media path is required", null)
+                    } else {
+                        Thread {
+                            try {
+                                val deleted = deletePublicMedia(path)
+                                runOnUiThread { result.success(deleted) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.error(
+                                        "DELETE_FAILED",
+                                        error.message ?: "Public media could not be deleted",
+                                        null
+                                    )
+                                }
+                            }
+                        }.start()
                     }
                 }
                 else -> result.notImplemented()
@@ -623,6 +658,60 @@ class MainActivity: FlutterActivity() {
         else -> "${Environment.DIRECTORY_MOVIES}/VidKit/"
     }
 
+    private fun deletePublicMedia(rawPath: String): Boolean {
+        val file = File(rawPath)
+        val candidates = linkedSetOf(file.absolutePath)
+        try {
+            candidates.add(file.canonicalPath)
+        } catch (_: java.io.IOException) {}
+
+        val managedRoots = listOf("video", "audio", "image").map { type ->
+            val dir = publicMediaDirectory(type)
+            try {
+                dir.canonicalPath
+            } catch (_: java.io.IOException) {
+                dir.absolutePath
+            }
+        }
+        val isManagedPublicFile = candidates.any { candidate ->
+            managedRoots.any { root ->
+                candidate == root || candidate.startsWith("$root${File.separator}")
+            }
+        }
+        if (!isManagedPublicFile) {
+            return false
+        }
+
+        var deletedRows = 0
+        val collections = listOf(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        )
+        for (collection in collections) {
+            for (candidate in candidates) {
+                contentResolver.query(
+                    collection,
+                    arrayOf(MediaStore.MediaColumns._ID),
+                    "${MediaStore.MediaColumns.DATA} = ?",
+                    arrayOf(candidate),
+                    null
+                )?.use { cursor ->
+                    val idIndex = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                    while (cursor.moveToNext()) {
+                        val itemUri = ContentUris.withAppendedId(collection, cursor.getLong(idIndex))
+                        deletedRows += contentResolver.delete(itemUri, null, null)
+                    }
+                }
+            }
+        }
+
+        if (file.exists()) {
+            file.delete()
+        }
+        return deletedRows > 0 || !file.exists()
+    }
+
     private fun mimeTypeFor(name: String, mediaType: String): String {
         val extension = name.substringAfterLast('.', "").lowercase()
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
@@ -665,7 +754,12 @@ class MainActivity: FlutterActivity() {
             val writeTrackIndex = muxer.addTrack(format)
             muxer.start()
             
-            val maxBufferSize = format.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE, 1024 * 1024)
+            val rawMaxSize = if (format.containsKey(android.media.MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                format.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE)
+            } else {
+                1024 * 1024
+            }
+            val maxBufferSize = rawMaxSize.coerceAtLeast(1024 * 1024)
             val buffer = java.nio.ByteBuffer.allocate(maxBufferSize)
             val bufferInfo = android.media.MediaCodec.BufferInfo()
             

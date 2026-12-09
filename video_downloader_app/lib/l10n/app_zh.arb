@@ -5,7 +5,6 @@
   "navBrowser": "浏览器",
   "navDownloads": "下载",
   "navFiles": "媒体库",
-  "navVault": "保险箱",
   "navSettings": "设置",
   "settingsHelpAboutSection": "帮助与关于",
   "settingsLanguage": "语言",
@@ -32,20 +31,29 @@
   "settingsThemeDark": "深色",
   "settingsThemeLight": "浅色",
   "settingsThemeSystem": "系统",
-  "vaultPinPrompt": "输入 PIN",
   "vaultSetupPin": "设置新 PIN",
-  "vaultConfirmPin": "确认 PIN",
-  "vaultWrongPin": "PIN 错误",
   "browserSearchHint": "输入 URL 或搜索...",
   "browserSearchSuggestionsEmpty": "输入以搜索…",
   "browserSuggestionAction": "搜索或打开 {suggestion}",
-  "@browserSuggestionAction": {"placeholders": {"suggestion": {"type": "String"}}},
+  "@browserSuggestionAction": {
+    "placeholders": {
+      "suggestion": {
+        "type": "String"
+      }
+    }
+  },
   "browserDetectedMediaAction": "下载检测到的视频",
   "browserBackAction": "返回",
   "browserAddressBarLabel": "地址和搜索",
   "browserOpenTabsAction": "{count, plural, other{打开 {count} 个标签页}}",
   "browserRunningDownloadsLabel": "{count, plural, other{正在下载 {count} 个项目}}",
-  "@browserRunningDownloadsLabel": {"placeholders": {"count": {"type": "int"}}},
+  "@browserRunningDownloadsLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "browserMenuAction": "打开浏览器菜单",
   "browserHistoryAction": "历史记录",
   "browserAddBookmarkAction": "添加书签",
@@ -88,12 +96,24 @@
   "downloadOptionsAudioTab": "音频 (MP3)",
   "browserChooseDownloadPrompt": "选择要下载的内容",
   "browserDetectedVideos": "检测到 {count} 个视频",
-  "@browserDetectedVideos": {"placeholders": {"count": {"type": "int"}}},
+  "@browserDetectedVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "browserBatchGrabberTitle": "批量下载",
   "browserBatchGrabberSubtitle": "获取此页面上的所有媒体",
   "browserUnknownSource": "未知来源",
   "browserVideoFrom": "来自 {source} 的视频",
-  "@browserVideoFrom": {"placeholders": {"source": {"type": "String"}}},
+  "@browserVideoFrom": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "browserChooseQualityAction": "选择画质",
   "browserBatchScanning": "正在扫描此页面上的媒体…",
   "browserAdblockTitle": "广告拦截器",
@@ -104,9 +124,6 @@
   "pauseAll": "全部暂停",
   "resumeAll": "全部恢复",
   "vaultTitle": "保险箱",
-  "vaultLocked": "已锁定",
-  "vaultUnlockPrompt": "输入 PIN 解锁",
-  "browserHome": "主页",
   "browserBookmarks": "书签",
   "browserBookmarksNestedTitle": "书签文件夹",
   "browserCreateFolderAction": "创建文件夹",
@@ -127,19 +144,42 @@
   "browserMoved": "已移动",
   "browserDeleteAction": "删除",
   "browserDeleteTitle": "删除 {name}？",
-  "@browserDeleteTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@browserDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "browserDeleteBookmarkConfirmation": "这会永久删除此书签。",
   "browserDeleteFolderConfirmation": "这会永久删除此文件夹及其中的所有内容。",
   "browserDeleted": "已删除",
   "browserBookmarksLoading": "正在加载书签",
   "browserBookmarksEmpty": "暂无书签",
-  "browserBookmarksEmptyHint": "从浏览器保存页面后可在此查看。",
   "browserBookmarkOptions": "{title} 的选项",
-  "@browserBookmarkOptions": {"placeholders": {"title": {"type": "String"}}},
+  "@browserBookmarkOptions": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserOpenFolderAction": "打开文件夹 {title}",
-  "@browserOpenFolderAction": {"placeholders": {"title": {"type": "String"}}},
+  "@browserOpenFolderAction": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserOpenBookmarkAction": "打开书签 {title}",
-  "@browserOpenBookmarkAction": {"placeholders": {"title": {"type": "String"}}},
+  "@browserOpenBookmarkAction": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserHistory": "历史记录",
   "browserHistoryClearAction": "清除历史记录",
   "browserHistoryClearShort": "清除",
@@ -158,28 +198,11 @@
   "vaultDeleteFailedProtected": "无法删除文件，该文件仍受保护。请重试。",
   "vaultEmpty": "保险箱为空",
   "vaultEmptySub": "安全的视频将显示在这里",
-  "actionRestore": "恢复",
   "queuedTasks": "{count} 个任务在队列中",
   "@queuedTasks": {
     "placeholders": {
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "vaultDecryptError": "安全文件播放错误: {error}",
-  "@vaultDecryptError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "vaultRestoreError": "恢复错误: {error}",
-  "@vaultRestoreError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
       }
     }
   },
@@ -209,12 +232,10 @@
   "downloadsEmptyDesc": "您从浏览器下载的视频将显示并在此处进行管理。",
   "downloadsActive": "下载中",
   "downloadsDoneTitle": "已完成",
-  "downloadsWaitingMax": "等待中... (最多 3 个并发下载)",
   "downloadsWaitingWifi": "正在等待 Wi-Fi",
   "wifiOnlyDownloadTitle": "仅通过 Wi-Fi 下载",
   "wifiOnlyDownloadSubtitle": "Wi-Fi 可用时自动继续下载",
   "downloadsStarting": "开始中...",
-  "downloadsSpeedPrefix": "速度: ",
   "downloadsFailedDetail": "错误：{error}",
   "downloadsPausedProgress": "已暂停（{progress}%）",
   "downloadsWaiting": "等待中…",
@@ -270,8 +291,12 @@
   "onboardingStepProgress": "第 {current} 步，共 {total} 步",
   "@onboardingStepProgress": {
     "placeholders": {
-      "current": {"type": "int"},
-      "total": {"type": "int"}
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "onboardingSkip": "跳过",
@@ -279,17 +304,6 @@
   "onboardingTerms": "使用条款",
   "onboardingPrivacy": "隐私政策",
   "onboardingAgreePrompt": "请同意使用条款后继续",
-  "onboardingStartTrial": "免费试用 Pro 3 天",
-  "onboardingContinueFree": "继续使用免费版",
-  "onboardingFreeVsProTitle": "选择你的方案",
-  "onboardingFeatureNoAds": "无广告",
-  "onboardingFeature4K": "4K 和 HD 下载",
-  "onboardingFeatureVault": "安全保险库",
-  "onboardingFeatureTabs": "无限浏览器标签页",
-  "onboardingFeatureFree": "免费方案",
-  "onboardingFeaturePro": "Pro 方案",
-  "onboardingFeatureUnlimited": "无限制",
-  "onboardingFeatureStandard": "标准画质",
   "slide1Title": "智能网页浏览",
   "slide1Desc": "使用安全的内置浏览器搜索并访问你喜爱的网站。",
   "slide2Title": "自动检测视频流",
@@ -308,7 +322,9 @@
   "settingsSaveLocationChanged": "保存位置已更改为：{path}",
   "@settingsSaveLocationChanged": {
     "placeholders": {
-      "path": { "type": "String" }
+      "path": {
+        "type": "String"
+      }
     }
   },
   "settingsOpenSourceLicenses": "开源许可",
@@ -318,7 +334,6 @@
   "subscriptionBenefit4k": "4K 下载画质",
   "subscriptionBenefitBatchDownloads": "批量下载",
   "subscriptionBenefitFastDownloads": "更快的多线程下载",
-  "subscriptionBenefitUnlimitedTabs": "无限浏览器标签页",
   "subscriptionLoadingPackages": "正在加载方案…",
   "subscriptionPackagesUnavailable": "当前没有可用的订阅方案。",
   "subscriptionPackagesError": "无法加载订阅方案。",
@@ -337,7 +352,6 @@
   "subscriptionRestoreFailed": "无法恢复你的购买记录。",
   "subscriptionTerms": "使用条款",
   "subscriptionPrivacy": "隐私政策",
-  "subscriptionBillingDisclosure": "订阅会自动续订，直至你在应用商店账户中取消。取消会停止后续续订，但不会自动提出退款申请。",
   "subscriptionManage": "管理订阅",
   "subscriptionManageFailed": "无法打开订阅管理页面。",
   "subscriptionActiveRecurring": "您的定期订阅已生效。",
@@ -351,12 +365,6 @@
   "subscriptionPeriodWeeks": "{count} 周",
   "subscriptionPeriodMonths": "{count} 个月",
   "subscriptionPeriodYears": "{count} 年",
-  "subscriptionDurationWeekly": "每周",
-  "subscriptionDurationMonthly": "每月",
-  "subscriptionDurationTwoMonths": "每 2 个月",
-  "subscriptionDurationThreeMonths": "每 3 个月",
-  "subscriptionDurationSixMonths": "每 6 个月",
-  "subscriptionDurationYearly": "每年",
   "subscriptionDurationLifetime": "终身",
   "subscriptionDurationUnknown": "订阅",
   "subscriptionRewardedWatch": "观看广告：一个视频享受 Pro",
@@ -371,12 +379,33 @@
   "onboardingTermsConnector": "和",
   "clipboardUnknownLink": "链接",
   "clipboardLinkDetected": "在剪贴板中检测到链接：{domain}",
-  "@clipboardLinkDetected": {"placeholders": {"domain": {"type": "String"}}},
+  "@clipboardLinkDetected": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
   "actionOpen": "打开",
   "downloadCompletedSingle": "下载完成：{title}",
-  "@downloadCompletedSingle": {"placeholders": {"title": {"type": "String"}}},
+  "@downloadCompletedSingle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "downloadCompletedMultiple": "下载完成：{title}\n以及另外 {count} 个视频",
-  "@downloadCompletedMultiple": {"placeholders": {"title": {"type": "String"}, "count": {"type": "int"}}},
+  "@downloadCompletedMultiple": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "actionPlay": "播放",
   "actionShare": "分享",
   "shareSheetTitle": "分享文件",
@@ -397,10 +426,15 @@
   "vaultMoveAuthenticationTitle": "验证后移至保险箱",
   "vaultMoveSuccess": "文件已成功移至保险箱。",
   "filesVaultMoveProgress": "正在加密并将 {filename} 移至保险箱",
-  "@filesVaultMoveProgress": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesVaultMoveProgress": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "guideNext": "下一步",
   "guideDone": "完成",
-  "guideShowHelp": "使用方法",
   "guideBrowseAction": "浏览查找视频",
   "guideBrowseTitle": "浏览并下载",
   "guideBrowseSubtitle": "检测页面媒体，然后选择要保存的内容",
@@ -481,24 +515,54 @@
   "playlistEmptyTitle": "还没有播放列表",
   "playlistEmptyDescription": "创建播放列表来整理已保存的音频和视频。",
   "playlistItemCount": "{count, plural, =0{没有项目} =1{1 个项目} other{{count} 个项目}}",
-  "@playlistItemCount": {"placeholders": {"count": {"type": "int"}}},
+  "@playlistItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "playlistOptionsTooltip": "{name} 的选项",
-  "@playlistOptionsTooltip": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistOptionsTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPlayTooltip": "播放播放列表",
   "playlistDetailEmptyTitle": "此播放列表为空",
   "playlistDetailEmptyDescription": "从媒体库添加文件即可开始播放。",
   "playlistRemoveTooltip": "从播放列表中移除 {name}",
-  "@playlistRemoveTooltip": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistRemoveTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistUnavailableTitle": "播放列表不可用",
   "playlistMissingFileLabel": "设备上已不存在 {name}",
-  "@playlistMissingFileLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistMissingFileLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistNoPlayableTitle": "没有可播放的文件",
   "playlistNoPlayableDescription": "播放此列表前，请移除设备上已不存在的文件。",
   "filesActionAddToPlaylist": "添加到播放列表",
   "playlistSelectTitle": "添加到播放列表",
   "playlistAddFilesAction": "添加文件",
   "playlistAddedSuccess": "已添加到 {name}",
-  "@playlistAddedSuccess": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistAddedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistLoading": "正在加载播放列表",
   "playlistLoadError": "无法加载播放列表",
   "playlistLoadErrorDescription": "无法加载你的播放列表，请重试。",
@@ -527,21 +591,51 @@
   "filesFilterAudioName": "音频",
   "filesFilterVideoName": "视频",
   "filesFilteredEmpty": "没有符合此筛选条件的{type}文件。",
-  "@filesFilteredEmpty": {"placeholders": {"type": {"type": "String"}}},
+  "@filesFilteredEmpty": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "filesShowAll": "显示全部文件",
   "filesRefresh": "刷新文件",
   "filesLoading": "正在加载已下载文件",
   "filesFileOptions": "{filename} 的选项",
-  "@filesFileOptions": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesFileOptions": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesActionSheetLabel": "{filename} 的文件操作",
-  "@filesActionSheetLabel": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesActionSheetLabel": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesActionPlayVideo": "播放视频",
   "filesActionPlayAudio": "播放音频",
   "filesActionExtractAudio": "提取音频 (M4A)",
   "filesAudioExtracting": "正在从 {filename} 提取音频…",
-  "@filesAudioExtracting": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesAudioExtracting": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesAudioSaved": "音频已保存为 {filename}。",
-  "@filesAudioSaved": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesAudioSaved": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesAudioFailed": "无法提取音频，请重试。",
   "filesVaultSetupTitle": "设置安全保险箱 PIN",
   "filesVaultAccessTitle": "输入安全保险箱 PIN",
@@ -564,9 +658,21 @@
   "filesVaultDecoyPinMatchError": "诱饵 PIN 必须与主 PIN 不同。",
   "filesVaultPinCreated": "安全保险箱 PIN 已创建。",
   "filesVaultLocked": "安全保险箱已锁定，请在 {seconds} 秒后重试。",
-  "@filesVaultLocked": {"placeholders": {"seconds": {"type": "int"}}},
+  "@filesVaultLocked": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "filesVaultWrongPin": "PIN 不正确，还可尝试 {attempts} 次。",
-  "@filesVaultWrongPin": {"placeholders": {"attempts": {"type": "int"}}},
+  "@filesVaultWrongPin": {
+    "placeholders": {
+      "attempts": {
+        "type": "int"
+      }
+    }
+  },
   "filesVaultWipeTitle": "安全保险箱已锁定",
   "filesVaultWipeAttemptsExceeded": "PIN 错误次数过多。",
   "filesVaultWipeDescription": "你可以等待锁定结束，或永久清除安全保险箱中的所有文件和 PIN 以进行重置。此操作无法撤销。",
@@ -582,9 +688,21 @@
   "filesRenameHint": "新文件名",
   "filesRenameAction": "重命名",
   "filesDeleteTitle": "删除 {filename}？",
-  "@filesDeleteTitle": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesDeleteTitle": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesDeleteConfirmation": "此操作会从设备中永久删除 {filename}。",
-  "@filesDeleteConfirmation": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesDeleteConfirmation": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "settingsClearCookiesTitle": "清除 Cookie",
   "settingsClearCookiesSubtitle": "你可能需要重新登录网站",
   "clearCookiesDialogTitle": "清除所有浏览器 Cookie？",
@@ -611,9 +729,24 @@
   "settingsRetryFailedInProgress": "正在重试失败的下载",
   "settingsRetryFailedNone": "没有可重试的失败下载。",
   "settingsRetryFailedSuccess": "已重新加入队列的失败下载：{count}。",
-  "@settingsRetryFailedSuccess": {"placeholders": {"count": {"type": "int"}}},
+  "@settingsRetryFailedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsRetryFailedPartial": "已重新加入队列：{retried}。无法重试：{failed}。",
-  "@settingsRetryFailedPartial": {"placeholders": {"retried": {"type": "int"}, "failed": {"type": "int"}}},
+  "@settingsRetryFailedPartial": {
+    "placeholders": {
+      "retried": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "settingsRetryFailedError": "无法将失败的下载重新加入队列，请重试。",
   "settingsClearCompletedTitle": "清除已完成的下载记录",
   "settingsClearCompletedSubtitle": "已下载的文件仍保留在此设备上",
@@ -623,9 +756,24 @@
   "settingsClearCompletedInProgress": "正在清除已完成的下载记录",
   "settingsClearCompletedNone": "没有可清除的已完成下载记录。",
   "settingsClearCompletedSuccess": "已清除的下载记录：{count}。",
-  "@settingsClearCompletedSuccess": {"placeholders": {"count": {"type": "int"}}},
+  "@settingsClearCompletedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsClearCompletedPartial": "已清除：{cleared}。无法清除：{failed}。",
-  "@settingsClearCompletedPartial": {"placeholders": {"cleared": {"type": "int"}, "failed": {"type": "int"}}},
+  "@settingsClearCompletedPartial": {
+    "placeholders": {
+      "cleared": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "settingsClearCompletedError": "无法清除已完成的下载记录，请重试。",
   "settingsPrivacySecuritySection": "隐私与安全",
   "settingsDiagnosticsSubtitle": "可选。与 Google Firebase 分享应用和设备信息、使用事件及崩溃详情。",
@@ -641,16 +789,33 @@
   "vaultCurrentPinLabel": "当前 PIN",
   "vaultUnlockAction": "解锁",
   "vaultUseBiometricsAction": "使用生物识别",
-  "vaultLeaveAction": "离开安全保险箱",
   "vaultRestoring": "正在恢复…",
   "vaultFileOptions": "{filename} 的选项",
-  "@vaultFileOptions": {"placeholders": {"filename": {"type": "String"}}},
+  "@vaultFileOptions": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "vaultPlaySecureAction": "安全播放",
   "vaultRestoreAction": "恢复到媒体库",
   "vaultRestoreCollisionMessage": "名为“{filename}”的文件已存在。要恢复为单独副本吗？",
-  "@vaultRestoreCollisionMessage": {"placeholders": {"filename": {"type": "String"}}},
+  "@vaultRestoreCollisionMessage": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "vaultFilesProtected": "已加密 · 已保护 {count} 个文件",
-  "@vaultFilesProtected": {"placeholders": {"count": {"type": "int"}}},
+  "@vaultFilesProtected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "vaultSettingsTooltip": "保险箱设置",
   "vaultSettingsAuthenticationTitle": "验证后打开保险箱设置",
   "vaultAuthenticationTitle": "验证保险箱访问权限",
@@ -693,7 +858,19 @@
   "playerErrorDescription": "请检查文件或网络连接，然后重试。",
   "playerRetry": "重试",
   "playerTrackPosition": "{current}/{total}：{name}",
-  "@playerTrackPosition": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}, "name": {"type": "String"}}},
+  "@playerTrackPosition": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playerMissingMediaTitle": "媒体已不可用",
   "playerMissingMediaDescription": "此文件已不可用。返回播放列表将其移除，或选择其他文件。",
   "playerReturnToPlaylist": "返回播放列表",
@@ -716,6 +893,214 @@
   "batchQueueRetry": "重试失败项",
   "batchViewProgress": "查看进度",
   "batchDone": "完成",
-  "@batchQueueQueued": {"placeholders": {"count": {"type": "int"}}},
-  "@batchQueueSummary": {"placeholders": {"accepted": {"type": "int"}, "failed": {"type": "int"}}}
+  "@batchQueueQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@batchQueueSummary": {
+    "placeholders": {
+      "accepted": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "filesSearchAction": "搜索文件",
+  "filesSearchHint": "搜索媒体库文件...",
+  "filesSortTooltip": "排序文件",
+  "filesSortNewest": "最新优先",
+  "filesSortOldest": "最早优先",
+  "filesSortName": "名称 (A–Z)",
+  "filesSortSize": "最大优先",
+  "filesSelectAction": "多选",
+  "filesSelectAllAction": "全选",
+  "filesSelectedCount": "已选 {count} 项",
+  "@filesSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeleteTitle": "删除 {count} 个文件？",
+  "@filesBulkDeleteTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeleteConfirmation": "这将从设备中永久删除所选的 {count} 个文件。",
+  "@filesBulkDeleteConfirmation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkMoveTitle": "将 {count} 个文件移至保险箱？",
+  "@filesBulkMoveTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeletedCount": "已删除 {count} 个文件。",
+  "@filesBulkDeletedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkMovedCount": "已将 {count} 个文件移至保险箱。",
+  "@filesBulkMovedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesActionViewImage": "查看图片",
+  "downloadsConverting": "正在转换为 MP3…",
+  "downloadsConvertingProgress": "正在转换为 MP3 ({progress}%)…",
+  "@downloadsConvertingProgress": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsPublishing": "正在保存到设备…",
+  "downloadsClearCompletedAction": "清除已完成",
+  "downloadsClearedCompletedMessage": "已清除 {count} 条已完成记录。",
+  "@downloadsClearedCompletedMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceMediaAllAlbums": "全部视频",
+  "deviceMediaAlbumLabel": "相册",
+  "deviceMediaRefresh": "刷新",
+  "browserBookmarksSearchHint": "搜索书签...",
+  "browserBookmarksNoMatches": "没有匹配的书签。",
+  "browserStartPageBookmarkBlocked": "请先打开网页再保存书签。",
+  "settingsRateAppTitle": "评价 VidKit",
+  "settingsRateAppSubtitle": "在应用商店分享您的评价",
+  "downloadsNotificationDownloadingTitle": "正在下载视频",
+  "downloadsNotificationProcessing": "{title}（处理中）",
+  "@downloadsNotificationProcessing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsStoragePermissionRequired": "需要存储权限才能保存到公共文件夹",
+  "downloadsNetworkInterrupted": "网络连接中断",
+  "downloadsInterruptedTapRetry": "已中断 — 点击重试",
+  "downloadsNotificationInterruptedTitle": "下载已中断",
+  "downloadsNotificationInterruptedBody": "“{title}”尚未完成。点击重试。",
+  "@downloadsNotificationInterruptedBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsCompletionError": "无法完成下载：{error}",
+  "@downloadsCompletionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsInterruptedError": "下载已中断：{error}",
+  "@downloadsInterruptedError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsFileNotFoundError": "未找到已下载的文件",
+  "downloadsPersistConversionError": "无法保存转换状态：{error}",
+  "@downloadsPersistConversionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsConversionFailed": "无法将下载的文件转换为 MP3",
+  "downloadsPersistPublishError": "无法保存文件状态：{error}",
+  "@downloadsPersistPublishError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsVerifyFileError": "无法验证已保存的文件：{error}",
+  "@downloadsVerifyFileError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsPrepareDestinationError": "无法准备保存位置：{error}",
+  "@downloadsPrepareDestinationError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsSaveToDeviceError": "无法将文件保存到设备存储：{error}",
+  "@downloadsSaveToDeviceError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsPersistCompleteError": "无法保存完成状态：{error}",
+  "@downloadsPersistCompleteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsNotificationCompletedTitle": "下载完成",
+  "downloadsRecoverConversionError": "无法恢复转换：{error}",
+  "@downloadsRecoverConversionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsSaveFailedTapRetry": "保存失败 — 点击重试",
+  "downloadsNotificationSaveFailedTitle": "无法保存下载文件",
+  "downloadsDiscardError": "无法取消下载：{error}",
+  "@downloadsDiscardError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "guideMockupBrowserTitle": "VidKit 浏览器",
+  "guideMockupVideoSites": "视频网站"
 }

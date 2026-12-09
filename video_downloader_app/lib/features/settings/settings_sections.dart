@@ -345,7 +345,7 @@ class SettingsSubscriptionCard extends StatelessWidget {
 }
 
 extension _SettingsSections on _SettingsScreenState {
-  Widget _buildSubscriptionCard(dynamic subscription, BuildContext context) {
+  Widget _buildSubscriptionCard(SubscriptionState subscription, BuildContext context) {
     return SettingsSubscriptionCard(
       isPro: subscription.isPro,
       onOpenSubscription: () => Navigator.of(context).pushNamed('/subscription'),

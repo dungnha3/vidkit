@@ -72,7 +72,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '439658372202',
     projectId: 'videodownloader-app-dmluc',
     storageBucket: 'videodownloader-app-dmluc.firebasestorage.app',
-    iosBundleId: 'com.example.videoDownloaderApp',
+    iosBundleId: 'com.nltdstudio.vidkit',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(

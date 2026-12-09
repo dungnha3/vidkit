@@ -55,9 +55,9 @@ void main() {
       loadCustomDirectory: () async => customPath,
       loadExternalDirectory: () async => tempRoot,
       loadDocumentsDirectory: () async => tempRoot,
-      loadPublicDirectory: (isAudioOnly) async =>
+      loadPublicDirectory: (bool isAudioOnly) async =>
           isAudioOnly ? musicDir : moviesDir,
-      publishPublicFile: (stagedFile, isAudioOnly) async {
+      publishPublicFile: (File stagedFile, bool isAudioOnly) async {
         final targetDirectory = isAudioOnly ? musicDir : moviesDir;
         final targetFile = File('${targetDirectory.path}/${stagedFile.uri.pathSegments.last}');
         await stagedFile.copy(targetFile.path);
@@ -193,11 +193,13 @@ void main() {
         ),
         locale: const Locale('en'),
       );
-      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
       await tester.pumpAndSettle();
 
       // Vault screen shows the item
-      expect(find.text('test_item.mp3.enc'), findsOneWidget);
+      expect(find.text('test_item.mp3'), findsOneWidget);
 
       // Tap popup menu on the item
       await tester.tap(find.byType(PopupMenuButton<String>));
@@ -213,7 +215,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         if (restoredCallbackFired) break;
         await tester.runAsync(
-          () => Future.delayed(const Duration(milliseconds: 50)),
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
         );
       }
       await tester.pump(const Duration(milliseconds: 100));
@@ -223,7 +225,7 @@ void main() {
       expect(restoredCallbackFired, isTrue);
 
       // Vault file list reloads and no longer shows the item
-      expect(find.text('test_item.mp3.enc'), findsNothing);
+      expect(find.text('test_item.mp3'), findsNothing);
       expect(vaultFile.existsSync(), isFalse);
     });
   });

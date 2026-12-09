@@ -275,7 +275,7 @@ class _VaultScreenState extends State<VaultScreen> {
         return;
       case VaultPinAuthentication.decoy:
         await Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const FakeVaultScreen()),
+          MaterialPageRoute<void>(builder: (_) => const FakeVaultScreen()),
         );
       case VaultPinAuthentication.lockedOut:
         _showLockoutFeedback();
@@ -499,7 +499,7 @@ class _VaultScreenState extends State<VaultScreen> {
       }
       setState(() => _busyMessage = null);
       await Navigator.of(context).push(
-        MaterialPageRoute(
+        MaterialPageRoute<void>(
           settings: const RouteSettings(name: '/vault/player'),
           builder: (_) => PlayerScreen(
             filePath: tempFile.path,
@@ -597,8 +597,9 @@ class _VaultScreenState extends State<VaultScreen> {
   }
 
   Future<void> _deleteFile(File vaultFile) async {
-    if (!await _access.requireUnlocked(operation: VaultOperation.delete))
+    if (!await _access.requireUnlocked(operation: VaultOperation.delete)) {
       return;
+    }
     if (!mounted) return;
     final generation = ++_deleteGeneration;
     final l10n = AppLocalizations.of(context)!;
@@ -761,28 +762,39 @@ class _VaultScreenState extends State<VaultScreen> {
                                 children: [
                                   if (_biometricSupport !=
                                       BiometricSupport.notSupported)
-                                    _VaultKeypadButton(
-                                      key: const ValueKey(
-                                        'vault-key-biometric',
+                                    SizedBox.square(
+                                      dimension: 64,
+                                      child: _VaultKeypadButton(
+                                        key: const ValueKey(
+                                          'vault-key-biometric',
+                                        ),
+                                        semanticLabel:
+                                            l10n.vaultUseBiometricsAction,
+                                        onPressed: _tryBiometricReauthentication,
+                                        child: const Icon(Icons.fingerprint),
                                       ),
-                                      semanticLabel:
-                                          l10n.vaultUseBiometricsAction,
-                                      onPressed: _tryBiometricReauthentication,
-                                      child: const Icon(Icons.fingerprint),
+                                    )
+                                  else
+                                    const SizedBox.square(dimension: 64),
+                                  SizedBox.square(
+                                    dimension: 64,
+                                    child: _VaultKeypadButton(
+                                      key: const ValueKey('vault-key-0'),
+                                      semanticLabel: '0',
+                                      onPressed: () => _appendPinDigit('0'),
+                                      child: const Text('0'),
                                     ),
-                                  _VaultKeypadButton(
-                                    key: const ValueKey('vault-key-0'),
-                                    semanticLabel: '0',
-                                    onPressed: () => _appendPinDigit('0'),
-                                    child: const Text('0'),
                                   ),
-                                  _VaultKeypadButton(
-                                    key: const ValueKey('vault-key-delete'),
-                                    semanticLabel: MaterialLocalizations.of(
-                                      context,
-                                    ).deleteButtonTooltip,
-                                    onPressed: _deletePinDigit,
-                                    child: const Icon(Icons.backspace_outlined),
+                                  SizedBox.square(
+                                    dimension: 64,
+                                    child: _VaultKeypadButton(
+                                      key: const ValueKey('vault-key-delete'),
+                                      semanticLabel: MaterialLocalizations.of(
+                                        context,
+                                      ).deleteButtonTooltip,
+                                      onPressed: _deletePinDigit,
+                                      child: const Icon(Icons.backspace_outlined),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -881,6 +893,13 @@ class _VaultScreenState extends State<VaultScreen> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: UiSpacing.standard),
+              FilledButton.icon(
+                key: const ValueKey('vault-empty-library'),
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.folder_open_outlined),
+                label: Text(l10n.navFiles),
+              ),
             ],
           ),
         ),
@@ -948,7 +967,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              filename,
+                              mediaFilename,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleSmall?.copyWith(
@@ -966,7 +985,7 @@ class _VaultScreenState extends State<VaultScreen> {
                         ),
                       ),
                       PopupMenuButton<String>(
-                        tooltip: l10n.vaultFileOptions(filename),
+                        tooltip: l10n.vaultFileOptions(mediaFilename),
                         icon: const Icon(Icons.more_vert),
                         onSelected: (value) {
                           if (value == 'play') _playFile(file);
@@ -1032,7 +1051,7 @@ class _VaultScreenState extends State<VaultScreen> {
               }
               if (context.mounted) {
                 Navigator.of(context).push(
-                  MaterialPageRoute(
+                  MaterialPageRoute<void>(
                     settings: const RouteSettings(name: '/vault/settings'),
                     builder: (_) => const VaultSettingsScreen(),
                   ),

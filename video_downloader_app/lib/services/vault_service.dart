@@ -9,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pointycastle/export.dart' as pc;
+import 'package:video_downloader_app/services/android_media_store_service.dart';
 import 'package:video_downloader_app/services/atomic_file_publisher.dart';
 import 'package:video_downloader_app/services/download_file_store.dart';
 import 'package:video_downloader_app/services/download_media_type.dart';
@@ -45,6 +46,19 @@ class _DecryptPayload {
   final List<int> keyBytes;
 }
 
+class _HashPinPayload {
+  const _HashPinPayload({
+    required this.pin,
+    required this.saltBytes,
+    required this.iterations,
+    required this.version,
+  });
+  final String pin;
+  final Uint8List saltBytes;
+  final int iterations;
+  final String version;
+}
+
 // ==========================================
 // AES-256-GCM HELPERS (top-level for isolate)
 // ==========================================
@@ -79,8 +93,9 @@ Uint8List _aesGcmEncrypt(Uint8List plaintext, Uint8List key) {
 
 /// Decrypt bytes with AES-256-GCM. Throws [ArgumentError] if auth tag invalid.
 Uint8List _aesGcmDecrypt(Uint8List data, Uint8List key) {
-  if (data.length < 28)
+  if (data.length < 28) {
     throw ArgumentError('Data too short to be valid AES-GCM');
+  }
   final nonce = data.sublist(0, 12);
   final ciphertextWithTag = data.sublist(12);
 
@@ -105,6 +120,13 @@ Uint8List _aesGcmDecrypt(Uint8List data, Uint8List key) {
 // ==========================================
 // ISOLATE TOP-LEVEL FUNCTIONS
 // ==========================================
+
+String _hashPinIsolate(_HashPinPayload payload) {
+  final derivator = pc.PBKDF2KeyDerivator(pc.HMac(pc.SHA256Digest(), 64))
+    ..init(pc.Pbkdf2Parameters(payload.saltBytes, payload.iterations, 32));
+  final derived = derivator.process(Uint8List.fromList(utf8.encode(payload.pin)));
+  return '${payload.version}\$${payload.iterations}\$${base64.encode(derived)}';
+}
 
 /// Encrypt file in a separate isolate using AES-256-GCM.
 /// Format: each chunk is [4-byte size][nonce+tag+ciphertext]
@@ -270,6 +292,16 @@ class VaultService {
     deleteFileOverride = null;
   }
 
+  /// Test-only replacement for Android public MediaStore cleanup when moving a
+  /// public file into Vault.
+  @visibleForTesting
+  static Future<bool> Function(File file)? deletePublicMediaOverride;
+
+  @visibleForTesting
+  static void resetDeletePublicMediaOverrideForTesting() {
+    deletePublicMediaOverride = null;
+  }
+
   static const _keyStorageKey =
       'vault_encryption_key_v3'; // bumped version → forces new key
   static const _pinSaltKey = 'vault_pin_salt_v1'; // per-install random salt
@@ -417,12 +449,30 @@ class VaultService {
     return salt;
   }
 
+  /// Test-only knob to force running PBKDF2 in a real background isolate even
+  /// under `AutomatedTestWidgetsFlutterBinding` (when not running inside a
+  /// FakeAsync `testWidgets` pump loop).
+  @visibleForTesting
+  static bool forceBackgroundPinKdfInTests = false;
+
   static Future<String> _hashPin(String pin, [int? epoch]) async {
     final salt = await _getPinSalt(epoch);
-    final derivator = pc.PBKDF2KeyDerivator(pc.HMac(pc.SHA256Digest(), 64))
-      ..init(pc.Pbkdf2Parameters(base64.decode(salt), _pinKdfIterations, 32));
-    final derived = derivator.process(Uint8List.fromList(utf8.encode(pin)));
-    return '$_pinVerifierVersion\$$_pinKdfIterations\$${base64.encode(derived)}';
+    final payload = _HashPinPayload(
+      pin: pin,
+      saltBytes: base64.decode(salt),
+      iterations: _pinKdfIterations,
+      version: _pinVerifierVersion,
+    );
+    final isWidgetTestBinding =
+        kDebugMode &&
+        BindingBase.debugBindingType()?.toString() ==
+            'AutomatedTestWidgetsFlutterBinding';
+    final useIsolate = !isWidgetTestBinding || forceBackgroundPinKdfInTests;
+    final derived = useIsolate
+        ? await compute(_hashPinIsolate, payload)
+        : await Future<String>.microtask(() => _hashPinIsolate(payload));
+    if (epoch != null) _ensureEpochAuthorized(epoch);
+    return derived;
   }
 
   static Future<bool> _verifyStoredPin(
@@ -908,10 +958,24 @@ class VaultService {
         );
       }
       _ensureEpochAuthorized(epoch);
-      file.deleteSync();
-      debugPrint(
-        'VaultService: encrypted and safely deleted original file: ${file.path} → ${finalVaultFile.path}',
-      );
+      if (deletePublicMediaOverride != null &&
+          AndroidMediaStoreService.isPublicMediaPath(file.path)) {
+        final deleted = await deletePublicMediaOverride!(file);
+        if (!deleted && file.existsSync()) {
+          file.deleteSync();
+        }
+      } else if (Platform.isAndroid &&
+          AndroidMediaStoreService.isPublicMediaPath(file.path)) {
+        final deleted = await AndroidMediaStoreService.deletePublicFile(
+          file.path,
+        );
+        if (!deleted && file.existsSync()) {
+          file.deleteSync();
+        }
+      } else {
+        file.deleteSync();
+      }
+      debugPrint('VaultService: encrypted and moved file to vault');
       return finalVaultFile;
     } finally {
       if (verificationFile.existsSync()) verificationFile.deleteSync();

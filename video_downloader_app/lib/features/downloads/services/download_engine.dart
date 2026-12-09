@@ -24,6 +24,7 @@ class DownloadEngineStatus {
   final String eta;
   final bool isCompleted;
   final bool isFailed;
+  final bool isMerging;
   final String? error;
   final int bytesReceived;
   final int totalBytes;
@@ -35,6 +36,7 @@ class DownloadEngineStatus {
     this.eta = '',
     this.isCompleted = false,
     this.isFailed = false,
+    this.isMerging = false,
     this.error,
     this.bytesReceived = 0,
     this.totalBytes = 0,
@@ -134,8 +136,12 @@ class MultiThreadDownloadEngine {
     required String savePath,
     required int maxThreads,
     Map<String, String>? headers,
-    required Function(DownloadEngineStatus) onProgress,
+    required void Function(DownloadEngineStatus) onProgress,
   }) async {
+    if (_cancelTokens.containsKey(taskId) || _settlements.containsKey(taskId)) {
+      throw StateError('Download task $taskId is already running.');
+    }
+
     final cancelToken = CancelToken();
     _cancelTokens[taskId] = cancelToken;
     final settled = Completer<void>();
@@ -277,7 +283,7 @@ class MultiThreadDownloadEngine {
       redirects <= NetworkDestinationPolicy.maxRedirects;
       redirects++
     ) {
-      var response = await _dio.headUri(
+      var response = await _dio.headUri<dynamic>(
         current,
         cancelToken: cancelToken,
         options: Options(
@@ -374,7 +380,7 @@ class MultiThreadDownloadEngine {
     CancelToken cancelToken,
     Map<String, String>? headers,
     String? resumeValidator,
-    Function(DownloadEngineStatus) onProgress,
+    void Function(DownloadEngineStatus) onProgress,
   ) async {
     DateTime lastTime = DateTime.now();
     final tempPath = '$savePath.download';
@@ -514,24 +520,24 @@ class MultiThreadDownloadEngine {
     CancelToken cancelToken,
     Map<String, String>? headers,
     String? resumeValidator,
-    Function(DownloadEngineStatus) onProgress,
+    void Function(DownloadEngineStatus) onProgress,
   ) async {
-    int chunkSize = (totalBytes / numThreads).ceil();
-    List<int> bytesReceivedPerThread = List.filled(numThreads, 0);
-    List<int> lastBytesReceivedPerThread = List.filled(numThreads, 0);
+    final effectiveThreads = numThreads > totalBytes ? totalBytes : numThreads;
+    final baseChunk = totalBytes ~/ effectiveThreads;
+    final remainder = totalBytes % effectiveThreads;
+    List<int> bytesReceivedPerThread = List.filled(effectiveThreads, 0);
+    List<int> lastBytesReceivedPerThread = List.filled(effectiveThreads, 0);
 
     DateTime lastTime = DateTime.now();
 
     List<Future<void>> futures = [];
 
-    for (int i = 0; i < numThreads; i++) {
-      int start = i * chunkSize;
-      int end = (i == numThreads - 1)
-          ? totalBytes - 1
-          : (start + chunkSize - 1);
+    for (int i = 0; i < effectiveThreads; i++) {
+      final expectedBytes = baseChunk + (i < remainder ? 1 : 0);
+      final start = i * baseChunk + (i < remainder ? i : remainder);
+      final end = start + expectedBytes - 1;
       String partPath = '$savePath.part$i';
       final partFile = File(partPath);
-      final expectedBytes = end - start + 1;
       var existingBytes = await partFile.exists() ? await partFile.length() : 0;
       if (existingBytes > expectedBytes) {
         await partFile.delete();
@@ -568,14 +574,14 @@ class MultiThreadDownloadEngine {
 
               // Tính tốc độ Boost (Các luồng 1 -> n-1)
               int diffBoost = 0;
-              for (int t = 1; t < numThreads; t++) {
+              for (int t = 1; t < effectiveThreads; t++) {
                 diffBoost +=
                     bytesReceivedPerThread[t] - lastBytesReceivedPerThread[t];
               }
               double boostSpeedBytesPerSec = (diffBoost / elapsed) * 1000;
 
               // Cập nhật last bytes
-              for (int t = 0; t < numThreads; t++) {
+              for (int t = 0; t < effectiveThreads; t++) {
                 lastBytesReceivedPerThread[t] = bytesReceivedPerThread[t];
               }
               lastTime = now;
@@ -592,12 +598,12 @@ class MultiThreadDownloadEngine {
                 int bytesLeft = totalBytes - totalReceived;
                 int secondsLeft = (bytesLeft / totalSpeed).round();
                 if (secondsLeft < 60) {
-                  etaStr = 'Còn ${secondsLeft}s';
+                  etaStr = '${secondsLeft}s';
                 } else if (secondsLeft < 3600) {
-                  etaStr = 'Còn ${secondsLeft ~/ 60}p ${secondsLeft % 60}s';
+                  etaStr = '${secondsLeft ~/ 60}m ${secondsLeft % 60}s';
                 } else {
                   etaStr =
-                      'Còn ${secondsLeft ~/ 3600}h ${(secondsLeft % 3600) ~/ 60}p';
+                      '${secondsLeft ~/ 3600}h ${(secondsLeft % 3600) ~/ 60}m';
                 }
               }
 
@@ -626,14 +632,15 @@ class MultiThreadDownloadEngine {
     onProgress(
       DownloadEngineStatus(
         progress: 99,
-        baseSpeed: 'Đang nối file...',
+        baseSpeed: '',
         boostSpeed: '',
+        isMerging: true,
         bytesReceived: totalBytes,
         totalBytes: totalBytes,
       ),
     );
 
-    await _mergeFiles(savePath, numThreads, totalBytes);
+    await _mergeFiles(savePath, effectiveThreads, totalBytes);
     await _deleteResumeMetadata(savePath);
 
     onProgress(
@@ -659,7 +666,7 @@ class MultiThreadDownloadEngine {
     Map<String, String>? headers,
     String? resumeValidator,
     required bool isResuming,
-    required Function(int) onReceive,
+    required void Function(int) onReceive,
   }) async {
     final dio = _downloadClientFactory();
     final expectedBytes = end - start + 1;
@@ -685,10 +692,15 @@ class MultiThreadDownloadEngine {
           },
         ),
         onReceiveProgress: (received, total) {
-          _policy.validateReceivedBytes(
-            existingBytes + received,
-            expectedRangeBytes: expectedBytes,
-          );
+          try {
+            _policy.validateReceivedBytes(
+              existingBytes + received,
+              expectedRangeBytes: expectedBytes,
+            );
+          } on DownloadPolicyException catch (error) {
+            cancelToken.cancel(error.message);
+            return;
+          }
           onReceive(existingBytes + received);
         },
       );
@@ -760,7 +772,7 @@ class MultiThreadDownloadEngine {
     final baseName = File(targetPath).uri.pathSegments.last;
     if (!await directory.exists()) return;
     final partPattern = RegExp(
-      '^${RegExp.escape(baseName)}\\.part\\d+' + r'$',
+      '^${RegExp.escape(baseName)}\\.part\\d+\$',
     );
     await for (final entity in directory.list()) {
       if (entity is! File) continue;
@@ -786,7 +798,7 @@ class MultiThreadDownloadEngine {
       if (entity is! File) continue;
       final name = entity.uri.pathSegments.last;
       final partPattern = RegExp(
-        '^${RegExp.escape(baseName)}\\.part\\d+' + r'$',
+        '^${RegExp.escape(baseName)}\\.part\\d+\$',
       );
       if (name == '$baseName.download' ||
           name == '$baseName.merging' ||
@@ -823,6 +835,7 @@ class MultiThreadDownloadEngine {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
+      case DioExceptionType.transformTimeout:
       case DioExceptionType.connectionError:
       case DioExceptionType.unknown:
         return true;
@@ -943,7 +956,7 @@ class MultiThreadDownloadEngine {
     if (!await directory.exists()) return false;
     final baseName = File(targetPath).uri.pathSegments.last;
     final partPattern = RegExp(
-      '^${RegExp.escape(baseName)}\\.part\\d+' + r'$',
+      '^${RegExp.escape(baseName)}\\.part\\d+\$',
     );
     await for (final entity in directory.list()) {
       if (entity is! File) continue;

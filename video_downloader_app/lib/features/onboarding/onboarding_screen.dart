@@ -94,7 +94,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       await ref.read(onboardingCompletedProvider.notifier).setCompleted(true);
       if (mounted) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const MainShell()),
+          MaterialPageRoute<void>(builder: (context) => const MainShell()),
         );
       }
     } catch (_) {
@@ -149,7 +149,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                             key: const ValueKey('onboarding-skip'),
                             onPressed: _isSubmitting ? null : _showFinalStep,
                             style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF6B7690),
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
                               textStyle: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
@@ -201,8 +202,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                                 width: _currentPage == index ? 22 : 6,
                                 decoration: BoxDecoration(
                                   color: _currentPage == index
-                                      ? const Color(0xFF2F6BFF)
-                                      : const Color(0xFFC9D1E3),
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Theme.of(context).colorScheme.outline,
                                   borderRadius: BorderRadius.circular(3),
                                 ),
                               ),
@@ -220,7 +221,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                           child: Column(
                             children: [
                               Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
                                   Semantics(
                                     label: l10n.onboardingTermsAgree.trim(),
@@ -237,16 +238,45 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                                     child: Wrap(
                                       crossAxisAlignment:
                                           WrapCrossAlignment.center,
+                                      runSpacing: 2,
                                       children: [
-                                        Text(l10n.onboardingTermsAgree),
+                                        Text(
+                                          l10n.onboardingTermsAgree,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodyMedium,
+                                        ),
                                         TextButton(
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 2,
+                                            ),
+                                            minimumSize: const Size(0, 36),
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          ),
                                           onPressed: () =>
                                               LegalComplianceService.instance
                                                   .showTermsOfService(context),
                                           child: Text(l10n.onboardingTerms),
                                         ),
-                                        Text(l10n.onboardingTermsConnector),
+                                        Text(
+                                          l10n.onboardingTermsConnector,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodyMedium,
+                                        ),
                                         TextButton(
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 2,
+                                            ),
+                                            minimumSize: const Size(0, 36),
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          ),
                                           onPressed: () =>
                                               LegalComplianceService.instance
                                                   .showPrivacyPolicy(context),
@@ -275,8 +305,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                         child: FilledButton(
                           style: FilledButton.styleFrom(
                             minimumSize: const Size.fromHeight(56),
-                            backgroundColor: const Color(0xFF2F6BFF),
-                            foregroundColor: Colors.white,
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            foregroundColor:
+                                Theme.of(context).colorScheme.onPrimary,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -357,7 +389,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                 textAlign: TextAlign.center,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF111827),
+                  color: theme.colorScheme.onSurface,
                   height: 1.2,
                   letterSpacing: -0.5,
                 ),
@@ -367,7 +399,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                 slide.description,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF6B7280),
+                  color: theme.colorScheme.onSurfaceVariant,
                   height: 1.6,
                   fontSize: 15,
                 ),

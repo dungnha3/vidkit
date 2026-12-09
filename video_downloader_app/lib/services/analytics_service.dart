@@ -254,6 +254,37 @@ class AnalyticsService implements AnalyticsConsentService {
     });
   }
 
+  /// Strips URLs, local filesystem paths, and sensitive query/auth tokens
+  /// before forwarding exception messages to analytics.
+  @visibleForTesting
+  static String sanitizeErrorForTelemetry(String error) {
+    var sanitized = error
+        .replaceAll(
+          RegExp(r'https?://[^\s\)\]"\x27]+', caseSensitive: false),
+          '[url]',
+        )
+        .replaceAll(RegExp(r'[A-Za-z]:\\[^\s\)\]"\x27,;]+'), '[path]')
+        .replaceAll(
+          RegExp(
+            r'/(?:storage|sdcard|data|Users|home|var|tmp)/[^\s\)\]"\x27,;]+',
+          ),
+          '[path]',
+        )
+        .replaceAllMapped(
+          RegExp(
+            r'\b(token|auth|authorization|cookie|sig|signature|key|password|pin)\s*[:=]\s*[^\s&;,\)]+',
+            caseSensitive: false,
+          ),
+          (match) => '${match.group(1)}=[redacted]',
+        )
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (sanitized.length > 100) {
+      sanitized = sanitized.substring(0, 100);
+    }
+    return sanitized;
+  }
+
   Future<void> trackDownloadFailed({
     required String url,
     required String error,
@@ -262,7 +293,7 @@ class AnalyticsService implements AnalyticsConsentService {
   }) async {
     await _logEvent('download_failed', {
       'error_category': errorCategory,
-      'error_message': error.substring(0, error.length.clamp(0, 100)),
+      'error_message': sanitizeErrorForTelemetry(error),
     });
   }
 
@@ -342,19 +373,24 @@ class AnalyticsService implements AnalyticsConsentService {
     String? context,
     bool fatal = false,
   }) async {
+    final sanitizedError = sanitizeErrorForTelemetry(error);
     await _logEvent('app_error', {
-      'error': error.substring(0, error.length.clamp(0, 100)),
+      'error': sanitizedError,
       'context': context ?? 'unknown',
       'fatal': fatal,
     });
 
-    if (fatal) {
-      await _crashlytics.recordError(
-        Exception(error),
-        StackTrace.current,
-        fatal: true,
-        information: [context ?? 'Unknown context'],
-      );
+    if (fatal && analyticsEnabled && _initialized) {
+      try {
+        await _crashlytics.recordError(
+          Exception(sanitizedError),
+          StackTrace.current,
+          fatal: true,
+          information: [context ?? 'Unknown context'],
+        );
+      } catch (e) {
+        debugPrint('Crashlytics record error: $e');
+      }
     }
   }
 
@@ -370,41 +406,47 @@ class AnalyticsService implements AnalyticsConsentService {
     bool? hasVault,
     int? daysSinceInstall,
   }) async {
-    if (subscriptionStatus != null) {
-      await _analytics.setUserProperty(
-        name: 'subscription_status',
-        value: subscriptionStatus,
-      );
-    }
-    if (downloadCount != null) {
-      await _analytics.setUserProperty(
-        name: 'download_count',
-        value: downloadCount.toString(),
-      );
-    }
-    if (totalFileSizeMB != null) {
-      await _analytics.setUserProperty(
-        name: 'total_size_mb',
-        value: totalFileSizeMB.toString(),
-      );
-    }
-    if (preferredQuality != null) {
-      await _analytics.setUserProperty(
-        name: 'preferred_quality',
-        value: preferredQuality,
-      );
-    }
-    if (hasVault != null) {
-      await _analytics.setUserProperty(
-        name: 'has_vault',
-        value: hasVault.toString(),
-      );
-    }
-    if (daysSinceInstall != null) {
-      await _analytics.setUserProperty(
-        name: 'days_since_install',
-        value: daysSinceInstall.toString(),
-      );
+    if (!analyticsEnabled || !_initialized) return;
+
+    try {
+      if (subscriptionStatus != null) {
+        await _analytics.setUserProperty(
+          name: 'subscription_status',
+          value: subscriptionStatus,
+        );
+      }
+      if (downloadCount != null) {
+        await _analytics.setUserProperty(
+          name: 'download_count',
+          value: downloadCount.toString(),
+        );
+      }
+      if (totalFileSizeMB != null) {
+        await _analytics.setUserProperty(
+          name: 'total_size_mb',
+          value: totalFileSizeMB.toString(),
+        );
+      }
+      if (preferredQuality != null) {
+        await _analytics.setUserProperty(
+          name: 'preferred_quality',
+          value: preferredQuality,
+        );
+      }
+      if (hasVault != null) {
+        await _analytics.setUserProperty(
+          name: 'has_vault',
+          value: hasVault.toString(),
+        );
+      }
+      if (daysSinceInstall != null) {
+        await _analytics.setUserProperty(
+          name: 'days_since_install',
+          value: daysSinceInstall.toString(),
+        );
+      }
+    } catch (e) {
+      debugPrint('Analytics user property error: $e');
     }
   }
 
@@ -416,18 +458,11 @@ class AnalyticsService implements AnalyticsConsentService {
   T getValue<T>(String key, T defaultValue) {
     try {
       final value = _remoteConfig.getValue(key);
-      switch (T) {
-        case int:
-          return value.asInt() as T;
-        case double:
-          return value.asDouble() as T;
-        case bool:
-          return value.asBool() as T;
-        case String:
-          return value.asString() as T;
-        default:
-          return defaultValue;
-      }
+      if (T == int) return value.asInt() as T;
+      if (T == double) return value.asDouble() as T;
+      if (T == bool) return value.asBool() as T;
+      if (T == String) return value.asString() as T;
+      return defaultValue;
     } catch (e) {
       return defaultValue;
     }
@@ -499,9 +534,9 @@ class AnalyticsService implements AnalyticsConsentService {
     }
   }
 
-  dynamic _sanitizeValue(dynamic value) {
+  Object _sanitizeValue(Object? value) {
     if (value is String || value is num || value is bool) {
-      return value;
+      return value as Object;
     }
     if (value is Map) {
       return value.map((k, v) => MapEntry(k.toString(), _sanitizeValue(v)));

@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/services/purchase_service.dart';
 
@@ -76,10 +76,6 @@ class _FakePurchaseGateway implements PurchaseGateway {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  setUpAll(() async {
-    await dotenv.load(fileName: '.env');
-  });
 
   test('retries configuration after a failed initialization', () async {
     final gateway = _FakePurchaseGateway()
@@ -182,6 +178,15 @@ void main() {
     final cancelledService = _service(container, cancelledGateway);
     final cancelled = await cancelledService.purchasePackage(package);
     expect(cancelled.status, PurchaseAttemptStatus.cancelled);
+
+    final failedGateway = _ThrowingPurchaseGateway(
+      PlatformException(
+        code: PurchasesErrorCode.paymentPendingError.index.toString(),
+      ),
+    );
+    final failedService = _service(container, failedGateway);
+    final failed = await failedService.purchasePackage(package);
+    expect(failed.status, PurchaseAttemptStatus.failed);
   });
 
   test('uses authoritative active entitlement for purchase and restore outcomes', () async {
@@ -213,15 +218,16 @@ void main() {
     expect(restore.status, RestoreAttemptStatus.restored);
   });
 
-  test('opens management only for an active recurring entitlement', () async {
+  test('opens management for active Play base-plan recurring entitlement', () async {
+    SharedPreferences.setMockInitialValues({});
     final gateway = _FakePurchaseGateway()
       ..customerInfo = _customerInfo(
         active: true,
+        activeSubscriptionId: 'pro_monthly:monthly',
+        productPlanIdentifier: 'monthly',
         managementURL: 'https://store.example/manage',
       );
-    final container = ProviderContainer(
-      overrides: [subscriptionProvider.overrideWith(_RecordingSubscriptionNotifier.new)],
-    );
+    final container = ProviderContainer();
     addTearDown(container.dispose);
     Uri? launched;
     final service = _service(
@@ -235,6 +241,94 @@ void main() {
 
     expect(await service.openSubscriptionManagement(), isTrue);
     expect(launched, Uri.parse('https://store.example/manage'));
+    final state = container.read(subscriptionProvider);
+    expect(state.isPro, isTrue);
+    expect(state.proAccessType, ProAccessType.recurring);
+    expect(state.hasActiveRecurringSubscription, isTrue);
+  });
+
+  test('default RevenueCat gateway handles PurchaseResult purchase, cancellation, and restore', () async {
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel('purchases_flutter');
+    final methodCalls = <MethodCall>[];
+    final activePayload = _customerInfoJson(
+      active: true,
+      activeSubscriptionId: 'pro_monthly:monthly',
+      productPlanIdentifier: 'monthly',
+      managementURL: 'https://play.google.com/store/account/subscriptions',
+    );
+    final inactivePayload = _customerInfoJson(active: false);
+    var cancelNextPurchase = false;
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      methodCalls.add(call);
+      return switch (call.method) {
+        'setLogLevel' || 'setupPurchases' => null,
+        'getCustomerInfo' => inactivePayload,
+        'purchasePackage' => cancelNextPurchase
+            ? throw PlatformException(
+                code: PurchasesErrorCode.purchaseCancelledError.index.toString(),
+              )
+            : <String, Object?>{
+                'customerInfo': activePayload,
+                'transaction': <String, Object?>{
+                  'transactionIdentifier': 'txn-1',
+                  'productIdentifier': 'pro_monthly',
+                  'purchaseDate': '2026-01-01T00:00:00Z',
+                },
+              },
+        'restorePurchases' => activePayload,
+        _ => throw PlatformException(code: 'UNEXPECTED', message: call.method),
+      };
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final service = container.read(Provider((ref) => PurchaseService(ref)));
+    const package = Package(
+      r'$monthly',
+      PackageType.monthly,
+      StoreProduct(
+        'pro_monthly',
+        'Monthly Pro',
+        'Monthly Pro',
+        4.99,
+        r'$4.99',
+        'USD',
+        productCategory: ProductCategory.subscription,
+        subscriptionPeriod: 'P1M',
+      ),
+      PresentedOfferingContext('default', null, null),
+    );
+
+    final purchased = await service.purchasePackage(package);
+    expect(purchased.status, PurchaseAttemptStatus.purchased);
+    expect(container.read(subscriptionProvider).isPro, isTrue);
+    expect(
+      container.read(subscriptionProvider).proAccessType,
+      ProAccessType.recurring,
+    );
+
+    cancelNextPurchase = true;
+    final cancelled = await service.purchasePackage(package);
+    expect(cancelled.status, PurchaseAttemptStatus.cancelled);
+
+    final restored = await service.restorePurchases();
+    expect(restored.status, RestoreAttemptStatus.restored);
+
+    final purchaseCall = methodCalls.firstWhere(
+      (call) => call.method == 'purchasePackage',
+    );
+    final args = purchaseCall.arguments as Map<Object?, Object?>;
+    expect(args['packageIdentifier'], r'$monthly');
+    expect(args['presentedOfferingContext'], isA<Map<Object?, Object?>>());
+    expect(methodCalls.any((call) => call.method == 'setupPurchases'), isTrue);
+    expect(methodCalls.any((call) => call.method == 'restorePurchases'), isTrue);
   });
 }
 
@@ -247,7 +341,12 @@ class _ThrowingPurchaseGateway extends _FakePurchaseGateway {
   Future<CustomerInfo> purchasePackage(Package package) async => throw error;
 }
 
-CustomerInfo _customerInfo({bool active = false, String? managementURL}) {
+CustomerInfo _customerInfo({
+  bool active = false,
+  String activeSubscriptionId = 'pro_monthly',
+  String? productPlanIdentifier,
+  String? managementURL,
+}) {
   final entitlement = EntitlementInfo(
     'pro_access',
     active,
@@ -258,6 +357,7 @@ CustomerInfo _customerInfo({bool active = false, String? managementURL}) {
     false,
     periodType: PeriodType.normal,
     expirationDate: active ? '2099-01-01T00:00:00Z' : null,
+    productPlanIdentifier: productPlanIdentifier,
   );
   return CustomerInfo(
     EntitlementInfos(
@@ -265,7 +365,7 @@ CustomerInfo _customerInfo({bool active = false, String? managementURL}) {
       active ? {'pro_access': entitlement} : const {},
     ),
     const {},
-    active ? const ['pro_monthly'] : const [],
+    active ? [activeSubscriptionId] : const [],
     const [],
     const [],
     '2026-01-01T00:00:00Z',
@@ -289,4 +389,47 @@ PurchaseService _service(
     ),
   );
   return container.read(provider);
+}
+
+Map<String, Object?> _customerInfoJson({
+  required bool active,
+  String activeSubscriptionId = 'pro_monthly',
+  String? productPlanIdentifier,
+  String? managementURL,
+}) {
+  final entitlement = <String, Object?>{
+    'identifier': 'pro_access',
+    'isActive': active,
+    'willRenew': active,
+    'latestPurchaseDate': '2026-01-01T00:00:00Z',
+    'originalPurchaseDate': '2026-01-01T00:00:00Z',
+    'productIdentifier': 'pro_monthly',
+    'isSandbox': false,
+    'ownershipType': 'PURCHASED',
+    'store': 'PLAY_STORE',
+    'periodType': 'NORMAL',
+    'expirationDate': active ? '2099-01-01T00:00:00Z' : null,
+    'unsubscribeDetectedAt': null,
+    'billingIssueDetectedAt': null,
+    'productPlanIdentifier': productPlanIdentifier,
+    'verification': 'NOT_REQUESTED',
+  };
+  return <String, Object?>{
+    'entitlements': <String, Object?>{
+      'all': <String, Object?>{'pro_access': entitlement},
+      'active': active
+          ? <String, Object?>{'pro_access': entitlement}
+          : <String, Object?>{},
+      'verification': 'NOT_REQUESTED',
+    },
+    'allPurchaseDates': const <String, Object?>{},
+    'activeSubscriptions': active ? [activeSubscriptionId] : const <String>[],
+    'allPurchasedProductIdentifiers': const <String>[],
+    'nonSubscriptionTransactions': const <Object?>[],
+    'firstSeen': '2026-01-01T00:00:00Z',
+    'originalAppUserId': 'test-user',
+    'allExpirationDates': const <String, Object?>{},
+    'requestDate': '2026-01-01T00:00:00Z',
+    'managementURL': managementURL,
+  };
 }

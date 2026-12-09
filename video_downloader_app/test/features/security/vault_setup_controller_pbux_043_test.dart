@@ -99,7 +99,7 @@ void main() {
     () async {
       final storage = _FakeCredentialStorage();
       VaultService.credentialStorageOverride = storage;
-      security.failedAttemptsSaverOverride = (_, __) async => false;
+      security.failedAttemptsSaverOverride = (_, _) async => false;
 
       final result = await access.setupVault(primaryPin: '1234');
 

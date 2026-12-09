@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/player/providers/playlist_provider.dart';
 import 'package:video_downloader_app/services/download_dao.dart';
+import 'package:video_downloader_app/services/thumbnail_service.dart';
 import 'package:video_downloader_app/services/vault_service.dart';
 import 'package:video_downloader_app/services/file_mutation_journal.dart';
 
@@ -39,6 +40,7 @@ typedef PlaylistPathMutation =
     Future<void> Function(String oldPath, String? newPath);
 typedef DownloadPathMutation =
     FutureOr<void> Function(String oldPath, String? newPath);
+typedef FileThumbnailCleanup = Future<void> Function(String path);
 
 /// Coordinates a filesystem mutation with every persisted path reference.
 ///
@@ -48,18 +50,16 @@ typedef DownloadPathMutation =
 /// failure state instead of claiming that the mutation fully succeeded.
 class DefaultFileMutationCoordinator implements FileMutationCoordinator {
   DefaultFileMutationCoordinator({
-    required DownloadDao dao,
-    required PlaylistPathMutation updatePlaylists,
+    required this._dao,
+    required this._updatePlaylists,
     FileMutationJournal? journal,
-    DownloadPathMutation? updateDownloads,
+    this._updateDownloads,
     FileRenameOperation? renameOperation,
     FileDeleteOperation? deleteOperation,
     FileVaultOperation? moveToVaultOperation,
     FileVaultOperation? restoreFromVaultOperation,
-  }) : _dao = dao,
-       _journal = journal ?? SqliteFileMutationJournal(),
-       _updatePlaylists = updatePlaylists,
-       _updateDownloads = updateDownloads,
+    this._cleanupThumbnail,
+  }) : _journal = journal ?? SqliteFileMutationJournal(),
        _renameOperation = renameOperation ?? _renameNoClobber,
        _deleteOperation = deleteOperation ?? _delete,
        _moveToVaultOperation =
@@ -76,6 +76,7 @@ class DefaultFileMutationCoordinator implements FileMutationCoordinator {
   final FileDeleteOperation _deleteOperation;
   final FileVaultOperation _moveToVaultOperation;
   final FileVaultOperation _restoreFromVaultOperation;
+  final FileThumbnailCleanup? _cleanupThumbnail;
   final FileMutationJournal _journal;
   final Map<String, FileMutationRecord> _knownResults = {};
   final _pendingCount = ValueNotifier<int>(0);
@@ -102,6 +103,17 @@ class DefaultFileMutationCoordinator implements FileMutationCoordinator {
     );
     await _journal.remove(record.oldPath);
     _knownResults.remove(record.oldPath);
+    if (_cleanupThumbnail != null && record.oldPath.isNotEmpty) {
+      unawaited(_runThumbnailCleanup(record.oldPath));
+    }
+  }
+
+  Future<void> _runThumbnailCleanup(String path) async {
+    try {
+      await _cleanupThumbnail?.call(path);
+    } catch (_) {
+      // Best-effort thumbnail cleanup must not fail committed mutations.
+    }
   }
 
   Future<int> _recover() async {
@@ -291,5 +303,6 @@ final fileMutationCoordinatorProvider = Provider<FileMutationCoordinator>((
       downloads.applyFileMutation(oldPath, newPath);
       ref.read(downloadLibraryRevisionProvider.notifier).markChanged();
     },
+    cleanupThumbnail: ThumbnailService.deleteThumbnailFor,
   );
 });

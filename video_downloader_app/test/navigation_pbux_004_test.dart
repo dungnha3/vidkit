@@ -95,7 +95,7 @@ void main() {
   group('PBUX-004 Vault Route Guard Denial/Cancellation Return', () {
     test('onGenerateAppRoute resolves /vault route with route settings', () {
       final route = onGenerateAppRoute(const RouteSettings(name: '/vault'));
-      expect(route, isA<MaterialPageRoute>());
+      expect(route, isA<MaterialPageRoute<dynamic>>());
       expect(route!.settings.name, equals('/vault'));
     });
 

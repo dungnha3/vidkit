@@ -25,9 +25,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get navFiles => 'Biblioteca';
 
   @override
-  String get navVault => 'Bóveda';
-
-  @override
   String get navSettings => 'Ajustes';
 
   @override
@@ -107,16 +104,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsThemeSystem => 'Sistema';
 
   @override
-  String get vaultPinPrompt => 'Ingrese el PIN';
-
-  @override
   String get vaultSetupPin => 'Configurar nuevo PIN';
-
-  @override
-  String get vaultConfirmPin => 'Confirmar PIN';
-
-  @override
-  String get vaultWrongPin => 'PIN incorrecto';
 
   @override
   String get browserSearchHint => 'Ingrese URL o busque...';
@@ -354,15 +342,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get vaultTitle => 'Bóveda';
 
   @override
-  String get vaultLocked => 'Bloqueado';
-
-  @override
-  String get vaultUnlockPrompt => 'Ingrese el PIN para desbloquear';
-
-  @override
-  String get browserHome => 'Inicio';
-
-  @override
   String get browserBookmarks => 'Marcadores';
 
   @override
@@ -442,10 +421,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get browserBookmarksEmpty => 'Aún no hay marcadores';
 
   @override
-  String get browserBookmarksEmptyHint =>
-      'Guarda una página desde el navegador para encontrarla aquí.';
-
-  @override
   String browserBookmarkOptions(String title) {
     return 'Opciones de $title';
   }
@@ -502,11 +477,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get vaultDecrypting => 'Descifrando de forma segura...';
 
   @override
-  String vaultDecryptError(String error) {
-    return 'Error de reproducción segura: $error';
-  }
-
-  @override
   String get actionDeletePermanently => 'Eliminar permanentemente';
 
   @override
@@ -518,18 +488,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo eliminar el archivo y sigue protegido. Inténtalo de nuevo.';
 
   @override
-  String vaultRestoreError(String error) {
-    return 'Error de restauración: $error';
-  }
-
-  @override
   String get vaultEmpty => 'La bóveda está vacía';
 
   @override
   String get vaultEmptySub => 'Los videos seguros aparecerán aquí';
-
-  @override
-  String get actionRestore => 'Restaurar';
 
   @override
   String get onboardingNext => 'Siguiente';
@@ -554,39 +516,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get onboardingAgreePrompt =>
       'Acepta los Términos de uso para continuar';
-
-  @override
-  String get onboardingStartTrial => 'Prueba Pro gratis durante 3 días';
-
-  @override
-  String get onboardingContinueFree => 'Continuar con la versión gratuita';
-
-  @override
-  String get onboardingFreeVsProTitle => 'Elige tu plan';
-
-  @override
-  String get onboardingFeatureNoAds => 'Sin anuncios';
-
-  @override
-  String get onboardingFeature4K => 'Descargas en 4K y HD';
-
-  @override
-  String get onboardingFeatureVault => 'Bóveda segura';
-
-  @override
-  String get onboardingFeatureTabs => 'Pestañas ilimitadas';
-
-  @override
-  String get onboardingFeatureFree => 'Plan gratuito';
-
-  @override
-  String get onboardingFeaturePro => 'Plan Pro';
-
-  @override
-  String get onboardingFeatureUnlimited => 'Ilimitado';
-
-  @override
-  String get onboardingFeatureStandard => 'Calidad estándar';
 
   @override
   String get slide1Title => 'Navegación web inteligente';
@@ -696,10 +625,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get downloadsDoneTitle => 'COMPLETADO';
 
   @override
-  String get downloadsWaitingMax =>
-      'Esperando... (Máx. 3 descargas simultáneas)';
-
-  @override
   String get downloadsWaitingWifi => 'Esperando Wi-Fi';
 
   @override
@@ -711,9 +636,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get downloadsStarting => 'Iniciando...';
-
-  @override
-  String get downloadsSpeedPrefix => 'Velocidad: ';
 
   @override
   String downloadsFailedDetail(String error) {
@@ -948,10 +870,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Descargas multihilo más rápidas';
 
   @override
-  String get subscriptionBenefitUnlimitedTabs =>
-      'Pestañas de navegador ilimitadas';
-
-  @override
   String get subscriptionLoadingPackages => 'Cargando planes…';
 
   @override
@@ -1013,10 +931,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get subscriptionPrivacy => 'Política de privacidad';
 
   @override
-  String get subscriptionBillingDisclosure =>
-      'Las suscripciones se renuevan automáticamente hasta que las canceles en tu cuenta de la tienda. La cancelación detiene futuras renovaciones y no solicita por sí sola un reembolso.';
-
-  @override
   String get subscriptionManage => 'Gestionar suscripción';
 
   @override
@@ -1072,24 +986,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String subscriptionPeriodYears(int count) {
     return '$count años';
   }
-
-  @override
-  String get subscriptionDurationWeekly => 'Semanal';
-
-  @override
-  String get subscriptionDurationMonthly => 'Mensual';
-
-  @override
-  String get subscriptionDurationTwoMonths => 'Cada 2 meses';
-
-  @override
-  String get subscriptionDurationThreeMonths => 'Cada 3 meses';
-
-  @override
-  String get subscriptionDurationSixMonths => 'Cada 6 meses';
-
-  @override
-  String get subscriptionDurationYearly => 'Anual';
 
   @override
   String get subscriptionDurationLifetime => 'De por vida';
@@ -1225,9 +1121,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get guideDone => 'Listo';
-
-  @override
-  String get guideShowHelp => 'Cómo funciona';
 
   @override
   String get guideBrowseAction => 'Buscar un video';
@@ -2032,9 +1925,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get vaultUseBiometricsAction => 'Usar biometría';
 
   @override
-  String get vaultLeaveAction => 'Salir de la bóveda segura';
-
-  @override
   String get vaultRestoring => 'Restaurando…';
 
   @override
@@ -2281,4 +2171,211 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get batchDone => 'Listo';
+
+  @override
+  String get filesSearchAction => 'Buscar archivos';
+
+  @override
+  String get filesSearchHint => 'Buscar archivos de la biblioteca...';
+
+  @override
+  String get filesSortTooltip => 'Ordenar archivos';
+
+  @override
+  String get filesSortNewest => 'Más recientes';
+
+  @override
+  String get filesSortOldest => 'Más antiguos';
+
+  @override
+  String get filesSortName => 'Nombre (A–Z)';
+
+  @override
+  String get filesSortSize => 'Mayor tamaño';
+
+  @override
+  String get filesSelectAction => 'Seleccionar';
+
+  @override
+  String get filesSelectAllAction => 'Seleccionar todo';
+
+  @override
+  String filesSelectedCount(int count) {
+    return '$count seleccionados';
+  }
+
+  @override
+  String filesBulkDeleteTitle(int count) {
+    return '¿Eliminar $count archivos?';
+  }
+
+  @override
+  String filesBulkDeleteConfirmation(int count) {
+    return 'Esto elimina permanentemente $count archivos seleccionados de este dispositivo.';
+  }
+
+  @override
+  String filesBulkMoveTitle(int count) {
+    return '¿Mover $count archivos a la bóveda?';
+  }
+
+  @override
+  String filesBulkDeletedCount(int count) {
+    return 'Se eliminaron $count archivo(s).';
+  }
+
+  @override
+  String filesBulkMovedCount(int count) {
+    return 'Se movieron $count archivo(s) a la bóveda.';
+  }
+
+  @override
+  String get filesActionViewImage => 'Ver imagen';
+
+  @override
+  String get downloadsConverting => 'Convirtiendo a MP3…';
+
+  @override
+  String downloadsConvertingProgress(int progress) {
+    return 'Convirtiendo a MP3 ($progress%)…';
+  }
+
+  @override
+  String get downloadsPublishing => 'Guardando en el dispositivo…';
+
+  @override
+  String get downloadsClearCompletedAction => 'Limpiar completadas';
+
+  @override
+  String downloadsClearedCompletedMessage(int count) {
+    return 'Se limpiaron $count registro(s) completado(s).';
+  }
+
+  @override
+  String get deviceMediaAllAlbums => 'Todos los videos';
+
+  @override
+  String get deviceMediaAlbumLabel => 'Álbum';
+
+  @override
+  String get deviceMediaRefresh => 'Actualizar';
+
+  @override
+  String get browserBookmarksSearchHint => 'Buscar marcadores...';
+
+  @override
+  String get browserBookmarksNoMatches =>
+      'Ningún marcador coincide con tu búsqueda.';
+
+  @override
+  String get browserStartPageBookmarkBlocked =>
+      'Abre una página web antes de guardar un marcador.';
+
+  @override
+  String get settingsRateAppTitle => 'Calificar VidKit';
+
+  @override
+  String get settingsRateAppSubtitle => 'Comparte tu opinión en la tienda';
+
+  @override
+  String get downloadsNotificationDownloadingTitle => 'Descargando video';
+
+  @override
+  String downloadsNotificationProcessing(String title) {
+    return '$title (Procesando)';
+  }
+
+  @override
+  String get downloadsStoragePermissionRequired =>
+      'Se requiere permiso de almacenamiento para guardar en carpetas públicas';
+
+  @override
+  String get downloadsNetworkInterrupted => 'Conexión de red interrumpida';
+
+  @override
+  String get downloadsInterruptedTapRetry =>
+      'Interrumpida — toca para reintentar';
+
+  @override
+  String get downloadsNotificationInterruptedTitle => 'Descarga interrumpida';
+
+  @override
+  String downloadsNotificationInterruptedBody(String title) {
+    return '\"$title\" está incompleto. Toca para reintentar.';
+  }
+
+  @override
+  String downloadsCompletionError(String error) {
+    return 'No se pudo finalizar la descarga: $error';
+  }
+
+  @override
+  String downloadsInterruptedError(String error) {
+    return 'Descarga interrumpida: $error';
+  }
+
+  @override
+  String get downloadsFileNotFoundError =>
+      'No se encontró el archivo descargado';
+
+  @override
+  String downloadsPersistConversionError(String error) {
+    return 'No se pudo guardar el estado de conversión: $error';
+  }
+
+  @override
+  String get downloadsConversionFailed =>
+      'No se pudo convertir el archivo descargado a MP3';
+
+  @override
+  String downloadsPersistPublishError(String error) {
+    return 'No se pudo guardar el estado del archivo: $error';
+  }
+
+  @override
+  String downloadsVerifyFileError(String error) {
+    return 'No se pudo verificar el archivo guardado: $error';
+  }
+
+  @override
+  String downloadsPrepareDestinationError(String error) {
+    return 'No se pudo preparar la ubicación de guardado: $error';
+  }
+
+  @override
+  String downloadsSaveToDeviceError(String error) {
+    return 'No se pudo guardar el archivo en el dispositivo: $error';
+  }
+
+  @override
+  String downloadsPersistCompleteError(String error) {
+    return 'No se pudo guardar el estado completado: $error';
+  }
+
+  @override
+  String get downloadsNotificationCompletedTitle => 'Descarga completada';
+
+  @override
+  String downloadsRecoverConversionError(String error) {
+    return 'No se pudo reanudar la conversión: $error';
+  }
+
+  @override
+  String get downloadsSaveFailedTapRetry =>
+      'Error al guardar — toca para reintentar';
+
+  @override
+  String get downloadsNotificationSaveFailedTitle =>
+      'No se pudo guardar la descarga';
+
+  @override
+  String downloadsDiscardError(String error) {
+    return 'No se pudo descartar la descarga: $error';
+  }
+
+  @override
+  String get guideMockupBrowserTitle => 'Navegador VidKit';
+
+  @override
+  String get guideMockupVideoSites => 'Sitios de video';
 }

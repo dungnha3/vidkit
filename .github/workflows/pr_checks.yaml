@@ -1,4 +1,4 @@
-name: PR Checks (VGV Standard)
+﻿name: PR Checks (VGV Standard)
 
 on:
   push:
@@ -22,30 +22,39 @@ jobs:
         working-directory: video_downloader_app
 
     steps:
-      - name: 📚 Git Checkout
+      - name: Git Checkout
         uses: actions/checkout@v4
 
-      - name: ☕ Setup Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: ${{ env.JAVA_VERSION }}
           cache: 'gradle'
 
-      - name: 🐦 Setup Flutter
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          flutter-version: '3.44.6'
           cache: true
 
-      - name: 📦 Install Dependencies
+      - name: Install Dependencies
         run: flutter pub get
 
-      - name: 🕵️ Code Analysis (dart analyze)
-        run: dart analyze lib/ test/
+      - name: Verify Bundled Font Licenses & Dependency Status
+        run: |
+          test -f assets/fonts/OFL-Inter.txt
+          test -f assets/fonts/OFL-JetBrainsMono.txt
+          test -f assets/fonts/OFL-Sora.txt
+          dart pub outdated --no-transitive || true
 
-      - name: 🧪 Run VGV Test Suite (flutter test)
+      - name: Code Analysis (dart analyze & flutter analyze)
+        run: |
+          dart analyze lib/ test/
+          flutter analyze
+
+      - name: Run Test Suite (flutter test)
         run: flutter test --coverage
 
-      - name: ⚙️ Dry-run Build Verification
-        run: flutter build apk --config-only
+      - name: Dry-run Android Gradle Configuration
+        run: flutter build apk --debug --config-only

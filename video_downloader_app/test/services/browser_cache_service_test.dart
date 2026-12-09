@@ -5,7 +5,7 @@ import 'package:video_downloader_app/services/browser_cache_service.dart';
 
 void main() {
   test(
-    'clears WebView cache and removes the application temp directory',
+    'clears WebView cache and cache entries without removing temp root or partial downloads',
     () async {
       final tempDirectory = await Directory.systemTemp.createTemp(
         'vidkit_browser_cache_',
@@ -15,7 +15,14 @@ void main() {
           await tempDirectory.delete(recursive: true);
         }
       });
-      await File('${tempDirectory.path}/cached.bin').writeAsString('cached');
+      final cachedFile = File('${tempDirectory.path}/cached.bin')
+        ..writeAsStringSync('cached');
+      final partialFile = File('${tempDirectory.path}/video.partial')
+        ..writeAsStringSync('partial');
+      final pendingDir = Directory('${tempDirectory.path}/.pending')
+        ..createSync();
+      final pendingFile = File('${pendingDir.path}/stage.tmp')
+        ..writeAsStringSync('stage');
       var webViewCacheCleared = false;
       final service = BrowserCacheService(
         clearWebViewCache: () async => webViewCacheCleared = true,
@@ -25,7 +32,10 @@ void main() {
       await service.clear();
 
       expect(webViewCacheCleared, isTrue);
-      expect(await tempDirectory.exists(), isFalse);
+      expect(await tempDirectory.exists(), isTrue);
+      expect(await cachedFile.exists(), isFalse);
+      expect(await partialFile.exists(), isTrue);
+      expect(await pendingFile.exists(), isTrue);
     },
   );
 

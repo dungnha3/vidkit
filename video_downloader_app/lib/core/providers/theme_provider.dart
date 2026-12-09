@@ -85,9 +85,9 @@ class ThemePreferenceNotifier
     );
     final operation = _writeTail.then<void>(
       (_) => _save(epoch, mode, previous),
-      onError: (_, __) => _save(epoch, mode, previous),
+      onError: (_, _) => _save(epoch, mode, previous),
     );
-    _writeTail = operation.then<void>((_) {}, onError: (_, __) {});
+    _writeTail = operation.then<void>((_) {}, onError: (_, _) {});
     return operation;
   }
 

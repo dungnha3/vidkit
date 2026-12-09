@@ -7,16 +7,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_downloader_app/features/downloads/providers/download_settings_provider.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/downloads/widgets/quality_picker_sheet.dart';
 import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
+import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:video_downloader_app/models/extract_format.dart';
 import 'package:video_downloader_app/services/batch_grabber.dart';
 import 'package:video_downloader_app/services/download_dao.dart';
 import 'package:video_downloader_app/services/notification_service.dart';
+import 'package:video_downloader_app/services/purchase_service.dart';
 import 'package:video_downloader_app/services/settings_service.dart';
 import 'package:video_downloader_app/services/task_id_generator.dart';
 import 'package:video_downloader_app/theme/app_theme.dart';
@@ -78,18 +82,26 @@ class _FakeNotificationService implements NotificationService {
   _FakeNotificationService({this.allowed = true});
 
   @override
+  Future<void> initialize() async {}
+
+  @override
   Future<bool> areNotificationsAllowed() async => allowed;
 
   @override
   Future<bool> requestPermissions() async => allowed;
 
   @override
+  Future<void> showPersistentNotification({
+    required List<String> activeDownloads,
+  }) async {}
+
+  @override
+  Future<void> showCompletionNotification(String title, String body) async {}
+
+  @override
   Future<void> cancelPersistentNotification() async {
     cancelCalls++;
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _TrackingDao extends DownloadDao {
@@ -112,13 +124,18 @@ class _TrackingDao extends DownloadDao {
   }
 
   @override
+  Future<void> persistTaskLifecycle(
+    DownloadTask task, {
+    DownloadStatus? statusOverride,
+  }) async {}
+
+  @override
   Future<void> update(
     String id,
     double progress,
     String status, {
     String? errorMessage,
     String? filePath,
-    String? nativeTaskId,
   }) async {}
 
   @override
@@ -139,12 +156,14 @@ class _FailingNotificationNotifier extends PersistentNotificationNotifier {
 
 class _FreeSubscriptionNotifier extends SubscriptionNotifier {
   @override
-  SubscriptionState build() => const SubscriptionState();
+  SubscriptionState build() =>
+      const SubscriptionState(isEntitlementLoaded: true);
 }
 
 class _ProSubscriptionNotifier extends SubscriptionNotifier {
   @override
-  SubscriptionState build() => const SubscriptionState(isPro: true);
+  SubscriptionState build() =>
+      const SubscriptionState(isPro: true, isEntitlementLoaded: true);
 }
 
 class _WifiOnlyDisabledNotifier extends WifiOnlyDownloadNotifier {
@@ -154,6 +173,49 @@ class _WifiOnlyDisabledNotifier extends WifiOnlyDownloadNotifier {
   @override
   Future<void> toggle(bool value) async => state = AsyncData(value);
 }
+
+class _HydrationPurchaseGateway implements PurchaseGateway {
+  _HydrationPurchaseGateway(this.customerInfoFuture);
+
+  Future<CustomerInfo> customerInfoFuture;
+  int getCustomerInfoCalls = 0;
+
+  @override
+  Future<void> configure(String apiKey) async {}
+
+  @override
+  void addCustomerInfoUpdateListener(
+    void Function(CustomerInfo customerInfo) listener,
+  ) {}
+
+  @override
+  Future<CustomerInfo> getCustomerInfo() {
+    getCustomerInfoCalls++;
+    return customerInfoFuture;
+  }
+
+  @override
+  Future<Offerings> getOfferings() async => const Offerings({});
+
+  @override
+  Future<CustomerInfo> purchasePackage(Package package) async =>
+      customerInfoFuture;
+
+  @override
+  Future<CustomerInfo> restorePurchases() async => customerInfoFuture;
+}
+
+CustomerInfo _freeCustomerInfo() => const CustomerInfo(
+  EntitlementInfos({}, {}),
+  {},
+  [],
+  [],
+  [],
+  '2026-01-01T00:00:00Z',
+  'test-user',
+  {},
+  '2026-01-01T00:00:00Z',
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -179,18 +241,8 @@ void main() {
         );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-          const MethodChannel('com.example.video_downloader_app/download'),
-          (_) async => null,
-        );
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('com.example.video_downloader_app/progress'),
-          (_) async => null,
-        );
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
           const MethodChannel(
-            'com.example.video_downloader_app/battery_optimization',
+            'com.nltdstudio.vidkit/battery_optimization',
           ),
           (_) async => false,
         );
@@ -215,18 +267,8 @@ void main() {
         );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-          const MethodChannel('com.example.video_downloader_app/download'),
-          null,
-        );
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('com.example.video_downloader_app/progress'),
-          null,
-        );
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
           const MethodChannel(
-            'com.example.video_downloader_app/battery_optimization',
+            'com.nltdstudio.vidkit/battery_optimization',
           ),
           null,
         );
@@ -251,16 +293,8 @@ void main() {
       (_) async => tempDir.path,
     );
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.example.video_downloader_app/download'),
-      (_) async => null,
-    );
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.example.video_downloader_app/progress'),
-      (_) async => null,
-    );
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel(
-        'com.example.video_downloader_app/battery_optimization',
+        'com.nltdstudio.vidkit/battery_optimization',
       ),
       (_) async => false,
     );
@@ -287,7 +321,7 @@ void main() {
             body: Builder(
               builder: (context) => ElevatedButton(
                 onPressed: () {
-                  showModalBottomSheet(
+                  showModalBottomSheet<void>(
                     context: context,
                     isScrollControlled: true,
                     builder: (_) => QualityPickerSheet(
@@ -787,6 +821,85 @@ void main() {
       await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
       expect(dao.insertedTasks, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'PBUX-009: QualityPickerSheet waits for entitlement and pass hydration before gating and retries on load failure',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'subscription_state_v2': '{"videoProPasses":1}',
+      });
+      final dao = _TrackingDao();
+      final failedFirst = Completer<CustomerInfo>();
+      final gateway = _HydrationPurchaseGateway(failedFirst.future);
+      final container = ProviderContainer(
+        overrides: [
+          downloadDaoProvider.overrideWithValue(dao),
+          wifiOnlyDownloadProvider.overrideWith(_WifiOnlyDisabledNotifier.new),
+          notificationServiceProvider.overrideWithValue(
+            _FakeNotificationService(),
+          ),
+          purchaseServiceProvider.overrideWith(
+            (ref) => PurchaseService(ref, gateway: gateway),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      unawaited(
+        container.read(purchaseServiceProvider).initialize().catchError((Object _) {}),
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: QualityPickerSheet(
+                formats: const [
+                  ExtractFormat(
+                    quality: '2160p',
+                    ext: 'mp4',
+                    url: 'https://cdn.example.com/video_4k.mp4',
+                    isAuthoritative: true,
+                    size: 120,
+                  ),
+                ],
+                videoTitle: '4K Clip',
+                siteName: 'Example',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('PRO'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Download'), findsNothing);
+
+      gateway.customerInfoFuture = Future.value(_freeCustomerInfo());
+      failedFirst.completeError(Exception('transient billing outage'));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(OutlinedButton, 'Try again'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Try again'));
+      await tester.pumpAndSettle();
+
+      expect(gateway.getCustomerInfoCalls, 2);
+      expect(find.widgetWithText(FilledButton, 'Download'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Download'));
+      await tester.pumpAndSettle();
+
+      expect(dao.insertedTasks, hasLength(1));
+      expect(dao.insertedTasks.first.hasOneVideoProAccess, isTrue);
     },
   );
 }

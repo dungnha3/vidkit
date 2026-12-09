@@ -134,12 +134,6 @@ abstract class AppLocalizations {
   /// **'Thư viện'**
   String get navFiles;
 
-  /// No description provided for @navVault.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bảo mật'**
-  String get navVault;
-
   /// No description provided for @navSettings.
   ///
   /// In vi, this message translates to:
@@ -296,29 +290,11 @@ abstract class AppLocalizations {
   /// **'Hệ thống'**
   String get settingsThemeSystem;
 
-  /// No description provided for @vaultPinPrompt.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhập mã PIN'**
-  String get vaultPinPrompt;
-
   /// No description provided for @vaultSetupPin.
   ///
   /// In vi, this message translates to:
   /// **'Tạo mã PIN mới'**
   String get vaultSetupPin;
-
-  /// No description provided for @vaultConfirmPin.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xác nhận mã PIN'**
-  String get vaultConfirmPin;
-
-  /// No description provided for @vaultWrongPin.
-  ///
-  /// In vi, this message translates to:
-  /// **'Mã PIN không đúng'**
-  String get vaultWrongPin;
 
   /// No description provided for @browserSearchHint.
   ///
@@ -710,24 +686,6 @@ abstract class AppLocalizations {
   /// **'Bảo mật'**
   String get vaultTitle;
 
-  /// No description provided for @vaultLocked.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đã khóa'**
-  String get vaultLocked;
-
-  /// No description provided for @vaultUnlockPrompt.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhập mã PIN để mở khóa'**
-  String get vaultUnlockPrompt;
-
-  /// No description provided for @browserHome.
-  ///
-  /// In vi, this message translates to:
-  /// **'Trang chủ'**
-  String get browserHome;
-
   /// No description provided for @browserBookmarks.
   ///
   /// In vi, this message translates to:
@@ -878,12 +836,6 @@ abstract class AppLocalizations {
   /// **'Chưa có dấu trang'**
   String get browserBookmarksEmpty;
 
-  /// No description provided for @browserBookmarksEmptyHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Lưu một trang từ trình duyệt để xem tại đây.'**
-  String get browserBookmarksEmptyHint;
-
   /// No description provided for @browserBookmarkOptions.
   ///
   /// In vi, this message translates to:
@@ -980,12 +932,6 @@ abstract class AppLocalizations {
   /// **'Đang giải mã an toàn...'**
   String get vaultDecrypting;
 
-  /// No description provided for @vaultDecryptError.
-  ///
-  /// In vi, this message translates to:
-  /// **'Lỗi phát tệp bảo mật: {error}'**
-  String vaultDecryptError(String error);
-
   /// No description provided for @actionDeletePermanently.
   ///
   /// In vi, this message translates to:
@@ -1004,12 +950,6 @@ abstract class AppLocalizations {
   /// **'Không thể xóa tệp và tệp vẫn được bảo vệ. Hãy thử lại.'**
   String get vaultDeleteFailedProtected;
 
-  /// No description provided for @vaultRestoreError.
-  ///
-  /// In vi, this message translates to:
-  /// **'Lỗi khôi phục: {error}'**
-  String vaultRestoreError(String error);
-
   /// No description provided for @vaultEmpty.
   ///
   /// In vi, this message translates to:
@@ -1021,12 +961,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Các video được bảo mật sẽ hiển thị ở đây'**
   String get vaultEmptySub;
-
-  /// No description provided for @actionRestore.
-  ///
-  /// In vi, this message translates to:
-  /// **'Khôi phục'**
-  String get actionRestore;
 
   /// No description provided for @onboardingNext.
   ///
@@ -1069,72 +1003,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Vui lòng đồng ý với Điều khoản sử dụng để tiếp tục'**
   String get onboardingAgreePrompt;
-
-  /// No description provided for @onboardingStartTrial.
-  ///
-  /// In vi, this message translates to:
-  /// **'Dùng thử Pro 3 ngày miễn phí'**
-  String get onboardingStartTrial;
-
-  /// No description provided for @onboardingContinueFree.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tiếp tục với bản Free'**
-  String get onboardingContinueFree;
-
-  /// No description provided for @onboardingFreeVsProTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chọn gói dịch vụ của bạn'**
-  String get onboardingFreeVsProTitle;
-
-  /// No description provided for @onboardingFeatureNoAds.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không quảng cáo'**
-  String get onboardingFeatureNoAds;
-
-  /// No description provided for @onboardingFeature4K.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tải video 4K/HD'**
-  String get onboardingFeature4K;
-
-  /// No description provided for @onboardingFeatureVault.
-  ///
-  /// In vi, this message translates to:
-  /// **'Thư mục bảo mật'**
-  String get onboardingFeatureVault;
-
-  /// No description provided for @onboardingFeatureTabs.
-  ///
-  /// In vi, this message translates to:
-  /// **'Số Tab không giới hạn'**
-  String get onboardingFeatureTabs;
-
-  /// No description provided for @onboardingFeatureFree.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bản Free'**
-  String get onboardingFeatureFree;
-
-  /// No description provided for @onboardingFeaturePro.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bản Pro'**
-  String get onboardingFeaturePro;
-
-  /// No description provided for @onboardingFeatureUnlimited.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không giới hạn'**
-  String get onboardingFeatureUnlimited;
-
-  /// No description provided for @onboardingFeatureStandard.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chất lượng thường'**
-  String get onboardingFeatureStandard;
 
   /// No description provided for @slide1Title.
   ///
@@ -1328,12 +1196,6 @@ abstract class AppLocalizations {
   /// **'HOÀN TẤT'**
   String get downloadsDoneTitle;
 
-  /// No description provided for @downloadsWaitingMax.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đang chờ... (Tải tối đa 3 video cùng lúc)'**
-  String get downloadsWaitingMax;
-
   /// No description provided for @downloadsWaitingWifi.
   ///
   /// In vi, this message translates to:
@@ -1357,12 +1219,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đang bắt đầu...'**
   String get downloadsStarting;
-
-  /// No description provided for @downloadsSpeedPrefix.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tốc độ: '**
-  String get downloadsSpeedPrefix;
 
   /// No description provided for @downloadsFailedDetail.
   ///
@@ -1772,12 +1628,6 @@ abstract class AppLocalizations {
   /// **'Tải đa luồng nhanh hơn'**
   String get subscriptionBenefitFastDownloads;
 
-  /// No description provided for @subscriptionBenefitUnlimitedTabs.
-  ///
-  /// In vi, this message translates to:
-  /// **'Không giới hạn tab trình duyệt'**
-  String get subscriptionBenefitUnlimitedTabs;
-
   /// No description provided for @subscriptionLoadingPackages.
   ///
   /// In vi, this message translates to:
@@ -1886,12 +1736,6 @@ abstract class AppLocalizations {
   /// **'Chính sách bảo mật'**
   String get subscriptionPrivacy;
 
-  /// No description provided for @subscriptionBillingDisclosure.
-  ///
-  /// In vi, this message translates to:
-  /// **'Gói đăng ký tự động gia hạn cho đến khi bạn hủy trong tài khoản cửa hàng ứng dụng. Việc hủy chỉ dừng lần gia hạn tiếp theo và không tự động tạo yêu cầu hoàn tiền.'**
-  String get subscriptionBillingDisclosure;
-
   /// No description provided for @subscriptionManage.
   ///
   /// In vi, this message translates to:
@@ -1969,42 +1813,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'{count} năm'**
   String subscriptionPeriodYears(int count);
-
-  /// No description provided for @subscriptionDurationWeekly.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hàng tuần'**
-  String get subscriptionDurationWeekly;
-
-  /// No description provided for @subscriptionDurationMonthly.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hàng tháng'**
-  String get subscriptionDurationMonthly;
-
-  /// No description provided for @subscriptionDurationTwoMonths.
-  ///
-  /// In vi, this message translates to:
-  /// **'Mỗi 2 tháng'**
-  String get subscriptionDurationTwoMonths;
-
-  /// No description provided for @subscriptionDurationThreeMonths.
-  ///
-  /// In vi, this message translates to:
-  /// **'Mỗi 3 tháng'**
-  String get subscriptionDurationThreeMonths;
-
-  /// No description provided for @subscriptionDurationSixMonths.
-  ///
-  /// In vi, this message translates to:
-  /// **'Mỗi 6 tháng'**
-  String get subscriptionDurationSixMonths;
-
-  /// No description provided for @subscriptionDurationYearly.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hàng năm'**
-  String get subscriptionDurationYearly;
 
   /// No description provided for @subscriptionDurationLifetime.
   ///
@@ -2239,12 +2047,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Hoàn thành'**
   String get guideDone;
-
-  /// No description provided for @guideShowHelp.
-  ///
-  /// In vi, this message translates to:
-  /// **'Cách sử dụng'**
-  String get guideShowHelp;
 
   /// No description provided for @guideBrowseAction.
   ///
@@ -3578,12 +3380,6 @@ abstract class AppLocalizations {
   /// **'Dùng sinh trắc học'**
   String get vaultUseBiometricsAction;
 
-  /// No description provided for @vaultLeaveAction.
-  ///
-  /// In vi, this message translates to:
-  /// **'Rời Thư mục bảo mật'**
-  String get vaultLeaveAction;
-
   /// No description provided for @vaultRestoring.
   ///
   /// In vi, this message translates to:
@@ -4003,6 +3799,324 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Xong'**
   String get batchDone;
+
+  /// No description provided for @filesSearchAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm tệp'**
+  String get filesSearchAction;
+
+  /// No description provided for @filesSearchHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm tệp trong thư viện...'**
+  String get filesSearchHint;
+
+  /// No description provided for @filesSortTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sắp xếp tệp'**
+  String get filesSortTooltip;
+
+  /// No description provided for @filesSortNewest.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mới nhất'**
+  String get filesSortNewest;
+
+  /// No description provided for @filesSortOldest.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cũ nhất'**
+  String get filesSortOldest;
+
+  /// No description provided for @filesSortName.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên (A–Z)'**
+  String get filesSortName;
+
+  /// No description provided for @filesSortSize.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dung lượng lớn nhất'**
+  String get filesSortSize;
+
+  /// No description provided for @filesSelectAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn nhiều'**
+  String get filesSelectAction;
+
+  /// No description provided for @filesSelectAllAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn tất cả'**
+  String get filesSelectAllAction;
+
+  /// No description provided for @filesSelectedCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chọn {count}'**
+  String filesSelectedCount(int count);
+
+  /// No description provided for @filesBulkDeleteTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa {count} tệp?'**
+  String filesBulkDeleteTitle(int count);
+
+  /// No description provided for @filesBulkDeleteConfirmation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hành động này sẽ xóa vĩnh viễn {count} tệp đã chọn khỏi thiết bị.'**
+  String filesBulkDeleteConfirmation(int count);
+
+  /// No description provided for @filesBulkMoveTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đưa {count} tệp vào Két bảo mật?'**
+  String filesBulkMoveTitle(int count);
+
+  /// No description provided for @filesBulkDeletedCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xóa {count} tệp.'**
+  String filesBulkDeletedCount(int count);
+
+  /// No description provided for @filesBulkMovedCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã đưa {count} tệp vào Két bảo mật.'**
+  String filesBulkMovedCount(int count);
+
+  /// No description provided for @filesActionViewImage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem ảnh'**
+  String get filesActionViewImage;
+
+  /// No description provided for @downloadsConverting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chuyển đổi sang MP3…'**
+  String get downloadsConverting;
+
+  /// No description provided for @downloadsConvertingProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chuyển đổi sang MP3 ({progress}%)…'**
+  String downloadsConvertingProgress(int progress);
+
+  /// No description provided for @downloadsPublishing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang lưu vào thiết bị…'**
+  String get downloadsPublishing;
+
+  /// No description provided for @downloadsClearCompletedAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dọn mục đã xong'**
+  String get downloadsClearCompletedAction;
+
+  /// No description provided for @downloadsClearedCompletedMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã dọn {count} mục đã tải xong.'**
+  String downloadsClearedCompletedMessage(int count);
+
+  /// No description provided for @deviceMediaAllAlbums.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả video'**
+  String get deviceMediaAllAlbums;
+
+  /// No description provided for @deviceMediaAlbumLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Album'**
+  String get deviceMediaAlbumLabel;
+
+  /// No description provided for @deviceMediaRefresh.
+  ///
+  /// In vi, this message translates to:
+  /// **'Làm mới'**
+  String get deviceMediaRefresh;
+
+  /// No description provided for @browserBookmarksSearchHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm dấu trang...'**
+  String get browserBookmarksSearchHint;
+
+  /// No description provided for @browserBookmarksNoMatches.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có dấu trang nào khớp tìm kiếm.'**
+  String get browserBookmarksNoMatches;
+
+  /// No description provided for @browserStartPageBookmarkBlocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy mở một trang web trước khi lưu dấu trang.'**
+  String get browserStartPageBookmarkBlocked;
+
+  /// No description provided for @settingsRateAppTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá VidKit'**
+  String get settingsRateAppTitle;
+
+  /// No description provided for @settingsRateAppSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi đánh giá trên cửa hàng ứng dụng'**
+  String get settingsRateAppSubtitle;
+
+  /// No description provided for @downloadsNotificationDownloadingTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tải xuống video'**
+  String get downloadsNotificationDownloadingTitle;
+
+  /// No description provided for @downloadsNotificationProcessing.
+  ///
+  /// In vi, this message translates to:
+  /// **'{title} (Đang xử lý)'**
+  String downloadsNotificationProcessing(String title);
+
+  /// No description provided for @downloadsStoragePermissionRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cần quyền lưu trữ để lưu tệp vào thư mục công khai'**
+  String get downloadsStoragePermissionRequired;
+
+  /// No description provided for @downloadsNetworkInterrupted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gián đoạn kết nối mạng'**
+  String get downloadsNetworkInterrupted;
+
+  /// No description provided for @downloadsInterruptedTapRetry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gián đoạn - Bấm thử lại'**
+  String get downloadsInterruptedTapRetry;
+
+  /// No description provided for @downloadsNotificationInterruptedTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải xuống bị gián đoạn'**
+  String get downloadsNotificationInterruptedTitle;
+
+  /// No description provided for @downloadsNotificationInterruptedBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tệp \"{title}\" chưa hoàn tất. Bấm để thử lại.'**
+  String downloadsNotificationInterruptedBody(String title);
+
+  /// No description provided for @downloadsCompletionError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể hoàn tất tải xuống: {error}'**
+  String downloadsCompletionError(String error);
+
+  /// No description provided for @downloadsInterruptedError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải xuống bị gián đoạn: {error}'**
+  String downloadsInterruptedError(String error);
+
+  /// No description provided for @downloadsFileNotFoundError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy tệp đã tải xuống'**
+  String get downloadsFileNotFoundError;
+
+  /// No description provided for @downloadsPersistConversionError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể lưu trạng thái chuyển đổi: {error}'**
+  String downloadsPersistConversionError(String error);
+
+  /// No description provided for @downloadsConversionFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể chuyển đổi tệp tải xuống sang MP3'**
+  String get downloadsConversionFailed;
+
+  /// No description provided for @downloadsPersistPublishError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể lưu trạng thái xuất bản: {error}'**
+  String downloadsPersistPublishError(String error);
+
+  /// No description provided for @downloadsVerifyFileError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể kiểm tra tệp đã xuất bản: {error}'**
+  String downloadsVerifyFileError(String error);
+
+  /// No description provided for @downloadsPrepareDestinationError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể chuẩn bị nơi lưu tệp: {error}'**
+  String downloadsPrepareDestinationError(String error);
+
+  /// No description provided for @downloadsSaveToDeviceError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể lưu tệp vào bộ nhớ thiết bị: {error}'**
+  String downloadsSaveToDeviceError(String error);
+
+  /// No description provided for @downloadsPersistCompleteError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể lưu trạng thái hoàn tất: {error}'**
+  String downloadsPersistCompleteError(String error);
+
+  /// No description provided for @downloadsNotificationCompletedTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn tất tải xuống'**
+  String get downloadsNotificationCompletedTitle;
+
+  /// No description provided for @downloadsRecoverConversionError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể khôi phục chuyển đổi: {error}'**
+  String downloadsRecoverConversionError(String error);
+
+  /// No description provided for @downloadsSaveFailedTapRetry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu tệp thất bại - Bấm thử lại'**
+  String get downloadsSaveFailedTapRetry;
+
+  /// No description provided for @downloadsNotificationSaveFailedTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể lưu tệp tải xuống'**
+  String get downloadsNotificationSaveFailedTitle;
+
+  /// No description provided for @downloadsDiscardError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể hủy tải xuống: {error}'**
+  String downloadsDiscardError(String error);
+
+  /// No description provided for @guideMockupBrowserTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trình duyệt VidKit'**
+  String get guideMockupBrowserTitle;
+
+  /// No description provided for @guideMockupVideoSites.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trang web video'**
+  String get guideMockupVideoSites;
 }
 
 class _AppLocalizationsDelegate

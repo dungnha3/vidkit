@@ -56,26 +56,17 @@ class DownloadPublicationProbe {
 class DownloadFileStore {
   DownloadFileStore({
     required this.isAndroid,
-    required CustomDirectoryLoader loadCustomDirectory,
-    required OptionalDirectoryLoader loadExternalDirectory,
-    required DirectoryLoader loadDocumentsDirectory,
-    required PublicDirectoryLoader loadPublicDirectory,
-    required PublicFilePublisher publishPublicFile,
-    PublicationPreparer? preparePublication,
-    PublicationCommitter? commitPublication,
-    PublicationInspector? inspectPublication,
-    PublicationAbandoner? abandonPublication,
+    required this._loadCustomDirectory,
+    required this._loadExternalDirectory,
+    required this._loadDocumentsDirectory,
+    required this._loadPublicDirectory,
+    required this._publishPublicFile,
+    this._preparePublication,
+    this._commitPublication,
+    this._inspectPublication,
+    this._abandonPublication,
     PublicationStateWriter? publicationStateWriter,
-  }) : _loadCustomDirectory = loadCustomDirectory,
-       _loadExternalDirectory = loadExternalDirectory,
-       _loadDocumentsDirectory = loadDocumentsDirectory,
-       _loadPublicDirectory = loadPublicDirectory,
-       _publishPublicFile = publishPublicFile,
-       _preparePublication = preparePublication,
-       _commitPublication = commitPublication,
-       _inspectPublication = inspectPublication,
-       _abandonPublication = abandonPublication,
-       _writePublicationState =
+  }) : _writePublicationState =
            publicationStateWriter ?? _defaultPublicationStateWriter;
 
   factory DownloadFileStore.platform() {
@@ -174,7 +165,11 @@ class DownloadFileStore {
   Future<List<Directory>> directories() async {
     final customPath = (await _loadCustomDirectory())?.trim();
     if (customPath != null && customPath.isNotEmpty) {
-      return [await _ensureDirectory(Directory(customPath))];
+      try {
+        return [await _ensureDirectory(Directory(customPath))];
+      } on FileSystemException {
+        // The configured custom folder was removed or lost write permission.
+      }
     }
     if (!isAndroid) return [await directory()];
     final publicDirectories = [

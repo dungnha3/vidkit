@@ -10,7 +10,7 @@ import '../../helpers/pump_app.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('shared classifier covers video, audio and unsupported extensions', () {
+  test('shared classifier covers video, audio, image and unsupported extensions', () {
     expect(
       MediaFileClassifier.classifyPath('/library/clip.MP4'),
       MediaFileType.video,
@@ -21,6 +21,10 @@ void main() {
     );
     expect(
       MediaFileClassifier.classifyPath('/library/cover.jpg'),
+      MediaFileType.image,
+    );
+    expect(
+      MediaFileClassifier.classifyPath('/library/notes.pdf'),
       MediaFileType.unsupported,
     );
   });

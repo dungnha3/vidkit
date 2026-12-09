@@ -62,7 +62,7 @@ void main() {
               AppLocalizations.of(context)!,
             );
             return ElevatedButton(
-              onPressed: () => showDialog(
+              onPressed: () => showDialog<void>(
                 context: context,
                 builder: (_) => FeatureGuideDialog(guideSet: guideSet),
               ),

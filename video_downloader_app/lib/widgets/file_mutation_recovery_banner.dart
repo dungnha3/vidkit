@@ -36,7 +36,7 @@ class _RecoveryBannerState extends ConsumerState<FileMutationRecoveryBanner> {
     final l10n = AppLocalizations.of(context)!;
     return ValueListenableBuilder<int>(
       valueListenable: coordinator.pendingRecovery,
-      builder: (_, pending, __) => pending == 0
+      builder: (_, pending, _) => pending == 0
           ? const SizedBox.shrink()
           : SafeArea(
               bottom: false,

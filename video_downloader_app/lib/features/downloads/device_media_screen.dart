@@ -39,6 +39,7 @@ class _DeviceMediaScreenState extends State<DeviceMediaScreen>
   bool _hasMore = true;
   int _page = 0;
   String? _loadError;
+  List<AssetPathEntity> _paths = [];
   AssetPathEntity? _selectedPath;
   int _loadGeneration = 0;
 
@@ -161,6 +162,8 @@ class _DeviceMediaScreenState extends State<DeviceMediaScreen>
       if (paths.isEmpty && widget.loadAssetPage == null) {
         if (mounted) {
           setState(() {
+            _paths = [];
+            _selectedPath = null;
             _videos = [];
             _hasMore = false;
             _isLoading = false;
@@ -168,7 +171,18 @@ class _DeviceMediaScreenState extends State<DeviceMediaScreen>
         }
         return;
       }
-      _selectedPath = paths.isEmpty ? null : paths.first;
+      _paths = paths;
+      final currentSelectedId = _selectedPath?.id;
+      if (paths.isEmpty) {
+        _selectedPath = null;
+      } else if (currentSelectedId != null) {
+        _selectedPath = paths.firstWhere(
+          (p) => p.id == currentSelectedId,
+          orElse: () => paths.first,
+        );
+      } else {
+        _selectedPath = paths.first;
+      }
       await _loadNextPage(replace: true, generation: generation);
     } catch (error) {
       if (!mounted || generation != _loadGeneration) return;
@@ -245,7 +259,54 @@ class _DeviceMediaScreenState extends State<DeviceMediaScreen>
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.filesDeviceMedia)),
+      appBar: AppBar(
+        title: Text(l10n.filesDeviceMedia),
+        actions: [
+          if (_hasPermission && _paths.length > 1)
+            PopupMenuButton<AssetPathEntity>(
+              key: const ValueKey('device-media-album-menu'),
+              tooltip: l10n.deviceMediaAlbumLabel,
+              icon: const Icon(Icons.photo_library_outlined),
+              onSelected: (path) {
+                if (_selectedPath?.id == path.id) return;
+                setState(() {
+                  _selectedPath = path;
+                  _videos = [];
+                });
+                _loadNextPage(replace: true);
+              },
+              itemBuilder: (_) => _paths
+                  .map(
+                    (path) => PopupMenuItem<AssetPathEntity>(
+                      value: path,
+                      child: Row(
+                        children: [
+                          if (path.id == _selectedPath?.id)
+                            Icon(Icons.check, size: 18, color: colors.primary)
+                          else
+                            const SizedBox(width: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              path.isAll ? l10n.deviceMediaAllAlbums : path.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          IconButton(
+            key: const ValueKey('device-media-refresh'),
+            tooltip: l10n.deviceMediaRefresh,
+            onPressed: _isLoading ? null : _requestPermissionAndLoad,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: _isLoading
           ? Center(
               child: Semantics(
@@ -291,6 +352,27 @@ class _DeviceMediaScreenState extends State<DeviceMediaScreen>
           ? _DeviceMediaState(
               icon: Icons.video_library_outlined,
               message: l10n.deviceMediaEmpty,
+              actions: [
+                FilledButton.icon(
+                  key: const ValueKey('device-media-empty-refresh'),
+                  onPressed: _requestPermissionAndLoad,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(l10n.deviceMediaRefresh),
+                ),
+                if (_paths.length > 1 && _selectedPath?.id != _paths.first.id)
+                  OutlinedButton.icon(
+                    key: const ValueKey('device-media-reset-album'),
+                    onPressed: () {
+                      setState(() {
+                        _selectedPath = _paths.first;
+                        _videos = [];
+                      });
+                      _loadNextPage(replace: true);
+                    },
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(l10n.deviceMediaAllAlbums),
+                  ),
+              ],
             )
           : LayoutBuilder(
               builder: (context, constraints) {

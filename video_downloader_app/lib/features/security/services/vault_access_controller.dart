@@ -182,7 +182,7 @@ class VaultAccessController extends ChangeNotifier {
     _security.lockVault();
     onVaultLockedOrRevoked?.call();
     unawaited(
-      VaultService.clearTemporaryPlaintextFiles().catchError((error, stack) {
+      VaultService.clearTemporaryPlaintextFiles().catchError((Object error, StackTrace stack) {
         debugPrint('Failed to clear Vault plaintext files: $error');
       }),
     );
@@ -265,7 +265,9 @@ class VaultAccessController extends ChangeNotifier {
       try {
         if (!await _security.acceptSuccessfulAuthentication(
           canCommit: () => _canCommitAuthentication(attemptEpoch),
-        )) return VaultBiometricAuthentication.revoked;
+        )) {
+          return VaultBiometricAuthentication.revoked;
+        }
       } catch (e) {
         debugPrint('Vault security error accepting biometric authentication: $e');
         return VaultBiometricAuthentication.error;
@@ -326,7 +328,9 @@ class VaultAccessController extends ChangeNotifier {
       try {
         if (!await _security.acceptSuccessfulAuthentication(
           canCommit: () => _canCommitAuthentication(attemptEpoch),
-        )) return VaultBiometricAuthentication.revoked;
+        )) {
+          return VaultBiometricAuthentication.revoked;
+        }
       } catch (e) {
         debugPrint(
           'Vault security error accepting biometric enrollment: $e',
@@ -372,7 +376,9 @@ class VaultAccessController extends ChangeNotifier {
           try {
             if (!await _security.acceptSuccessfulAuthentication(
               canCommit: () => _canCommitAuthentication(attemptEpoch),
-            )) return VaultPinAuthentication.revoked;
+            )) {
+              return VaultPinAuthentication.revoked;
+            }
           } catch (e) {
             debugPrint('Vault security error accepting authentication: $e');
             return VaultPinAuthentication.error;

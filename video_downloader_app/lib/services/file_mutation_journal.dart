@@ -75,9 +75,9 @@ abstract interface class FileMutationJournal {
 /// Separate private database: does not change the download schema/migrations.
 class SqliteFileMutationJournal implements FileMutationJournal {
   SqliteFileMutationJournal({
-    DatabaseFactory? factory,
+    this._factory,
     this.path = 'file_mutations.db',
-  }) : _factory = factory;
+  });
   final DatabaseFactory? _factory;
   final String path;
   Future<Database>? _opening;

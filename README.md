@@ -1,9 +1,9 @@
-# 📥 VidShield: Video Downloader & Vault
+# 📥 VidKit - Video Downloader & Tool
 
 [![CI/CD](https://github.com/dmluc/videodowload/actions/workflows/pr_checks.yaml/badge.svg)](https://github.com/dmluc/videodowload/actions)
-[![Architecture](https://img.shields.io/badge/Architecture-Pure_Client_Flutter-blue.svg)](https://flutter.dev)
+[![Architecture](https://img.shields.io/badge/Architecture-On_Device_Core-blue.svg)](https://flutter.dev)
 
-A highly optimized, zero-infrastructure cost, privacy-first Video Downloader application built with **Flutter (Riverpod v3)**. It features an integrated Ad-blocking browser, multi-threaded background downloads, and a highly secure AES-256-GCM encrypted Private Vault.
+A privacy-focused Video Downloader application built with **Flutter (Riverpod v3)**. Core media and Vault processing runs on-device, while websites, stores, and third-party SDKs communicate as needed. It features an integrated Ad-blocking browser, multi-threaded background downloads, and an AES-256-GCM encrypted Private Vault.
 
 ---
 
@@ -20,13 +20,13 @@ A highly optimized, zero-infrastructure cost, privacy-first Video Downloader app
 
 ---
 
-## 🏗️ Architecture (Very Good Ventures Standard)
+## 🏗️ Architecture
 
-This project strictly follows the **Very Good Ventures (VGV) Architecture** principles:
+The application uses a feature-oriented Flutter architecture with on-device core media and Vault processing:
 - **State Management**: Riverpod v3 (Notifier/AsyncNotifier).
-- **Separation of Concerns**: UI, Providers, Services, and Notifiers are strictly decoupled.
+- **Separation of Concerns**: UI, providers, services, and notifiers have distinct responsibilities.
 - **Automated verification**: static analysis and the test suite are run by CI; current results must be read from the CI badge rather than treated as a permanent claim.
-- **Zero Server Infrastructure Fee**: 100% client-side processing with no application server to host ($0/month).
+- **No NLTD Studio App Server**: NLTD Studio operates no application backend for core media or Vault processing. Websites, app stores, and third-party SDK providers still process the network requests and data needed for their features.
 - **CI/CD Pipeline**: GitHub Actions auto-verify `dart analyze`, `flutter test`, and release APK/AAB bundles.
 
 ---
@@ -72,12 +72,12 @@ Large UI entry points are split into Dart library parts: `MainShell`, browser ta
    flutter pub get
    ```
 
-3. **Run Static Analysis**
+3. **Run static analysis**
    ```bash
    dart analyze lib/ test/
    ```
 
-4. **Run the VGV Test Suite**
+4. **Run the test suite**
    ```bash
    flutter test
    ```
@@ -89,6 +89,11 @@ Large UI entry points are split into Dart library parts: `MainShell`, browser ta
 
 ---
 
-## 📄 License & Privacy
+## 📄 Legal and project status
 
-VidShield operates 100% client-side. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for privacy details.
+Core downloads and Vault storage are handled on-device, while websites and
+third-party SDKs process data as described in the
+[Privacy Policy](PRIVACY_POLICY.md). Use of VidKit is governed by the
+[Terms of Use](TERMS_OF_USE.md). See
+[docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for verified progress,
+remaining work, and known limitations.

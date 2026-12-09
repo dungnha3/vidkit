@@ -1,10 +1,29 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_downloader_app/features/downloads/services/download_engine.dart';
+
+void _writeTestResumeMetadata(
+  String savePath, {
+  required String sourceUrl,
+  required int totalBytes,
+  required int threadCount,
+  required String validator,
+}) {
+  File('$savePath.resume.json').writeAsStringSync(
+    jsonEncode({
+      'version': 1,
+      'sourceUrl': sourceUrl,
+      'totalBytes': totalBytes,
+      'threadCount': threadCount,
+      'validator': validator,
+    }),
+  );
+}
 
 class _RecordingAdapter implements HttpClientAdapter {
   _RecordingAdapter(this.handler);
@@ -43,6 +62,7 @@ Response<dynamic> _metadata({
     headers: Headers.fromMap({
       Headers.contentLengthHeader: ['$totalBytes'],
       if (acceptsRanges) 'accept-ranges': ['bytes'],
+      if (acceptsRanges) 'etag': ['"test-validator"'],
     }),
   );
 }
@@ -66,6 +86,13 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     final savePath = '${root.path}${Platform.pathSeparator}clip.mp4';
     await File('$savePath.download').writeAsBytes([0, 1, 2]);
+    _writeTestResumeMetadata(
+      savePath,
+      sourceUrl: 'https://example.com/clip.mp4',
+      totalBytes: 6,
+      threadCount: 1,
+      validator: '"test-validator"',
+    );
     final adapter = _RecordingAdapter((options, _) async {
       return ResponseBody.fromBytes(
         [3, 4, 5],
@@ -109,6 +136,13 @@ void main() {
       final savePath = '${root.path}${Platform.pathSeparator}clip.mp4';
       await File('$savePath.part0').writeAsBytes([0, 1]);
       await File('$savePath.part1').writeAsBytes([3]);
+      _writeTestResumeMetadata(
+        savePath,
+        sourceUrl: 'https://example.com/clip.mp4',
+        totalBytes: 6,
+        threadCount: 2,
+        validator: '"test-validator"',
+      );
       final adapter = _RecordingAdapter((options, _) async {
         final range = options.headers['Range']! as String;
         final match = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(range)!;
@@ -156,6 +190,13 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     final savePath = '${root.path}${Platform.pathSeparator}clip.mp4';
     await File('$savePath.download').writeAsBytes([0, 1, 2]);
+    _writeTestResumeMetadata(
+      savePath,
+      sourceUrl: 'https://example.com/clip.mp4',
+      totalBytes: 6,
+      threadCount: 1,
+      validator: '"test-validator"',
+    );
     var requestCount = 0;
     final adapter = _RecordingAdapter((options, _) async {
       requestCount++;
@@ -243,5 +284,66 @@ void main() {
 
     expect(await File('$savePath.download').readAsBytes(), [0, 1]);
     expect(File(savePath).existsSync(), isFalse);
+  });
+  test('startDownload prevents duplicate taskId ownership', () async {
+    final root = await Directory.systemTemp.createTemp('engine-dup-');
+    addTearDown(() => root.delete(recursive: true));
+    final savePath = "${root.path}${Platform.pathSeparator}clip.mp4";
+
+    final completer = Completer<void>();
+    final adapter = _RecordingAdapter((options, cancelFuture) async {
+      await completer.future;
+      return ResponseBody.fromBytes(
+        [0, 1, 2],
+        200,
+        headers: {
+          Headers.contentLengthHeader: ['3'],
+        },
+      );
+    });
+
+    final engine = MultiThreadDownloadEngine(
+      dio: _dioWith(adapter),
+      createDio: () => _dioWith(adapter),
+      resolveDownloadUrl: (uri, _, _) async => (
+        uri,
+        _metadata(url: uri.toString(), totalBytes: 3, acceptsRanges: false),
+      ),
+      freeBytesForPath: (_) async => 1024 * 1024 * 1024,
+    );
+
+    final firstDownload = engine.startDownload(
+      taskId: 'dup-test',
+      url: 'https://example.com/clip.mp4',
+      savePath: savePath,
+      maxThreads: 1,
+      onProgress: (_) {},
+    );
+
+    await expectLater(
+      () => engine.startDownload(
+        taskId: 'dup-test',
+        url: 'https://example.com/clip.mp4',
+        savePath: savePath,
+        maxThreads: 1,
+        onProgress: (_) {},
+      ),
+      throwsStateError,
+    );
+
+    completer.complete();
+    await firstDownload;
+    expect(await File(savePath).readAsBytes(), [0, 1, 2]);
+
+    final secondSavePath = "${root.path}${Platform.pathSeparator}clip2.mp4";
+    final secondDownload = engine.startDownload(
+      taskId: 'dup-test',
+      url: 'https://example.com/clip.mp4',
+      savePath: secondSavePath,
+      maxThreads: 1,
+      onProgress: (_) {},
+    );
+    await secondDownload;
+    expect(await File(secondSavePath).readAsBytes(), [0, 1, 2]);
   });
 }

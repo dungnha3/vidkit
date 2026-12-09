@@ -2,9 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_downloader_app/features/downloads/widgets/quality_picker_sheet.dart';
 import 'package:video_downloader_app/models/extract_format.dart';
+import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
+
 import 'package:video_downloader_app/theme/app_theme.dart';
 
 import '../../helpers/pump_app.dart';
+
+
+class _MockSubscriptionNotifier extends SubscriptionNotifier {
+  @override
+  SubscriptionState build() => const SubscriptionState(isEntitlementLoaded: true);
+}
 
 void main() {
   testWidgets('download options use the active locale', (tester) async {
@@ -31,6 +39,7 @@ void main() {
           ),
         ),
       ),
+      overrides: [subscriptionProvider.overrideWith(_MockSubscriptionNotifier.new)],
       locale: const Locale('en'),
     );
     await tester.pumpAndSettle();
@@ -76,6 +85,7 @@ void main() {
           ),
         ),
       ),
+      overrides: [subscriptionProvider.overrideWith(_MockSubscriptionNotifier.new)],
       locale: const Locale('en'),
     );
     await tester.pumpAndSettle();
@@ -115,6 +125,7 @@ void main() {
           ),
         ),
       ),
+      overrides: [subscriptionProvider.overrideWith(_MockSubscriptionNotifier.new)],
       locale: const Locale('en'),
     );
     await tester.pumpAndSettle();
@@ -154,6 +165,7 @@ void main() {
           ),
         ),
       ),
+      overrides: [subscriptionProvider.overrideWith(_MockSubscriptionNotifier.new)],
       locale: const Locale('en'),
     );
     await tester.pumpAndSettle();

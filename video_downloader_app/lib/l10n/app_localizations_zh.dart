@@ -25,9 +25,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navFiles => '媒体库';
 
   @override
-  String get navVault => '保险箱';
-
-  @override
   String get navSettings => '设置';
 
   @override
@@ -106,16 +103,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsThemeSystem => '系统';
 
   @override
-  String get vaultPinPrompt => '输入 PIN';
-
-  @override
   String get vaultSetupPin => '设置新 PIN';
-
-  @override
-  String get vaultConfirmPin => '确认 PIN';
-
-  @override
-  String get vaultWrongPin => 'PIN 错误';
 
   @override
   String get browserSearchHint => '输入 URL 或搜索...';
@@ -341,15 +329,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultTitle => '保险箱';
 
   @override
-  String get vaultLocked => '已锁定';
-
-  @override
-  String get vaultUnlockPrompt => '输入 PIN 解锁';
-
-  @override
-  String get browserHome => '主页';
-
-  @override
   String get browserBookmarks => '书签';
 
   @override
@@ -427,9 +406,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browserBookmarksEmpty => '暂无书签';
 
   @override
-  String get browserBookmarksEmptyHint => '从浏览器保存页面后可在此查看。';
-
-  @override
   String browserBookmarkOptions(String title) {
     return '$title 的选项';
   }
@@ -485,11 +461,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultDecrypting => '正在安全解密...';
 
   @override
-  String vaultDecryptError(String error) {
-    return '安全文件播放错误: $error';
-  }
-
-  @override
   String get actionDeletePermanently => '永久删除';
 
   @override
@@ -499,18 +470,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultDeleteFailedProtected => '无法删除文件，该文件仍受保护。请重试。';
 
   @override
-  String vaultRestoreError(String error) {
-    return '恢复错误: $error';
-  }
-
-  @override
   String get vaultEmpty => '保险箱为空';
 
   @override
   String get vaultEmptySub => '安全的视频将显示在这里';
-
-  @override
-  String get actionRestore => '恢复';
 
   @override
   String get onboardingNext => '下一步';
@@ -534,39 +497,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardingAgreePrompt => '请同意使用条款后继续';
-
-  @override
-  String get onboardingStartTrial => '免费试用 Pro 3 天';
-
-  @override
-  String get onboardingContinueFree => '继续使用免费版';
-
-  @override
-  String get onboardingFreeVsProTitle => '选择你的方案';
-
-  @override
-  String get onboardingFeatureNoAds => '无广告';
-
-  @override
-  String get onboardingFeature4K => '4K 和 HD 下载';
-
-  @override
-  String get onboardingFeatureVault => '安全保险库';
-
-  @override
-  String get onboardingFeatureTabs => '无限浏览器标签页';
-
-  @override
-  String get onboardingFeatureFree => '免费方案';
-
-  @override
-  String get onboardingFeaturePro => 'Pro 方案';
-
-  @override
-  String get onboardingFeatureUnlimited => '无限制';
-
-  @override
-  String get onboardingFeatureStandard => '标准画质';
 
   @override
   String get slide1Title => '智能网页浏览';
@@ -665,9 +595,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloadsDoneTitle => '已完成';
 
   @override
-  String get downloadsWaitingMax => '等待中... (最多 3 个并发下载)';
-
-  @override
   String get downloadsWaitingWifi => '正在等待 Wi-Fi';
 
   @override
@@ -678,9 +605,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get downloadsStarting => '开始中...';
-
-  @override
-  String get downloadsSpeedPrefix => '速度: ';
 
   @override
   String downloadsFailedDetail(String error) {
@@ -895,9 +819,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subscriptionBenefitFastDownloads => '更快的多线程下载';
 
   @override
-  String get subscriptionBenefitUnlimitedTabs => '无限浏览器标签页';
-
-  @override
   String get subscriptionLoadingPackages => '正在加载方案…';
 
   @override
@@ -950,10 +871,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get subscriptionPrivacy => '隐私政策';
-
-  @override
-  String get subscriptionBillingDisclosure =>
-      '订阅会自动续订，直至你在应用商店账户中取消。取消会停止后续续订，但不会自动提出退款申请。';
 
   @override
   String get subscriptionManage => '管理订阅';
@@ -1009,24 +926,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String subscriptionPeriodYears(int count) {
     return '$count 年';
   }
-
-  @override
-  String get subscriptionDurationWeekly => '每周';
-
-  @override
-  String get subscriptionDurationMonthly => '每月';
-
-  @override
-  String get subscriptionDurationTwoMonths => '每 2 个月';
-
-  @override
-  String get subscriptionDurationThreeMonths => '每 3 个月';
-
-  @override
-  String get subscriptionDurationSixMonths => '每 6 个月';
-
-  @override
-  String get subscriptionDurationYearly => '每年';
 
   @override
   String get subscriptionDurationLifetime => '终身';
@@ -1126,8 +1025,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultMoveDescription => '移至保险箱会加密此文件，并从“文件”中移除其公开副本。';
 
   @override
-  String get vaultMoveCollisionWarning =>
-      '保险箱中已存在同名文件。现有受保护文件不会被覆盖。';
+  String get vaultMoveCollisionWarning => '保险箱中已存在同名文件。现有受保护文件不会被覆盖。';
 
   @override
   String get actionMove => '移至保险箱';
@@ -1154,9 +1052,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get guideDone => '完成';
-
-  @override
-  String get guideShowHelp => '使用方法';
 
   @override
   String get guideBrowseAction => '浏览查找视频';
@@ -1885,9 +1780,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vaultUseBiometricsAction => '使用生物识别';
 
   @override
-  String get vaultLeaveAction => '离开安全保险箱';
-
-  @override
   String get vaultRestoring => '正在恢复…';
 
   @override
@@ -2117,4 +2009,203 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get batchDone => '完成';
+
+  @override
+  String get filesSearchAction => '搜索文件';
+
+  @override
+  String get filesSearchHint => '搜索媒体库文件...';
+
+  @override
+  String get filesSortTooltip => '排序文件';
+
+  @override
+  String get filesSortNewest => '最新优先';
+
+  @override
+  String get filesSortOldest => '最早优先';
+
+  @override
+  String get filesSortName => '名称 (A–Z)';
+
+  @override
+  String get filesSortSize => '最大优先';
+
+  @override
+  String get filesSelectAction => '多选';
+
+  @override
+  String get filesSelectAllAction => '全选';
+
+  @override
+  String filesSelectedCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String filesBulkDeleteTitle(int count) {
+    return '删除 $count 个文件？';
+  }
+
+  @override
+  String filesBulkDeleteConfirmation(int count) {
+    return '这将从设备中永久删除所选的 $count 个文件。';
+  }
+
+  @override
+  String filesBulkMoveTitle(int count) {
+    return '将 $count 个文件移至保险箱？';
+  }
+
+  @override
+  String filesBulkDeletedCount(int count) {
+    return '已删除 $count 个文件。';
+  }
+
+  @override
+  String filesBulkMovedCount(int count) {
+    return '已将 $count 个文件移至保险箱。';
+  }
+
+  @override
+  String get filesActionViewImage => '查看图片';
+
+  @override
+  String get downloadsConverting => '正在转换为 MP3…';
+
+  @override
+  String downloadsConvertingProgress(int progress) {
+    return '正在转换为 MP3 ($progress%)…';
+  }
+
+  @override
+  String get downloadsPublishing => '正在保存到设备…';
+
+  @override
+  String get downloadsClearCompletedAction => '清除已完成';
+
+  @override
+  String downloadsClearedCompletedMessage(int count) {
+    return '已清除 $count 条已完成记录。';
+  }
+
+  @override
+  String get deviceMediaAllAlbums => '全部视频';
+
+  @override
+  String get deviceMediaAlbumLabel => '相册';
+
+  @override
+  String get deviceMediaRefresh => '刷新';
+
+  @override
+  String get browserBookmarksSearchHint => '搜索书签...';
+
+  @override
+  String get browserBookmarksNoMatches => '没有匹配的书签。';
+
+  @override
+  String get browserStartPageBookmarkBlocked => '请先打开网页再保存书签。';
+
+  @override
+  String get settingsRateAppTitle => '评价 VidKit';
+
+  @override
+  String get settingsRateAppSubtitle => '在应用商店分享您的评价';
+
+  @override
+  String get downloadsNotificationDownloadingTitle => '正在下载视频';
+
+  @override
+  String downloadsNotificationProcessing(String title) {
+    return '$title（处理中）';
+  }
+
+  @override
+  String get downloadsStoragePermissionRequired => '需要存储权限才能保存到公共文件夹';
+
+  @override
+  String get downloadsNetworkInterrupted => '网络连接中断';
+
+  @override
+  String get downloadsInterruptedTapRetry => '已中断 — 点击重试';
+
+  @override
+  String get downloadsNotificationInterruptedTitle => '下载已中断';
+
+  @override
+  String downloadsNotificationInterruptedBody(String title) {
+    return '“$title”尚未完成。点击重试。';
+  }
+
+  @override
+  String downloadsCompletionError(String error) {
+    return '无法完成下载：$error';
+  }
+
+  @override
+  String downloadsInterruptedError(String error) {
+    return '下载已中断：$error';
+  }
+
+  @override
+  String get downloadsFileNotFoundError => '未找到已下载的文件';
+
+  @override
+  String downloadsPersistConversionError(String error) {
+    return '无法保存转换状态：$error';
+  }
+
+  @override
+  String get downloadsConversionFailed => '无法将下载的文件转换为 MP3';
+
+  @override
+  String downloadsPersistPublishError(String error) {
+    return '无法保存文件状态：$error';
+  }
+
+  @override
+  String downloadsVerifyFileError(String error) {
+    return '无法验证已保存的文件：$error';
+  }
+
+  @override
+  String downloadsPrepareDestinationError(String error) {
+    return '无法准备保存位置：$error';
+  }
+
+  @override
+  String downloadsSaveToDeviceError(String error) {
+    return '无法将文件保存到设备存储：$error';
+  }
+
+  @override
+  String downloadsPersistCompleteError(String error) {
+    return '无法保存完成状态：$error';
+  }
+
+  @override
+  String get downloadsNotificationCompletedTitle => '下载完成';
+
+  @override
+  String downloadsRecoverConversionError(String error) {
+    return '无法恢复转换：$error';
+  }
+
+  @override
+  String get downloadsSaveFailedTapRetry => '保存失败 — 点击重试';
+
+  @override
+  String get downloadsNotificationSaveFailedTitle => '无法保存下载文件';
+
+  @override
+  String downloadsDiscardError(String error) {
+    return '无法取消下载：$error';
+  }
+
+  @override
+  String get guideMockupBrowserTitle => 'VidKit 浏览器';
+
+  @override
+  String get guideMockupVideoSites => '视频网站';
 }

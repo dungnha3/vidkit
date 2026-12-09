@@ -38,13 +38,14 @@ subprojects {
         val javaCompileRes = tasks.withType<JavaCompile>().firstOrNull()
         if (javaCompileRes != null) {
             compilerOptions {
-                val targetVersion = javaCompileRes.targetCompatibility
-                jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(targetVersion))
+                val rawTarget = javaCompileRes.targetCompatibility
+                val normalizedTarget = if (rawTarget == "8") "1.8" else rawTarget
+                jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(normalizedTarget))
             }
         } else {
-            // Fallback for pure Kotlin modules to a stable default
+            // Fallback for pure Kotlin modules to Java 17 alignment
             compilerOptions {
-                jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+                jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
             }
         }
     }

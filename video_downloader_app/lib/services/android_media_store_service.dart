@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:video_downloader_app/services/download_file_store.dart';
 import 'package:video_downloader_app/services/download_media_type.dart';
@@ -8,7 +9,7 @@ class AndroidMediaStoreService {
   AndroidMediaStoreService._();
 
   static const _channel = MethodChannel(
-    'com.example.video_downloader_app/media_store',
+    'com.nltdstudio.vidkit/media_store',
   );
 
   static Future<Directory> publicDirectory(Object mediaType) async {
@@ -115,6 +116,22 @@ class AndroidMediaStoreService {
 
   static Future<bool> requiresLegacyWritePermission() async {
     return await _channel.invokeMethod<bool>('requiresLegacyWritePermission') ??
+        false;
+  }
+
+  static bool isPublicMediaPath(String path) {
+    final normalized = path.replaceAll('\\', '/').toLowerCase();
+    return normalized.contains('/movies/vidkit/') ||
+        normalized.contains('/music/vidkit/') ||
+        normalized.contains('/pictures/vidkit/');
+  }
+
+  /// Deletes a media file from Android public MediaStore/external storage.
+  static Future<bool> deletePublicFile(String path) async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    return await _channel.invokeMethod<bool>('deletePublicMedia', {
+          'path': path,
+        }) ??
         false;
   }
 

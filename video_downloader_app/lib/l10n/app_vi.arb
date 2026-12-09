@@ -8,7 +8,6 @@
   "navBrowser": "Trang chủ",
   "navDownloads": "Tải xuống",
   "navFiles": "Thư viện",
-  "navVault": "Bảo mật",
   "navSettings": "Cài đặt",
   "settingsHelpAboutSection": "Trợ giúp & giới thiệu",
   "settingsLanguage": "Ngôn ngữ",
@@ -35,21 +34,36 @@
   "settingsThemeDark": "Tối",
   "settingsThemeLight": "Sáng",
   "settingsThemeSystem": "Hệ thống",
-  "vaultPinPrompt": "Nhập mã PIN",
   "vaultSetupPin": "Tạo mã PIN mới",
-  "vaultConfirmPin": "Xác nhận mã PIN",
-  "vaultWrongPin": "Mã PIN không đúng",
   "browserSearchHint": "Nhập URL hoặc tìm kiếm...",
   "browserSearchSuggestionsEmpty": "Nhập để tìm kiếm…",
   "browserSuggestionAction": "Tìm kiếm hoặc mở {suggestion}",
-  "@browserSuggestionAction": {"placeholders": {"suggestion": {"type": "String"}}},
+  "@browserSuggestionAction": {
+    "placeholders": {
+      "suggestion": {
+        "type": "String"
+      }
+    }
+  },
   "browserDetectedMediaAction": "Tải video đã phát hiện",
   "browserBackAction": "Quay lại",
   "browserAddressBarLabel": "Thanh địa chỉ và tìm kiếm",
   "browserOpenTabsAction": "{count, plural, other{Mở {count} tab}}",
-  "@browserOpenTabsAction": {"placeholders": {"count": {"type": "int"}}},
+  "@browserOpenTabsAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "browserRunningDownloadsLabel": "{count, plural, other{Đang tải {count} mục}}",
-  "@browserRunningDownloadsLabel": {"placeholders": {"count": {"type": "int"}}},
+  "@browserRunningDownloadsLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "browserMenuAction": "Mở menu trình duyệt",
   "browserHistoryAction": "Lịch sử",
   "browserAddBookmarkAction": "Thêm dấu trang",
@@ -84,23 +98,53 @@
   "downloadOptionsAudioStudio": "Chất lượng phòng thu (320 kbps)",
   "downloadOptionsDetectedStream": "Luồng media đã phát hiện",
   "downloadOptionsFormat": "Định dạng: {format}",
-  "@downloadOptionsFormat": {"placeholders": {"format": {"type": "String"}}},
+  "@downloadOptionsFormat": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
   "downloadOptionsResolution": "Độ phân giải: {resolution}",
-  "@downloadOptionsResolution": {"placeholders": {"resolution": {"type": "String"}}},
+  "@downloadOptionsResolution": {
+    "placeholders": {
+      "resolution": {
+        "type": "String"
+      }
+    }
+  },
   "downloadOptionsEstimatedSize": "Dung lượng ước tính: {size} MB",
-  "@downloadOptionsEstimatedSize": {"placeholders": {"size": {"type": "int"}}},
+  "@downloadOptionsEstimatedSize": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
   "downloadOptionsRequiresAccess": "Cần Pro hoặc lượt mở khóa cho một video",
   "downloadOptionsIncluded": "Đã bao gồm",
   "downloadOptionsVideoTab": "Video (MP4)",
   "downloadOptionsAudioTab": "Âm thanh (MP3)",
   "browserChooseDownloadPrompt": "Chọn nội dung cần tải",
   "browserDetectedVideos": "Đã phát hiện {count} video",
-  "@browserDetectedVideos": {"placeholders": {"count": {"type": "int"}}},
+  "@browserDetectedVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "browserBatchGrabberTitle": "Tải hàng loạt",
   "browserBatchGrabberSubtitle": "Lấy tất cả nội dung đa phương tiện trên trang này",
   "browserUnknownSource": "Nguồn không xác định",
   "browserVideoFrom": "Video từ {source}",
-  "@browserVideoFrom": {"placeholders": {"source": {"type": "String"}}},
+  "@browserVideoFrom": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "browserChooseQualityAction": "Chọn chất lượng",
   "browserBatchScanning": "Đang quét nội dung trên trang…",
   "browserAdblockTitle": "Chặn quảng cáo",
@@ -119,9 +163,6 @@
     }
   },
   "vaultTitle": "Bảo mật",
-  "vaultLocked": "Đã khóa",
-  "vaultUnlockPrompt": "Nhập mã PIN để mở khóa",
-  "browserHome": "Trang chủ",
   "browserBookmarks": "Đánh dấu",
   "browserBookmarksNestedTitle": "Thư mục dấu trang",
   "browserCreateFolderAction": "Tạo thư mục",
@@ -142,19 +183,42 @@
   "browserMoved": "Đã di chuyển",
   "browserDeleteAction": "Xóa",
   "browserDeleteTitle": "Xóa {name}?",
-  "@browserDeleteTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@browserDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "browserDeleteBookmarkConfirmation": "Thao tác này sẽ xóa vĩnh viễn dấu trang này.",
   "browserDeleteFolderConfirmation": "Thao tác này sẽ xóa vĩnh viễn thư mục này và mọi nội dung bên trong.",
   "browserDeleted": "Đã xóa",
   "browserBookmarksLoading": "Đang tải dấu trang",
   "browserBookmarksEmpty": "Chưa có dấu trang",
-  "browserBookmarksEmptyHint": "Lưu một trang từ trình duyệt để xem tại đây.",
   "browserBookmarkOptions": "Tùy chọn cho {title}",
-  "@browserBookmarkOptions": {"placeholders": {"title": {"type": "String"}}},
+  "@browserBookmarkOptions": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserOpenFolderAction": "Mở thư mục {title}",
-  "@browserOpenFolderAction": {"placeholders": {"title": {"type": "String"}}},
+  "@browserOpenFolderAction": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserOpenBookmarkAction": "Mở dấu trang {title}",
-  "@browserOpenBookmarkAction": {"placeholders": {"title": {"type": "String"}}},
+  "@browserOpenBookmarkAction": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserHistory": "Lịch sử",
   "browserHistoryClearAction": "Xóa lịch sử",
   "browserHistoryClearShort": "Xóa",
@@ -168,34 +232,21 @@
   "browserHistoryRemoveAction": "Xóa khỏi lịch sử",
   "browserHistoryLoading": "Đang tải lịch sử",
   "vaultDecrypting": "Đang giải mã an toàn...",
-  "vaultDecryptError": "Lỗi phát tệp bảo mật: {error}",
-  "@vaultDecryptError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "actionDeletePermanently": "Xóa Vĩnh Viễn",
   "vaultDeleteConfirmMsg": "Bạn có chắc chắn muốn xóa vĩnh viễn tệp này khỏi thư mục bảo mật không?",
   "vaultDeleteFailedProtected": "Không thể xóa tệp và tệp vẫn được bảo vệ. Hãy thử lại.",
-  "vaultRestoreError": "Lỗi khôi phục: {error}",
-  "@vaultRestoreError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "vaultEmpty": "Thư mục bảo mật trống",
   "vaultEmptySub": "Các video được bảo mật sẽ hiển thị ở đây",
-  "actionRestore": "Khôi phục",
   "onboardingNext": "Tiếp tục",
   "onboardingStepProgress": "Bước {current} trên {total}",
   "@onboardingStepProgress": {
     "placeholders": {
-      "current": {"type": "int"},
-      "total": {"type": "int"}
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "onboardingSkip": "Bỏ qua",
@@ -203,17 +254,6 @@
   "onboardingTerms": "Điều khoản sử dụng",
   "onboardingPrivacy": "Chính sách bảo mật",
   "onboardingAgreePrompt": "Vui lòng đồng ý với Điều khoản sử dụng để tiếp tục",
-  "onboardingStartTrial": "Dùng thử Pro 3 ngày miễn phí",
-  "onboardingContinueFree": "Tiếp tục với bản Free",
-  "onboardingFreeVsProTitle": "Chọn gói dịch vụ của bạn",
-  "onboardingFeatureNoAds": "Không quảng cáo",
-  "onboardingFeature4K": "Tải video 4K/HD",
-  "onboardingFeatureVault": "Thư mục bảo mật",
-  "onboardingFeatureTabs": "Số Tab không giới hạn",
-  "onboardingFeatureFree": "Bản Free",
-  "onboardingFeaturePro": "Bản Pro",
-  "onboardingFeatureUnlimited": "Không giới hạn",
-  "onboardingFeatureStandard": "Chất lượng thường",
   "slide1Title": "Duyệt web thông minh",
   "slide1Desc": "Tìm kiếm và lướt các trang web yêu thích với trình duyệt tích hợp an toàn.",
   "slide2Title": "Tự động bắt link video",
@@ -246,16 +286,26 @@
   "downloadsEmptyDesc": "Các video bạn tải từ trình duyệt sẽ xuất hiện và được quản lý tại đây.",
   "downloadsActive": "ĐANG TẢI",
   "downloadsDoneTitle": "HOÀN TẤT",
-  "downloadsWaitingMax": "Đang chờ... (Tải tối đa 3 video cùng lúc)",
   "downloadsWaitingWifi": "Chờ Wi‑Fi",
   "wifiOnlyDownloadTitle": "Chỉ tải bằng Wi‑Fi",
   "wifiOnlyDownloadSubtitle": "Tự chờ và tiếp tục khi có Wi‑Fi",
   "downloadsStarting": "Đang bắt đầu...",
-  "downloadsSpeedPrefix": "Tốc độ: ",
   "downloadsFailedDetail": "Lỗi: {error}",
-  "@downloadsFailedDetail": {"placeholders": {"error": {"type": "String"}}},
+  "@downloadsFailedDetail": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "downloadsPausedProgress": "Đã tạm dừng ({progress}%)",
-  "@downloadsPausedProgress": {"placeholders": {"progress": {"type": "int"}}},
+  "@downloadsPausedProgress": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
   "downloadsWaiting": "Đang chờ…",
   "downloadsPlaybackFileMissing": "Không tìm thấy tệp video đã tải.",
   "downloadsShareFileMissing": "Không tìm thấy tệp đã tải để chia sẻ.",
@@ -317,7 +367,9 @@
   "settingsSaveLocationChanged": "Đã đổi vị trí lưu sang: {path}",
   "@settingsSaveLocationChanged": {
     "placeholders": {
-      "path": { "type": "String" }
+      "path": {
+        "type": "String"
+      }
     }
   },
   "settingsOpenSourceLicenses": "Giấy phép mã nguồn mở",
@@ -327,7 +379,6 @@
   "subscriptionBenefit4k": "Chất lượng tải xuống 4K",
   "subscriptionBenefitBatchDownloads": "Tải xuống hàng loạt",
   "subscriptionBenefitFastDownloads": "Tải đa luồng nhanh hơn",
-  "subscriptionBenefitUnlimitedTabs": "Không giới hạn tab trình duyệt",
   "subscriptionLoadingPackages": "Đang tải các gói…",
   "subscriptionPackagesUnavailable": "Hiện chưa có gói đăng ký nào.",
   "subscriptionPackagesError": "Không thể tải các gói đăng ký.",
@@ -346,34 +397,81 @@
   "subscriptionRestoreFailed": "Không thể khôi phục giao dịch mua của bạn.",
   "subscriptionTerms": "Điều khoản sử dụng",
   "subscriptionPrivacy": "Chính sách bảo mật",
-  "subscriptionBillingDisclosure": "Gói đăng ký tự động gia hạn cho đến khi bạn hủy trong tài khoản cửa hàng ứng dụng. Việc hủy chỉ dừng lần gia hạn tiếp theo và không tự động tạo yêu cầu hoàn tiền.",
   "subscriptionManage": "Quản lý gói đăng ký",
   "subscriptionManageFailed": "Không thể mở trang quản lý gói đăng ký.",
   "subscriptionActiveRecurring": "Gói đăng ký định kỳ của bạn đang hoạt động.",
   "subscriptionActiveLifetime": "Gói trọn đời của bạn đang hoạt động.",
   "subscriptionActivePro": "Quyền truy cập Pro của bạn đang hoạt động.",
   "subscriptionRecurringDisclosure": "{price} mỗi {period}. Tự động gia hạn cho đến khi hủy trong tài khoản cửa hàng; quyền truy cập tiếp tục đến hết kỳ đã thanh toán.",
-  "@subscriptionRecurringDisclosure": {"placeholders": {"price": {"type": "String"}, "period": {"type": "String"}}},
+  "@subscriptionRecurringDisclosure": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionPrepaidDisclosure": "{price} cho {period}. Gói trả trước này không tự động gia hạn.",
-  "@subscriptionPrepaidDisclosure": {"placeholders": {"price": {"type": "String"}, "period": {"type": "String"}}},
+  "@subscriptionPrepaidDisclosure": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionLifetimeDisclosure": "Thanh toán một lần {price}. Không tự động gia hạn; tuân theo quy tắc khôi phục của cửa hàng.",
-  "@subscriptionLifetimeDisclosure": {"placeholders": {"price": {"type": "String"}}},
+  "@subscriptionLifetimeDisclosure": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionStoreDisclosure": "Cửa hàng sẽ xác nhận điều khoản thanh toán {price} trước khi mua.",
-  "@subscriptionStoreDisclosure": {"placeholders": {"price": {"type": "String"}}},
+  "@subscriptionStoreDisclosure": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionPeriodDays": "{count} ngày",
-  "@subscriptionPeriodDays": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionPeriodDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionPeriodWeeks": "{count} tuần",
-  "@subscriptionPeriodWeeks": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionPeriodWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionPeriodMonths": "{count} tháng",
-  "@subscriptionPeriodMonths": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionPeriodMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionPeriodYears": "{count} năm",
-  "@subscriptionPeriodYears": {"placeholders": {"count": {"type": "int"}}},
-  "subscriptionDurationWeekly": "Hàng tuần",
-  "subscriptionDurationMonthly": "Hàng tháng",
-  "subscriptionDurationTwoMonths": "Mỗi 2 tháng",
-  "subscriptionDurationThreeMonths": "Mỗi 3 tháng",
-  "subscriptionDurationSixMonths": "Mỗi 6 tháng",
-  "subscriptionDurationYearly": "Hàng năm",
+  "@subscriptionPeriodYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionDurationLifetime": "Trọn đời",
   "subscriptionDurationUnknown": "Gói đăng ký",
   "subscriptionRewardedWatch": "Xem quảng cáo: mở Pro cho 1 video",
@@ -388,12 +486,33 @@
   "onboardingTermsConnector": " và ",
   "clipboardUnknownLink": "liên kết",
   "clipboardLinkDetected": "Đã phát hiện liên kết trong bộ nhớ tạm: {domain}",
-  "@clipboardLinkDetected": {"placeholders": {"domain": {"type": "String"}}},
+  "@clipboardLinkDetected": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
   "actionOpen": "Mở",
   "downloadCompletedSingle": "Đã tải xong: {title}",
-  "@downloadCompletedSingle": {"placeholders": {"title": {"type": "String"}}},
+  "@downloadCompletedSingle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "downloadCompletedMultiple": "Đã tải xong: {title}\nvà {count} video khác",
-  "@downloadCompletedMultiple": {"placeholders": {"title": {"type": "String"}, "count": {"type": "int"}}},
+  "@downloadCompletedMultiple": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "actionPlay": "Phát",
   "actionShare": "Chia sẻ",
   "shareSheetTitle": "Chia sẻ tệp",
@@ -414,10 +533,15 @@
   "vaultMoveAuthenticationTitle": "Xác thực để di chuyển vào Thư mục bảo mật",
   "vaultMoveSuccess": "Đã di chuyển tệp vào Thư mục bảo mật.",
   "filesVaultMoveProgress": "Đang mã hóa và di chuyển {filename} vào Thư mục bảo mật",
-  "@filesVaultMoveProgress": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesVaultMoveProgress": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "guideNext": "Tiếp theo",
   "guideDone": "Hoàn thành",
-  "guideShowHelp": "Cách sử dụng",
   "guideBrowseAction": "Duyệt tìm video",
   "guideBrowseTitle": "Duyệt web và tải xuống",
   "guideBrowseSubtitle": "Phát hiện nội dung trên trang rồi chọn tệp cần lưu",
@@ -470,8 +594,12 @@
   "pasteMediaDetected": "Đã phát hiện {count} video từ {source}",
   "@pasteMediaDetected": {
     "placeholders": {
-      "count": {"type": "int"},
-      "source": {"type": "String"}
+      "count": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
     }
   },
   "pasteDownloadAction": "Tải xuống",
@@ -504,24 +632,54 @@
   "playlistEmptyTitle": "Chưa có danh sách phát",
   "playlistEmptyDescription": "Tạo danh sách để sắp xếp âm thanh và video đã lưu.",
   "playlistItemCount": "{count, plural, =0{Chưa có mục nào} =1{1 mục} other{{count} mục}}",
-  "@playlistItemCount": {"placeholders": {"count": {"type": "int"}}},
+  "@playlistItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "playlistOptionsTooltip": "Tùy chọn cho {name}",
-  "@playlistOptionsTooltip": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistOptionsTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPlayTooltip": "Phát danh sách",
   "playlistDetailEmptyTitle": "Danh sách phát này đang trống",
   "playlistDetailEmptyDescription": "Thêm tệp từ Thư viện để bắt đầu nghe.",
   "playlistRemoveTooltip": "Xóa {name} khỏi danh sách phát",
-  "@playlistRemoveTooltip": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistRemoveTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistUnavailableTitle": "Không tìm thấy danh sách phát",
   "playlistMissingFileLabel": "{name} không còn trên thiết bị",
-  "@playlistMissingFileLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistMissingFileLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistNoPlayableTitle": "Không có tệp để phát",
   "playlistNoPlayableDescription": "Hãy xóa các tệp không còn trên thiết bị trước khi phát danh sách này.",
   "filesActionAddToPlaylist": "Thêm vào danh sách phát",
   "playlistSelectTitle": "Thêm vào danh sách phát",
   "playlistAddFilesAction": "Thêm tệp",
   "playlistAddedSuccess": "Đã thêm vào {name}",
-  "@playlistAddedSuccess": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistAddedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistLoading": "Đang tải danh sách phát",
   "playlistLoadError": "Không thể tải danh sách phát",
   "playlistLoadErrorDescription": "Không thể tải danh sách phát của bạn. Hãy thử lại.",
@@ -550,21 +708,51 @@
   "filesFilterAudioName": "Âm thanh",
   "filesFilterVideoName": "Video",
   "filesFilteredEmpty": "Không có tệp {type} nào khớp với bộ lọc này.",
-  "@filesFilteredEmpty": {"placeholders": {"type": {"type": "String"}}},
+  "@filesFilteredEmpty": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "filesShowAll": "Hiển thị tất cả tệp",
   "filesRefresh": "Làm mới tệp",
   "filesLoading": "Đang tải danh sách tệp",
   "filesFileOptions": "Tùy chọn cho {filename}",
-  "@filesFileOptions": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesFileOptions": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesActionSheetLabel": "Hành động cho tệp {filename}",
-  "@filesActionSheetLabel": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesActionSheetLabel": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesActionPlayVideo": "Phát video",
   "filesActionPlayAudio": "Phát âm thanh",
   "filesActionExtractAudio": "Trích xuất âm thanh (M4A)",
   "filesAudioExtracting": "Đang trích xuất âm thanh từ {filename}…",
-  "@filesAudioExtracting": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesAudioExtracting": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesAudioSaved": "Đã lưu âm thanh dưới tên {filename}.",
-  "@filesAudioSaved": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesAudioSaved": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesAudioFailed": "Không thể trích xuất âm thanh. Hãy thử lại.",
   "filesVaultSetupTitle": "Thiết lập PIN thư mục bảo mật",
   "filesVaultAccessTitle": "Nhập PIN thư mục bảo mật",
@@ -587,9 +775,21 @@
   "filesVaultDecoyPinMatchError": "PIN mồi phải khác PIN chính.",
   "filesVaultPinCreated": "Đã tạo PIN thư mục bảo mật.",
   "filesVaultLocked": "Thư mục bảo mật đang bị khóa. Hãy thử lại sau {seconds} giây.",
-  "@filesVaultLocked": {"placeholders": {"seconds": {"type": "int"}}},
+  "@filesVaultLocked": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "filesVaultWrongPin": "PIN không đúng. Bạn còn {attempts} lần thử.",
-  "@filesVaultWrongPin": {"placeholders": {"attempts": {"type": "int"}}},
+  "@filesVaultWrongPin": {
+    "placeholders": {
+      "attempts": {
+        "type": "int"
+      }
+    }
+  },
   "filesVaultWipeTitle": "Thư mục bảo mật đã bị khóa",
   "filesVaultWipeAttemptsExceeded": "Đã nhập sai PIN quá nhiều lần.",
   "filesVaultWipeDescription": "Bạn có thể đợi hết thời gian khóa, hoặc xóa vĩnh viễn mọi tệp và PIN trong thư mục bảo mật để đặt lại. Thao tác này không thể hoàn tác.",
@@ -605,9 +805,21 @@
   "filesRenameHint": "Tên tệp mới",
   "filesRenameAction": "Đổi tên",
   "filesDeleteTitle": "Xóa {filename}?",
-  "@filesDeleteTitle": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesDeleteTitle": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesDeleteConfirmation": "Thao tác này sẽ xóa vĩnh viễn {filename} khỏi thiết bị.",
-  "@filesDeleteConfirmation": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesDeleteConfirmation": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "settingsClearCookiesTitle": "Xóa cookie",
   "settingsClearCookiesSubtitle": "Bạn có thể cần đăng nhập lại vào các trang web",
   "clearCookiesDialogTitle": "Xóa toàn bộ cookie trình duyệt?",
@@ -634,9 +846,24 @@
   "settingsRetryFailedInProgress": "Đang tải lại các tác vụ lỗi",
   "settingsRetryFailedNone": "Không có lượt tải lỗi nào để thử lại.",
   "settingsRetryFailedSuccess": "Số lượt tải lỗi đã đưa lại vào hàng chờ: {count}.",
-  "@settingsRetryFailedSuccess": {"placeholders": {"count": {"type": "int"}}},
+  "@settingsRetryFailedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsRetryFailedPartial": "Đã đưa lại: {retried}. Không thể thử lại: {failed}.",
-  "@settingsRetryFailedPartial": {"placeholders": {"retried": {"type": "int"}, "failed": {"type": "int"}}},
+  "@settingsRetryFailedPartial": {
+    "placeholders": {
+      "retried": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "settingsRetryFailedError": "Không thể đưa các lượt tải lỗi trở lại hàng chờ. Vui lòng thử lại.",
   "settingsClearCompletedTitle": "Xóa bản ghi tải xuống đã hoàn thành",
   "settingsClearCompletedSubtitle": "Các tệp đã tải vẫn được giữ trên thiết bị",
@@ -646,9 +873,24 @@
   "settingsClearCompletedInProgress": "Đang xóa các bản ghi tải xuống đã hoàn thành",
   "settingsClearCompletedNone": "Không có bản ghi tải xuống đã hoàn thành để xóa.",
   "settingsClearCompletedSuccess": "Số bản ghi tải xuống đã xóa: {count}.",
-  "@settingsClearCompletedSuccess": {"placeholders": {"count": {"type": "int"}}},
+  "@settingsClearCompletedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsClearCompletedPartial": "Đã xóa: {cleared}. Không thể xóa: {failed}.",
-  "@settingsClearCompletedPartial": {"placeholders": {"cleared": {"type": "int"}, "failed": {"type": "int"}}},
+  "@settingsClearCompletedPartial": {
+    "placeholders": {
+      "cleared": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "settingsClearCompletedError": "Không thể xóa các bản ghi tải xuống đã hoàn thành. Vui lòng thử lại.",
   "settingsPrivacySecuritySection": "Quyền riêng tư & bảo mật",
   "settingsDiagnosticsSubtitle": "Không bắt buộc. Chia sẻ thông tin ứng dụng và thiết bị, sự kiện sử dụng và chi tiết sự cố với Google Firebase.",
@@ -664,16 +906,33 @@
   "vaultCurrentPinLabel": "Mã PIN hiện tại",
   "vaultUnlockAction": "Mở khóa",
   "vaultUseBiometricsAction": "Dùng sinh trắc học",
-  "vaultLeaveAction": "Rời Thư mục bảo mật",
   "vaultRestoring": "Đang khôi phục…",
   "vaultFileOptions": "Tùy chọn cho {filename}",
-  "@vaultFileOptions": {"placeholders": {"filename": {"type": "String"}}},
+  "@vaultFileOptions": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "vaultPlaySecureAction": "Phát bảo mật",
   "vaultRestoreAction": "Khôi phục về Thư viện",
   "vaultRestoreCollisionMessage": "Đã có tệp \"{filename}\". Khôi phục thành một bản sao riêng?",
-  "@vaultRestoreCollisionMessage": {"placeholders": {"filename": {"type": "String"}}},
+  "@vaultRestoreCollisionMessage": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "vaultFilesProtected": "Đã mã hóa · {count} tệp được bảo vệ",
-  "@vaultFilesProtected": {"placeholders": {"count": {"type": "int"}}},
+  "@vaultFilesProtected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "vaultSettingsTooltip": "Cài đặt Vault",
   "vaultSettingsAuthenticationTitle": "Xác thực để mở cài đặt Vault",
   "vaultAuthenticationTitle": "Xác thực quyền truy cập Vault",
@@ -716,23 +975,59 @@
   "playerErrorDescription": "Hãy kiểm tra tệp hoặc kết nối rồi thử lại.",
   "playerRetry": "Thử lại",
   "playerTrackPosition": "{current}/{total}: {name}",
-  "@playerTrackPosition": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}, "name": {"type": "String"}}},
+  "@playerTrackPosition": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playerMissingMediaTitle": "Tệp không còn khả dụng",
   "playerMissingMediaDescription": "Tệp này không còn khả dụng. Hãy quay lại danh sách để xóa hoặc chọn tệp khác.",
   "playerReturnToPlaylist": "Quay lại danh sách",
   "playerPictureInPictureFailed": "Tính năng hình trong hình hiện không khả dụng.",
   "playerBrightness": "Độ sáng: {value}%",
-  "@playerBrightness": {"placeholders": {"value": {"type": "int"}}},
+  "@playerBrightness": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
   "playerVolume": "Âm lượng: {value}%",
-  "@playerVolume": {"placeholders": {"value": {"type": "int"}}},
+  "@playerVolume": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
   "batchMediaSheetLabel": "Chọn nhiều phương tiện để tải xuống",
   "batchMediaFound": "Đã tìm thấy {count} mục phương tiện",
-  "@batchMediaFound": {"placeholders": {"count": {"type": "int"}}},
+  "@batchMediaFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "batchSelectAll": "Chọn tất cả",
   "batchDeselectAll": "Bỏ chọn tất cả",
   "batchEmptyState": "Không tìm thấy phương tiện nào trên trang này",
   "batchDownloadSelected": "Tải xuống ({count})",
-  "@batchDownloadSelected": {"placeholders": {"count": {"type": "int"}}},
+  "@batchDownloadSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "batchScanError": "Không thể quét trang này.",
   "batchScanRetry": "Thử lại",
   "batchScanClose": "Đóng",
@@ -743,6 +1038,214 @@
   "batchQueueRetry": "Thử lại mục lỗi",
   "batchViewProgress": "Xem tiến trình",
   "batchDone": "Xong",
-  "@batchQueueQueued": {"placeholders": {"count": {"type": "int"}}},
-  "@batchQueueSummary": {"placeholders": {"accepted": {"type": "int"}, "failed": {"type": "int"}}}
+  "@batchQueueQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@batchQueueSummary": {
+    "placeholders": {
+      "accepted": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "filesSearchAction": "Tìm tệp",
+  "filesSearchHint": "Tìm tệp trong thư viện...",
+  "filesSortTooltip": "Sắp xếp tệp",
+  "filesSortNewest": "Mới nhất",
+  "filesSortOldest": "Cũ nhất",
+  "filesSortName": "Tên (A–Z)",
+  "filesSortSize": "Dung lượng lớn nhất",
+  "filesSelectAction": "Chọn nhiều",
+  "filesSelectAllAction": "Chọn tất cả",
+  "filesSelectedCount": "Đã chọn {count}",
+  "@filesSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeleteTitle": "Xóa {count} tệp?",
+  "@filesBulkDeleteTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeleteConfirmation": "Hành động này sẽ xóa vĩnh viễn {count} tệp đã chọn khỏi thiết bị.",
+  "@filesBulkDeleteConfirmation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkMoveTitle": "Đưa {count} tệp vào Két bảo mật?",
+  "@filesBulkMoveTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeletedCount": "Đã xóa {count} tệp.",
+  "@filesBulkDeletedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkMovedCount": "Đã đưa {count} tệp vào Két bảo mật.",
+  "@filesBulkMovedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesActionViewImage": "Xem ảnh",
+  "downloadsConverting": "Đang chuyển đổi sang MP3…",
+  "downloadsConvertingProgress": "Đang chuyển đổi sang MP3 ({progress}%)…",
+  "@downloadsConvertingProgress": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsPublishing": "Đang lưu vào thiết bị…",
+  "downloadsClearCompletedAction": "Dọn mục đã xong",
+  "downloadsClearedCompletedMessage": "Đã dọn {count} mục đã tải xong.",
+  "@downloadsClearedCompletedMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceMediaAllAlbums": "Tất cả video",
+  "deviceMediaAlbumLabel": "Album",
+  "deviceMediaRefresh": "Làm mới",
+  "browserBookmarksSearchHint": "Tìm dấu trang...",
+  "browserBookmarksNoMatches": "Không có dấu trang nào khớp tìm kiếm.",
+  "browserStartPageBookmarkBlocked": "Hãy mở một trang web trước khi lưu dấu trang.",
+  "settingsRateAppTitle": "Đánh giá VidKit",
+  "settingsRateAppSubtitle": "Gửi đánh giá trên cửa hàng ứng dụng",
+  "downloadsNotificationDownloadingTitle": "Đang tải xuống video",
+  "downloadsNotificationProcessing": "{title} (Đang xử lý)",
+  "@downloadsNotificationProcessing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsStoragePermissionRequired": "Cần quyền lưu trữ để lưu tệp vào thư mục công khai",
+  "downloadsNetworkInterrupted": "Gián đoạn kết nối mạng",
+  "downloadsInterruptedTapRetry": "Gián đoạn - Bấm thử lại",
+  "downloadsNotificationInterruptedTitle": "Tải xuống bị gián đoạn",
+  "downloadsNotificationInterruptedBody": "Tệp \"{title}\" chưa hoàn tất. Bấm để thử lại.",
+  "@downloadsNotificationInterruptedBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsCompletionError": "Không thể hoàn tất tải xuống: {error}",
+  "@downloadsCompletionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsInterruptedError": "Tải xuống bị gián đoạn: {error}",
+  "@downloadsInterruptedError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsFileNotFoundError": "Không tìm thấy tệp đã tải xuống",
+  "downloadsPersistConversionError": "Không thể lưu trạng thái chuyển đổi: {error}",
+  "@downloadsPersistConversionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsConversionFailed": "Không thể chuyển đổi tệp tải xuống sang MP3",
+  "downloadsPersistPublishError": "Không thể lưu trạng thái xuất bản: {error}",
+  "@downloadsPersistPublishError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsVerifyFileError": "Không thể kiểm tra tệp đã xuất bản: {error}",
+  "@downloadsVerifyFileError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsPrepareDestinationError": "Không thể chuẩn bị nơi lưu tệp: {error}",
+  "@downloadsPrepareDestinationError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsSaveToDeviceError": "Không thể lưu tệp vào bộ nhớ thiết bị: {error}",
+  "@downloadsSaveToDeviceError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsPersistCompleteError": "Không thể lưu trạng thái hoàn tất: {error}",
+  "@downloadsPersistCompleteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsNotificationCompletedTitle": "Hoàn tất tải xuống",
+  "downloadsRecoverConversionError": "Không thể khôi phục chuyển đổi: {error}",
+  "@downloadsRecoverConversionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsSaveFailedTapRetry": "Lưu tệp thất bại - Bấm thử lại",
+  "downloadsNotificationSaveFailedTitle": "Không thể lưu tệp tải xuống",
+  "downloadsDiscardError": "Không thể hủy tải xuống: {error}",
+  "@downloadsDiscardError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "guideMockupBrowserTitle": "Trình duyệt VidKit",
+  "guideMockupVideoSites": "Trang web video"
 }

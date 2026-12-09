@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -43,7 +43,9 @@ abstract interface class PurchaseGateway {
 class _RevenueCatPurchaseGateway implements PurchaseGateway {
   @override
   Future<void> configure(String apiKey) async {
-    await Purchases.setLogLevel(LogLevel.debug);
+    await Purchases.setLogLevel(
+      kReleaseMode ? LogLevel.error : LogLevel.debug,
+    );
     await Purchases.configure(PurchasesConfiguration(apiKey));
   }
 
@@ -61,8 +63,10 @@ class _RevenueCatPurchaseGateway implements PurchaseGateway {
   Future<Offerings> getOfferings() => Purchases.getOfferings();
 
   @override
-  Future<CustomerInfo> purchasePackage(Package package) =>
-      Purchases.purchasePackage(package);
+  Future<CustomerInfo> purchasePackage(Package package) async {
+    final result = await Purchases.purchase(PurchaseParams.package(package));
+    return result.customerInfo;
+  }
 
   @override
   Future<CustomerInfo> restorePurchases() => Purchases.restorePurchases();
@@ -72,9 +76,8 @@ class PurchaseService {
   PurchaseService(
     this._ref, {
     PurchaseGateway? gateway,
-    Future<bool> Function(Uri uri)? launchExternal,
-  })  : _gateway = gateway ?? _RevenueCatPurchaseGateway(),
-        _launchExternal = launchExternal;
+    this._launchExternal,
+  })  : _gateway = gateway ?? _RevenueCatPurchaseGateway();
 
   final Ref _ref;
   final PurchaseGateway _gateway;
@@ -183,13 +186,12 @@ class PurchaseService {
       await _updateSubscriptionStatus(customerInfo);
 
       final entitlement = customerInfo.entitlements.active['pro_access'];
-      final productIdentifier = entitlement?.productIdentifier;
-      final hasActiveRecurringSubscription =
-          entitlement?.isActive == true &&
-          productIdentifier != null &&
-          entitlement?.periodType != PeriodType.prepaid &&
-          customerInfo.activeSubscriptions.contains(productIdentifier);
-      if (!hasActiveRecurringSubscription) return false;
+      if (!hasActiveRecurringSubscriptionForEntitlement(
+        customerInfo,
+        entitlement,
+      )) {
+        return false;
+      }
 
       final managementUrl = customerInfo.managementURL;
       final uri = managementUrl == null ? null : Uri.tryParse(managementUrl);

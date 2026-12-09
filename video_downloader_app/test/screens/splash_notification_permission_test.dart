@@ -16,6 +16,7 @@ class _OnboardingPendingNotifier extends OnboardingCompletedNotifier {
 }
 
 class _DelayedHydrationOnboardingNotifier extends OnboardingCompletedNotifier {
+  @override
   final Future<bool> future;
   _DelayedHydrationOnboardingNotifier(this.future);
 
@@ -114,7 +115,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('VidKit - Video Downloader & Tool'), findsOneWidget);
+    expect(find.text('VidKit'), findsOneWidget);
     expect(find.text('BROWSE · SAVE · ORGANIZE'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -122,7 +123,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1800));
   });
 
-  testWidgets('uses the approved flat splash hierarchy', (tester) async {
+  testWidgets('uses the approved splash branding hierarchy', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -142,8 +143,8 @@ void main() {
     await tester.pump();
 
     final logo = tester.widget<AppLogo>(find.byType(AppLogo));
-    expect(logo.size, 96);
-    expect(logo.withShadow, isFalse);
+    expect(logo.size, 104);
+    expect(logo.withShadow, isTrue);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

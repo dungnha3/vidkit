@@ -330,6 +330,7 @@ class _VaultSettingsScreenState extends State<VaultSettingsScreen> {
               }
               if (!dialogCtx.mounted) return;
               Navigator.of(dialogCtx).pop();
+              if (!mounted) return;
               ScaffoldMessenger.of(
                 context,
               ).showSnackBar(SnackBar(content: Text(l10n.vaultPinUpdated)));
@@ -509,7 +510,7 @@ class _VaultSettingsScreenState extends State<VaultSettingsScreen> {
       if (!canCommit()) return;
       setState(() => _biometricEnabled = _securityService.isBiometricEnabled);
     } catch (_) {
-      if (canCommit()) {
+      if (mounted && canCommit()) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.vaultBiometricEnableFailed)),
         );

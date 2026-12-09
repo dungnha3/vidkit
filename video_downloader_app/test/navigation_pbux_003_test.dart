@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,9 +19,9 @@ void main() {
       final settingsRoute = onGenerateAppRoute(
         const RouteSettings(name: '/settings'),
       );
-      expect(settingsRoute, isA<MaterialPageRoute>());
+      expect(settingsRoute, isA<MaterialPageRoute<dynamic>>());
       expect(
-        (settingsRoute as MaterialPageRoute).builder(
+        (settingsRoute as MaterialPageRoute<dynamic>).builder(
           _MockBuildContext(),
         ),
         isA<SettingsScreen>(),
@@ -28,9 +30,9 @@ void main() {
       final subscriptionRoute = onGenerateAppRoute(
         const RouteSettings(name: '/subscription'),
       );
-      expect(subscriptionRoute, isA<MaterialPageRoute>());
+      expect(subscriptionRoute, isA<MaterialPageRoute<dynamic>>());
       expect(
-        (subscriptionRoute as MaterialPageRoute).builder(
+        (subscriptionRoute as MaterialPageRoute<dynamic>).builder(
           _MockBuildContext(),
         ),
         isA<SubscriptionScreen>(),
@@ -39,25 +41,25 @@ void main() {
       final historyRoute = onGenerateAppRoute(
         const RouteSettings(name: '/history'),
       );
-      expect(historyRoute, isA<MaterialPageRoute>());
+      expect(historyRoute, isA<MaterialPageRoute<dynamic>>());
       expect(
-        (historyRoute as MaterialPageRoute).builder(_MockBuildContext()),
+        (historyRoute as MaterialPageRoute<dynamic>).builder(_MockBuildContext()),
         isA<HistoryScreen>(),
       );
 
       final bookmarksRoute = onGenerateAppRoute(
         const RouteSettings(name: '/bookmarks'),
       );
-      expect(bookmarksRoute, isA<MaterialPageRoute>());
+      expect(bookmarksRoute, isA<MaterialPageRoute<dynamic>>());
       expect(
-        (bookmarksRoute as MaterialPageRoute).builder(_MockBuildContext()),
+        (bookmarksRoute as MaterialPageRoute<dynamic>).builder(_MockBuildContext()),
         isA<BookmarksScreen>(),
       );
 
       final helpRoute = onGenerateAppRoute(const RouteSettings(name: '/help'));
-      expect(helpRoute, isA<MaterialPageRoute>());
+      expect(helpRoute, isA<MaterialPageRoute<dynamic>>());
       expect(
-        (helpRoute as MaterialPageRoute).builder(_MockBuildContext()),
+        (helpRoute as MaterialPageRoute<dynamic>).builder(_MockBuildContext()),
         isA<HelpScreen>(),
       );
 
@@ -67,8 +69,8 @@ void main() {
           arguments: 'https://example.com/video.mp4',
         ),
       );
-      expect(pasteRoute, isA<MaterialPageRoute>());
-      final pasteWidget = (pasteRoute as MaterialPageRoute).builder(
+      expect(pasteRoute, isA<MaterialPageRoute<dynamic>>());
+      final pasteWidget = (pasteRoute as MaterialPageRoute<dynamic>).builder(
         _MockBuildContext(),
       );
       expect(pasteWidget, isA<PasteAndDownloadScreen>());
@@ -87,8 +89,8 @@ void main() {
           },
         ),
       );
-      expect(playerRoute, isA<MaterialPageRoute>());
-      final playerWidget = (playerRoute as MaterialPageRoute).builder(
+      expect(playerRoute, isA<MaterialPageRoute<dynamic>>());
+      final playerWidget = (playerRoute as MaterialPageRoute<dynamic>).builder(
         _MockBuildContext(),
       );
       expect(playerWidget, isA<PlayerScreen>());
@@ -196,6 +198,44 @@ void main() {
         expect(find.byType(HelpScreen), findsNothing);
       },
     );
+
+    test('resolveIncomingShareTarget validates media paths and URLs', () async {
+      final tempDir = await Directory.systemTemp.createTemp('share-route-');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final video = File('${tempDir.path}/clip.mp4')..writeAsBytesSync([1, 2, 3]);
+      final audio = File('${tempDir.path}/song.m4a')..writeAsBytesSync([4, 5, 6]);
+      final text = File('${tempDir.path}/notes.txt')..writeAsStringSync('hi');
+
+      final videoDest = await resolveIncomingShareTarget(video.path);
+      expect(videoDest?.type, IncomingShareDestinationType.player);
+      expect(videoDest?.title, 'clip.mp4');
+
+      final audioDest = await resolveIncomingShareTarget(audio.uri.toString());
+      expect(audioDest?.type, IncomingShareDestinationType.player);
+      expect(audioDest?.title, 'song.m4a');
+
+      final urlDest = await resolveIncomingShareTarget(
+        'https://example.com/watch?v=1',
+      );
+      expect(urlDest?.type, IncomingShareDestinationType.pasteDownload);
+      expect(urlDest?.target, 'https://example.com/watch?v=1');
+
+      expect(await resolveIncomingShareTarget(text.path), isNull);
+      expect(
+        await resolveIncomingShareTarget('${tempDir.path}/missing.mp4'),
+        isNull,
+      );
+      expect(await resolveIncomingShareTarget('../relative.mp4'), isNull);
+      expect(
+        await resolveIncomingShareTarget('content://media/external/file/1'),
+        isNull,
+      );
+    });
   });
 }
 

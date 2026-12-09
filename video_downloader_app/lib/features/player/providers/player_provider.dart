@@ -39,7 +39,7 @@ Future<void> _initAudioService(Player player) async {
     await AudioService.init(
       builder: () => MediaKitAudioHandler(player),
       config: const AudioServiceConfig(
-        androidNotificationChannelId: 'com.example.video_downloader_app.channel.audio',
+        androidNotificationChannelId: 'com.nltdstudio.vidkit.channel.audio',
         androidNotificationChannelName: 'Audio Playback',
         androidNotificationOngoing: true,
       ),

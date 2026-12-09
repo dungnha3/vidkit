@@ -22,17 +22,14 @@ class FeatureGuideDialog extends StatefulWidget {
     BuildContext context,
     FeatureGuideSet guideSet,
   ) async {
-    if (_presentingGuideIds.contains(guideSet.id) ||
-        await SettingsService.hasShownFeatureGuide(guideSet.id)) {
-      return;
-    }
+    if (_presentingGuideIds.contains(guideSet.id)) return;
     _presentingGuideIds.add(guideSet.id);
-    await SettingsService.setFeatureGuideShown(guideSet.id);
-    if (!context.mounted) {
-      _presentingGuideIds.remove(guideSet.id);
-      return;
-    }
     try {
+      if (await SettingsService.hasShownFeatureGuide(guideSet.id)) {
+        return;
+      }
+      await SettingsService.setFeatureGuideShown(guideSet.id);
+      if (!context.mounted) return;
       await show(context, guideSet);
     } finally {
       _presentingGuideIds.remove(guideSet.id);

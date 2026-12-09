@@ -5,7 +5,6 @@
   "navBrowser": "Home",
   "navDownloads": "Downloads",
   "navFiles": "Library",
-  "navVault": "Vault",
   "navSettings": "Settings",
   "settingsHelpAboutSection": "Help & about",
   "settingsLanguage": "Language",
@@ -32,20 +31,29 @@
   "settingsThemeDark": "Dark",
   "settingsThemeLight": "Light",
   "settingsThemeSystem": "System",
-  "vaultPinPrompt": "Enter PIN",
   "vaultSetupPin": "Setup new PIN",
-  "vaultConfirmPin": "Confirm PIN",
-  "vaultWrongPin": "Incorrect PIN",
   "browserSearchHint": "Enter URL or search...",
   "browserSearchSuggestionsEmpty": "Type to search…",
   "browserSuggestionAction": "Search for or open {suggestion}",
-  "@browserSuggestionAction": {"placeholders": {"suggestion": {"type": "String"}}},
+  "@browserSuggestionAction": {
+    "placeholders": {
+      "suggestion": {
+        "type": "String"
+      }
+    }
+  },
   "browserDetectedMediaAction": "Download detected video",
   "browserBackAction": "Back",
   "browserAddressBarLabel": "Address and search",
   "browserOpenTabsAction": "{count, plural, =0{Open 0 tabs} =1{Open 1 tab} other{Open {count} tabs}}",
   "browserRunningDownloadsLabel": "{count, plural, =1{1 download in progress} other{{count} downloads in progress}}",
-  "@browserRunningDownloadsLabel": {"placeholders": {"count": {"type": "int"}}},
+  "@browserRunningDownloadsLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "browserMenuAction": "Open browser menu",
   "browserHistoryAction": "History",
   "browserAddBookmarkAction": "Add bookmark",
@@ -80,23 +88,53 @@
   "downloadOptionsAudioStudio": "Studio quality (320 kbps)",
   "downloadOptionsDetectedStream": "Detected stream",
   "downloadOptionsFormat": "Format: {format}",
-  "@downloadOptionsFormat": {"placeholders": {"format": {"type": "String"}}},
+  "@downloadOptionsFormat": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
   "downloadOptionsResolution": "Resolution: {resolution}",
-  "@downloadOptionsResolution": {"placeholders": {"resolution": {"type": "String"}}},
+  "@downloadOptionsResolution": {
+    "placeholders": {
+      "resolution": {
+        "type": "String"
+      }
+    }
+  },
   "downloadOptionsEstimatedSize": "Estimated size: {size} MB",
-  "@downloadOptionsEstimatedSize": {"placeholders": {"size": {"type": "int"}}},
+  "@downloadOptionsEstimatedSize": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
   "downloadOptionsRequiresAccess": "Requires Pro or one-video claim",
   "downloadOptionsIncluded": "Included",
   "downloadOptionsVideoTab": "Video (MP4)",
   "downloadOptionsAudioTab": "Audio (MP3)",
   "browserChooseDownloadPrompt": "Choose what to download",
   "browserDetectedVideos": "{count, plural, =1{1 video detected} other{{count} videos detected}}",
-  "@browserDetectedVideos": {"placeholders": {"count": {"type": "int"}}},
+  "@browserDetectedVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "browserBatchGrabberTitle": "Batch Grabber",
   "browserBatchGrabberSubtitle": "Grab all media on this page",
   "browserUnknownSource": "Unknown source",
   "browserVideoFrom": "Video from {source}",
-  "@browserVideoFrom": {"placeholders": {"source": {"type": "String"}}},
+  "@browserVideoFrom": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "browserChooseQualityAction": "Choose quality",
   "browserBatchScanning": "Scanning media on this page…",
   "browserAdblockTitle": "Adblocker",
@@ -115,9 +153,6 @@
     }
   },
   "vaultTitle": "Vault",
-  "vaultLocked": "Locked",
-  "vaultUnlockPrompt": "Enter PIN to unlock",
-  "browserHome": "Home",
   "browserBookmarks": "Bookmarks",
   "browserBookmarksNestedTitle": "Bookmark folder",
   "browserCreateFolderAction": "Create folder",
@@ -138,19 +173,42 @@
   "browserMoved": "Moved",
   "browserDeleteAction": "Delete",
   "browserDeleteTitle": "Delete {name}?",
-  "@browserDeleteTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@browserDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "browserDeleteBookmarkConfirmation": "This permanently deletes this bookmark.",
   "browserDeleteFolderConfirmation": "This permanently deletes this folder and everything inside it.",
   "browserDeleted": "Deleted",
   "browserBookmarksLoading": "Loading bookmarks",
   "browserBookmarksEmpty": "No bookmarks yet",
-  "browserBookmarksEmptyHint": "Save a page from the browser to find it here.",
   "browserBookmarkOptions": "Options for {title}",
-  "@browserBookmarkOptions": {"placeholders": {"title": {"type": "String"}}},
+  "@browserBookmarkOptions": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserOpenFolderAction": "Open folder {title}",
-  "@browserOpenFolderAction": {"placeholders": {"title": {"type": "String"}}},
+  "@browserOpenFolderAction": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserOpenBookmarkAction": "Open bookmark {title}",
-  "@browserOpenBookmarkAction": {"placeholders": {"title": {"type": "String"}}},
+  "@browserOpenBookmarkAction": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "browserHistory": "History",
   "browserHistoryClearAction": "Clear history",
   "browserHistoryClearShort": "Clear",
@@ -164,34 +222,21 @@
   "browserHistoryRemoveAction": "Remove from history",
   "browserHistoryLoading": "Loading history",
   "vaultDecrypting": "Decrypting securely...",
-  "vaultDecryptError": "Secure file playback error: {error}",
-  "@vaultDecryptError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "actionDeletePermanently": "Delete Permanently",
   "vaultDeleteConfirmMsg": "Are you sure you want to permanently delete this file from the vault?",
   "vaultDeleteFailedProtected": "The file could not be deleted and remains protected. Try again.",
-  "vaultRestoreError": "Restore error: {error}",
-  "@vaultRestoreError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "vaultEmpty": "Vault is empty",
   "vaultEmptySub": "Secured videos will appear here",
-  "actionRestore": "Restore",
   "onboardingNext": "Next",
   "onboardingStepProgress": "Step {current} of {total}",
   "@onboardingStepProgress": {
     "placeholders": {
-      "current": {"type": "int"},
-      "total": {"type": "int"}
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "onboardingSkip": "Skip",
@@ -199,17 +244,6 @@
   "onboardingTerms": "Terms of Use",
   "onboardingPrivacy": "Privacy Policy",
   "onboardingAgreePrompt": "Please agree to the Terms of Use to continue",
-  "onboardingStartTrial": "Try Pro 3 Days Free",
-  "onboardingContinueFree": "Continue with Free Version",
-  "onboardingFreeVsProTitle": "Choose Your Plan",
-  "onboardingFeatureNoAds": "No Ads",
-  "onboardingFeature4K": "4K & HD Downloads",
-  "onboardingFeatureVault": "Secure Vault",
-  "onboardingFeatureTabs": "Unlimited Browser Tabs",
-  "onboardingFeatureFree": "Free Plan",
-  "onboardingFeaturePro": "Pro Plan",
-  "onboardingFeatureUnlimited": "Unlimited",
-  "onboardingFeatureStandard": "Standard Quality",
   "slide1Title": "Smart Web Browsing",
   "slide1Desc": "Search and explore your favorite websites with a safe, built-in browser.",
   "slide2Title": "Auto-Detect Video Streams",
@@ -242,16 +276,26 @@
   "downloadsEmptyDesc": "Videos you download from the browser will appear and be managed here.",
   "downloadsActive": "DOWNLOADING",
   "downloadsDoneTitle": "COMPLETED",
-  "downloadsWaitingMax": "Waiting... (Max 3 concurrent downloads)",
   "downloadsWaitingWifi": "Waiting for Wi-Fi",
   "wifiOnlyDownloadTitle": "Download on Wi-Fi only",
   "wifiOnlyDownloadSubtitle": "Wait and continue automatically when Wi-Fi is available",
   "downloadsStarting": "Starting...",
-  "downloadsSpeedPrefix": "Speed: ",
   "downloadsFailedDetail": "Error: {error}",
-  "@downloadsFailedDetail": {"placeholders": {"error": {"type": "String"}}},
+  "@downloadsFailedDetail": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "downloadsPausedProgress": "Paused ({progress}%)",
-  "@downloadsPausedProgress": {"placeholders": {"progress": {"type": "int"}}},
+  "@downloadsPausedProgress": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
   "downloadsWaiting": "Waiting…",
   "downloadsPlaybackFileMissing": "The downloaded video file could not be found.",
   "downloadsShareFileMissing": "The downloaded file could not be found for sharing.",
@@ -313,7 +357,9 @@
   "settingsSaveLocationChanged": "Save location changed to: {path}",
   "@settingsSaveLocationChanged": {
     "placeholders": {
-      "path": { "type": "String" }
+      "path": {
+        "type": "String"
+      }
     }
   },
   "settingsOpenSourceLicenses": "Open-source licenses",
@@ -323,7 +369,6 @@
   "subscriptionBenefit4k": "4K download quality",
   "subscriptionBenefitBatchDownloads": "Batch downloads",
   "subscriptionBenefitFastDownloads": "Faster multi-thread downloads",
-  "subscriptionBenefitUnlimitedTabs": "Unlimited browser tabs",
   "subscriptionLoadingPackages": "Loading packages…",
   "subscriptionPackagesUnavailable": "No subscription packages are currently available.",
   "subscriptionPackagesError": "We could not load subscription packages.",
@@ -342,34 +387,81 @@
   "subscriptionRestoreFailed": "Your purchases could not be restored.",
   "subscriptionTerms": "Terms of Use",
   "subscriptionPrivacy": "Privacy Policy",
-  "subscriptionBillingDisclosure": "Subscriptions renew automatically until canceled in your app-store account. Cancellation stops future renewal and does not itself request a refund.",
   "subscriptionManage": "Manage subscription",
   "subscriptionManageFailed": "Subscription management could not be opened.",
   "subscriptionActiveRecurring": "Your recurring subscription is active.",
   "subscriptionActiveLifetime": "Your lifetime purchase is active.",
   "subscriptionActivePro": "Your Pro access is active.",
   "subscriptionRecurringDisclosure": "{price} per {period}. Renews automatically until canceled in your app-store account. Cancellation stops future renewal; access continues through the paid period.",
-  "@subscriptionRecurringDisclosure": {"placeholders": {"price": {"type": "String"}, "period": {"type": "String"}}},
+  "@subscriptionRecurringDisclosure": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionPrepaidDisclosure": "{price} for {period}. This prepaid plan does not auto-renew and is subject to store terms.",
-  "@subscriptionPrepaidDisclosure": {"placeholders": {"price": {"type": "String"}, "period": {"type": "String"}}},
+  "@subscriptionPrepaidDisclosure": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionLifetimeDisclosure": "{price} one time. No auto-renewal; the entitlement is subject to store restoration rules.",
-  "@subscriptionLifetimeDisclosure": {"placeholders": {"price": {"type": "String"}}},
+  "@subscriptionLifetimeDisclosure": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionStoreDisclosure": "The store will confirm the billing terms for {price} before purchase.",
-  "@subscriptionStoreDisclosure": {"placeholders": {"price": {"type": "String"}}},
+  "@subscriptionStoreDisclosure": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "subscriptionPeriodDays": "{count, plural, =1{1 day} other{{count} days}}",
-  "@subscriptionPeriodDays": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionPeriodDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionPeriodWeeks": "{count, plural, =1{1 week} other{{count} weeks}}",
-  "@subscriptionPeriodWeeks": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionPeriodWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionPeriodMonths": "{count, plural, =1{1 month} other{{count} months}}",
-  "@subscriptionPeriodMonths": {"placeholders": {"count": {"type": "int"}}},
+  "@subscriptionPeriodMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionPeriodYears": "{count, plural, =1{1 year} other{{count} years}}",
-  "@subscriptionPeriodYears": {"placeholders": {"count": {"type": "int"}}},
-  "subscriptionDurationWeekly": "Weekly",
-  "subscriptionDurationMonthly": "Monthly",
-  "subscriptionDurationTwoMonths": "Every 2 months",
-  "subscriptionDurationThreeMonths": "Every 3 months",
-  "subscriptionDurationSixMonths": "Every 6 months",
-  "subscriptionDurationYearly": "Yearly",
+  "@subscriptionPeriodYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subscriptionDurationLifetime": "Lifetime",
   "subscriptionDurationUnknown": "Subscription",
   "subscriptionRewardedWatch": "Watch an ad: Pro for one video",
@@ -384,12 +476,33 @@
   "onboardingTermsConnector": " and the ",
   "clipboardUnknownLink": "link",
   "clipboardLinkDetected": "Detected a link in the clipboard: {domain}",
-  "@clipboardLinkDetected": {"placeholders": {"domain": {"type": "String"}}},
+  "@clipboardLinkDetected": {
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
   "actionOpen": "Open",
   "downloadCompletedSingle": "Downloaded: {title}",
-  "@downloadCompletedSingle": {"placeholders": {"title": {"type": "String"}}},
+  "@downloadCompletedSingle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "downloadCompletedMultiple": "Downloaded: {title}\nand {count} more videos",
-  "@downloadCompletedMultiple": {"placeholders": {"title": {"type": "String"}, "count": {"type": "int"}}},
+  "@downloadCompletedMultiple": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "actionPlay": "Play",
   "actionShare": "Share",
   "shareSheetTitle": "Share file",
@@ -410,10 +523,15 @@
   "vaultMoveAuthenticationTitle": "Authenticate to move to Vault",
   "vaultMoveSuccess": "File moved to Vault successfully.",
   "filesVaultMoveProgress": "Encrypting and moving {filename} to Vault",
-  "@filesVaultMoveProgress": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesVaultMoveProgress": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "guideNext": "Next",
   "guideDone": "Done",
-  "guideShowHelp": "How it works",
   "guideBrowseAction": "Browse for a video",
   "guideBrowseTitle": "Browse and download",
   "guideBrowseSubtitle": "Detect media on a page, then choose what to save",
@@ -494,24 +612,54 @@
   "playlistEmptyTitle": "No playlists yet",
   "playlistEmptyDescription": "Create one to organize saved audio and video.",
   "playlistItemCount": "{count, plural, =0{No items} =1{1 item} other{{count} items}}",
-  "@playlistItemCount": {"placeholders": {"count": {"type": "int"}}},
+  "@playlistItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "playlistOptionsTooltip": "Options for {name}",
-  "@playlistOptionsTooltip": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistOptionsTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPlayTooltip": "Play playlist",
   "playlistDetailEmptyTitle": "This playlist is empty",
   "playlistDetailEmptyDescription": "Add files from the Library to start listening.",
   "playlistRemoveTooltip": "Remove {name} from playlist",
-  "@playlistRemoveTooltip": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistRemoveTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistUnavailableTitle": "Playlist unavailable",
   "playlistMissingFileLabel": "{name} is no longer on this device",
-  "@playlistMissingFileLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistMissingFileLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistNoPlayableTitle": "No playable files",
   "playlistNoPlayableDescription": "Remove files that are no longer on this device before playing this playlist.",
   "filesActionAddToPlaylist": "Add to playlist",
   "playlistSelectTitle": "Add to playlist",
   "playlistAddFilesAction": "Add files",
   "playlistAddedSuccess": "Added to {name}",
-  "@playlistAddedSuccess": {"placeholders": {"name": {"type": "String"}}},
+  "@playlistAddedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playlistLoading": "Loading playlists",
   "playlistLoadError": "Could not load playlists",
   "playlistLoadErrorDescription": "Your playlists could not be loaded. Try again.",
@@ -540,21 +688,51 @@
   "filesFilterAudioName": "Audio",
   "filesFilterVideoName": "Video",
   "filesFilteredEmpty": "No {type} files match this filter.",
-  "@filesFilteredEmpty": {"placeholders": {"type": {"type": "String"}}},
+  "@filesFilteredEmpty": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "filesShowAll": "Show all files",
   "filesRefresh": "Refresh files",
   "filesLoading": "Loading downloaded files",
   "filesFileOptions": "Options for {filename}",
-  "@filesFileOptions": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesFileOptions": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesActionSheetLabel": "File actions for {filename}",
-  "@filesActionSheetLabel": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesActionSheetLabel": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesActionPlayVideo": "Play video",
   "filesActionPlayAudio": "Play audio",
   "filesActionExtractAudio": "Extract audio (M4A)",
   "filesAudioExtracting": "Extracting audio from {filename}…",
-  "@filesAudioExtracting": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesAudioExtracting": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesAudioSaved": "Audio saved as {filename}.",
-  "@filesAudioSaved": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesAudioSaved": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesAudioFailed": "Audio extraction failed. Try again.",
   "filesVaultSetupTitle": "Set up secure vault PIN",
   "filesVaultAccessTitle": "Enter secure vault PIN",
@@ -577,9 +755,21 @@
   "filesVaultDecoyPinMatchError": "The decoy PIN must differ from the primary PIN.",
   "filesVaultPinCreated": "Secure vault PIN created.",
   "filesVaultLocked": "Secure vault is locked. Try again in {seconds} seconds.",
-  "@filesVaultLocked": {"placeholders": {"seconds": {"type": "int"}}},
+  "@filesVaultLocked": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "filesVaultWrongPin": "Incorrect PIN. {attempts} attempts remaining.",
-  "@filesVaultWrongPin": {"placeholders": {"attempts": {"type": "int"}}},
+  "@filesVaultWrongPin": {
+    "placeholders": {
+      "attempts": {
+        "type": "int"
+      }
+    }
+  },
   "filesVaultWipeTitle": "Secure vault locked",
   "filesVaultWipeAttemptsExceeded": "Too many incorrect PIN attempts.",
   "filesVaultWipeDescription": "You can wait for the lockout to end, or permanently erase every file and PIN in the secure vault to reset it. This cannot be undone.",
@@ -595,9 +785,21 @@
   "filesRenameHint": "New file name",
   "filesRenameAction": "Rename",
   "filesDeleteTitle": "Delete {filename}?",
-  "@filesDeleteTitle": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesDeleteTitle": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "filesDeleteConfirmation": "This permanently removes {filename} from this device.",
-  "@filesDeleteConfirmation": {"placeholders": {"filename": {"type": "String"}}},
+  "@filesDeleteConfirmation": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "settingsClearCookiesTitle": "Clear cookies",
   "settingsClearCookiesSubtitle": "You may need to sign in to websites again",
   "clearCookiesDialogTitle": "Clear all browser cookies?",
@@ -624,9 +826,24 @@
   "settingsRetryFailedInProgress": "Retrying failed downloads",
   "settingsRetryFailedNone": "There are no failed downloads to retry.",
   "settingsRetryFailedSuccess": "Failed downloads requeued: {count}.",
-  "@settingsRetryFailedSuccess": {"placeholders": {"count": {"type": "int"}}},
+  "@settingsRetryFailedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsRetryFailedPartial": "Requeued: {retried}. Could not retry: {failed}.",
-  "@settingsRetryFailedPartial": {"placeholders": {"retried": {"type": "int"}, "failed": {"type": "int"}}},
+  "@settingsRetryFailedPartial": {
+    "placeholders": {
+      "retried": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "settingsRetryFailedError": "Failed downloads could not be requeued. Please try again.",
   "settingsClearCompletedTitle": "Clear completed download records",
   "settingsClearCompletedSubtitle": "Downloaded files stay on this device",
@@ -636,9 +853,24 @@
   "settingsClearCompletedInProgress": "Clearing completed download records",
   "settingsClearCompletedNone": "There are no completed download records to clear.",
   "settingsClearCompletedSuccess": "Completed download records cleared: {count}.",
-  "@settingsClearCompletedSuccess": {"placeholders": {"count": {"type": "int"}}},
+  "@settingsClearCompletedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsClearCompletedPartial": "Cleared: {cleared}. Could not clear: {failed}.",
-  "@settingsClearCompletedPartial": {"placeholders": {"cleared": {"type": "int"}, "failed": {"type": "int"}}},
+  "@settingsClearCompletedPartial": {
+    "placeholders": {
+      "cleared": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "settingsClearCompletedError": "Completed download records could not be cleared. Try again.",
   "settingsPrivacySecuritySection": "Privacy & security",
   "settingsDiagnosticsSubtitle": "Optional. Shares app and device information, usage events, and crash details with Google Firebase.",
@@ -654,16 +886,33 @@
   "vaultCurrentPinLabel": "Current PIN",
   "vaultUnlockAction": "Unlock",
   "vaultUseBiometricsAction": "Use biometrics",
-  "vaultLeaveAction": "Leave secure vault",
   "vaultRestoring": "Restoring…",
   "vaultFileOptions": "Options for {filename}",
-  "@vaultFileOptions": {"placeholders": {"filename": {"type": "String"}}},
+  "@vaultFileOptions": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "vaultPlaySecureAction": "Play securely",
   "vaultRestoreAction": "Restore to Library",
   "vaultRestoreCollisionMessage": "A file named \"{filename}\" already exists. Restore as a separate copy?",
-  "@vaultRestoreCollisionMessage": {"placeholders": {"filename": {"type": "String"}}},
+  "@vaultRestoreCollisionMessage": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
   "vaultFilesProtected": "Encrypted · {count} files protected",
-  "@vaultFilesProtected": {"placeholders": {"count": {"type": "int"}}},
+  "@vaultFilesProtected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "vaultSettingsTooltip": "Vault settings",
   "vaultSettingsAuthenticationTitle": "Authenticate to open Vault settings",
   "vaultAuthenticationTitle": "Authenticate Vault access",
@@ -706,7 +955,19 @@
   "playerErrorDescription": "Check the file or your connection, then try again.",
   "playerRetry": "Try again",
   "playerTrackPosition": "{current} of {total}: {name}",
-  "@playerTrackPosition": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}, "name": {"type": "String"}}},
+  "@playerTrackPosition": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "playerMissingMediaTitle": "Media no longer available",
   "playerMissingMediaDescription": "This file is no longer available. Return to the playlist and remove it, or choose another file.",
   "playerReturnToPlaylist": "Back to playlist",
@@ -729,6 +990,214 @@
   "batchQueueRetry": "Retry failed",
   "batchViewProgress": "View progress",
   "batchDone": "Done",
-  "@batchQueueQueued": {"placeholders": {"count": {"type": "int"}}},
-  "@batchQueueSummary": {"placeholders": {"accepted": {"type": "int"}, "failed": {"type": "int"}}}
+  "@batchQueueQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@batchQueueSummary": {
+    "placeholders": {
+      "accepted": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "filesSearchAction": "Search files",
+  "filesSearchHint": "Search library files...",
+  "filesSortTooltip": "Sort files",
+  "filesSortNewest": "Newest first",
+  "filesSortOldest": "Oldest first",
+  "filesSortName": "Name (A–Z)",
+  "filesSortSize": "Largest first",
+  "filesSelectAction": "Select",
+  "filesSelectAllAction": "Select all",
+  "filesSelectedCount": "{count} selected",
+  "@filesSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeleteTitle": "Delete {count} files?",
+  "@filesBulkDeleteTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeleteConfirmation": "This permanently removes {count} selected files from this device.",
+  "@filesBulkDeleteConfirmation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkMoveTitle": "Move {count} files to Vault?",
+  "@filesBulkMoveTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkDeletedCount": "Deleted {count} file(s).",
+  "@filesBulkDeletedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBulkMovedCount": "Moved {count} file(s) to Vault.",
+  "@filesBulkMovedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesActionViewImage": "View image",
+  "downloadsConverting": "Converting to MP3…",
+  "downloadsConvertingProgress": "Converting to MP3 ({progress}%)…",
+  "@downloadsConvertingProgress": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadsPublishing": "Saving to device…",
+  "downloadsClearCompletedAction": "Clear completed",
+  "downloadsClearedCompletedMessage": "Cleared {count} completed record(s).",
+  "@downloadsClearedCompletedMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceMediaAllAlbums": "All videos",
+  "deviceMediaAlbumLabel": "Album",
+  "deviceMediaRefresh": "Refresh",
+  "browserBookmarksSearchHint": "Search bookmarks...",
+  "browserBookmarksNoMatches": "No bookmarks match your search.",
+  "browserStartPageBookmarkBlocked": "Open a webpage before saving a bookmark.",
+  "settingsRateAppTitle": "Rate VidKit",
+  "settingsRateAppSubtitle": "Share your feedback with a store review",
+  "downloadsNotificationDownloadingTitle": "Downloading video",
+  "downloadsNotificationProcessing": "{title} (Processing)",
+  "@downloadsNotificationProcessing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsStoragePermissionRequired": "Storage permission is required to save to public folders",
+  "downloadsNetworkInterrupted": "Network connection interrupted",
+  "downloadsInterruptedTapRetry": "Interrupted — tap to retry",
+  "downloadsNotificationInterruptedTitle": "Download interrupted",
+  "downloadsNotificationInterruptedBody": "\"{title}\" is incomplete. Tap to retry.",
+  "@downloadsNotificationInterruptedBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsCompletionError": "Could not finish download: {error}",
+  "@downloadsCompletionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsInterruptedError": "Download interrupted: {error}",
+  "@downloadsInterruptedError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsFileNotFoundError": "Downloaded file was not found",
+  "downloadsPersistConversionError": "Could not save conversion state: {error}",
+  "@downloadsPersistConversionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsConversionFailed": "Could not convert downloaded file to MP3",
+  "downloadsPersistPublishError": "Could not save file status: {error}",
+  "@downloadsPersistPublishError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsVerifyFileError": "Could not verify saved file: {error}",
+  "@downloadsVerifyFileError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsPrepareDestinationError": "Could not prepare save destination: {error}",
+  "@downloadsPrepareDestinationError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsSaveToDeviceError": "Could not save file to device storage: {error}",
+  "@downloadsSaveToDeviceError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsPersistCompleteError": "Could not save completed state: {error}",
+  "@downloadsPersistCompleteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsNotificationCompletedTitle": "Download completed",
+  "downloadsRecoverConversionError": "Could not resume conversion: {error}",
+  "@downloadsRecoverConversionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadsSaveFailedTapRetry": "Save failed — tap to retry",
+  "downloadsNotificationSaveFailedTitle": "Could not save download",
+  "downloadsDiscardError": "Could not discard download: {error}",
+  "@downloadsDiscardError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "guideMockupBrowserTitle": "VidKit Browser",
+  "guideMockupVideoSites": "Video sites"
 }

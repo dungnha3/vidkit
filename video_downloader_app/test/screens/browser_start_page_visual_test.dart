@@ -27,7 +27,7 @@ void main() {
     );
   }
 
-  testWidgets('quick links use the approved three-column white tile grid', (
+  testWidgets('quick links use the approved four-column rounded icon grid', (
     tester,
   ) async {
     await pumpStartPageSection(
@@ -35,18 +35,22 @@ void main() {
       BrowserQuickLinksSection(onOpenUrl: (_) {}),
     );
 
-    final tile = tester.widget<Material>(
+    final tile = tester.widget<GestureDetector>(
       find.byKey(const ValueKey('browser-quick-link-Facebook')),
     );
-    expect(tile.color, Colors.white);
+    expect(tile.onTap, isNotNull);
     expect(tester.getSize(find.text('Facebook')).height, greaterThan(0));
     expect(
       tester.getTopLeft(find.text('Facebook')).dx,
+      lessThan(tester.getTopLeft(find.text('TikTok')).dx),
+    );
+    expect(
+      tester.getTopLeft(find.text('TikTok')).dx,
       lessThan(tester.getTopLeft(find.text('Instagram')).dx),
     );
     expect(
       tester.getTopLeft(find.text('Instagram')).dx,
-      lessThan(tester.getTopLeft(find.text('WhatsApp')).dx),
+      lessThan(tester.getTopLeft(find.text('X (Twitter)')).dx),
     );
   });
 

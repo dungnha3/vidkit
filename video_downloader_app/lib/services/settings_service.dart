@@ -25,30 +25,6 @@ class SettingsService {
     await file.writeAsString(value.toString());
   }
 
-  // --- Default Browser Prompt ---
-
-  static Future<int> getSuccessfulDownloadCount() async {
-    final file = await _file('.download_count');
-    if (!await file.exists()) return 0;
-    return int.tryParse(await file.readAsString()) ?? 0;
-  }
-
-  static Future<void> incrementSuccessfulDownloadCount() async {
-    final count = await getSuccessfulDownloadCount();
-    final file = await _file('.download_count');
-    await file.writeAsString((count + 1).toString());
-  }
-
-  static Future<bool> hasShownDefaultBrowserPrompt() async {
-    final file = await _file('.default_browser_prompt_shown');
-    return file.exists();
-  }
-
-  static Future<void> setShownDefaultBrowserPrompt() async {
-    final file = await _file('.default_browser_prompt_shown');
-    await file.writeAsString('true');
-  }
-
   static Future<bool> hasShownFeatureGuide(String guideId) async {
     final file = await _file('.feature_guide_$guideId');
     return file.exists();

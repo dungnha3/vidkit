@@ -15,7 +15,7 @@ void main() {
       loadExternalDirectory: () async => null,
       loadDocumentsDirectory: () async => root,
       loadPublicDirectory: (_) async => root,
-      publishPublicFile: (source, _) async => source,
+      publishPublicFile: (File source, _) async => source,
     );
 
     expect(
@@ -48,7 +48,7 @@ void main() {
       loadExternalDirectory: () async => null,
       loadDocumentsDirectory: () async => root,
       loadPublicDirectory: (_) async => root,
-      publishPublicFile: (source, _) async => source,
+      publishPublicFile: (File source, _) async => source,
     );
 
     expect(

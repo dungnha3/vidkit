@@ -116,7 +116,7 @@ class _PasteAndDownloadScreenState
       return;
     }
     await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(
           filePath: file.path,
           title: file.uri.pathSegments.last,
@@ -127,7 +127,7 @@ class _PasteAndDownloadScreenState
 
   Future<void> _pickLocalVideo() async {
     final result = await FilePicker.platform.pickFiles(type: FileType.video);
-    final path = result?.files.single.path;
+    final path = result?.files.firstOrNull?.path;
     if (path != null) await _processLocalFile(path);
   }
 

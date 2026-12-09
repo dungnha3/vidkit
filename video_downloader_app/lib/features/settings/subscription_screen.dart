@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
@@ -307,7 +307,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                   ),
                 ),
               ),
-              error: (_, __) => _StatusMessage(
+              error: (_, _) => _StatusMessage(
                 message: l10n.subscriptionPackagesError,
                 onRetry: _loadPackages,
               ),
@@ -322,7 +322,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: packages.length,
-                  separatorBuilder: (_, __) =>
+                  separatorBuilder: (_, _) =>
                       const SizedBox(height: UiSpacing.related),
                   itemBuilder: (context, index) {
                     final package = packages[index];

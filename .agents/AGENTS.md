@@ -141,3 +141,47 @@ Khi người dùng gửi lệnh/câu nói **"quét vấn đề"** (hoặc bất 
 ### Phase 4: Tổng hợp & Lập Báo cáo Master Report Duy Nhất
 - Tổng hợp toàn bộ phát hiện từ Phase 1 ➔ Phase 3 thành một bảng **Master Audit Report** hoàn chỉnh.
 - Trình bày đầy đủ 100% tất cả vấn đề trong 1 câu trả lời duy nhất, không báo cáo ngắt quãng hay són từng chút một.
+
+---
+
+## Session Handoff
+
+When asked to prepare for a new thread, create `.codex/HANDOFF.md`.
+
+Keep it concise and include only:
+
+- current task;
+- approved decisions;
+- completed work;
+- changed files;
+- remaining work;
+- relevant files;
+- completed verification;
+- required verification;
+- blockers/uncertainty.
+
+A fresh thread should use the repository plus `HANDOFF.md` instead of reconstructing previous conversation history.
+
+Delete `HANDOFF.md` after the task is completed.
+
+---
+
+## Review Cost Control
+
+Independent review, subagents, and multi-pass review are NOT default.
+
+For normal implementation:
+
+- implement directly;
+- use targeted verification;
+- do not spawn a reviewer/subagent;
+- do not perform a second review pass;
+- STOP when verification passes.
+
+Use independent review only when:
+
+- explicitly requested; or
+- the task materially affects authentication, authorization, payments, entitlements, security, privacy, destructive data operations, or other high-impact production behavior.
+
+Do not repeatedly re-review after minor fixes.
+After review findings are fixed, use targeted verification unless another high-impact uncertainty remains.

@@ -25,9 +25,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navFiles => 'Library';
 
   @override
-  String get navVault => 'Vault';
-
-  @override
   String get navSettings => 'Settings';
 
   @override
@@ -107,16 +104,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThemeSystem => 'System';
 
   @override
-  String get vaultPinPrompt => 'Enter PIN';
-
-  @override
   String get vaultSetupPin => 'Setup new PIN';
-
-  @override
-  String get vaultConfirmPin => 'Confirm PIN';
-
-  @override
-  String get vaultWrongPin => 'Incorrect PIN';
 
   @override
   String get browserSearchHint => 'Enter URL or search...';
@@ -356,15 +344,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultTitle => 'Vault';
 
   @override
-  String get vaultLocked => 'Locked';
-
-  @override
-  String get vaultUnlockPrompt => 'Enter PIN to unlock';
-
-  @override
-  String get browserHome => 'Home';
-
-  @override
   String get browserBookmarks => 'Bookmarks';
 
   @override
@@ -444,10 +423,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browserBookmarksEmpty => 'No bookmarks yet';
 
   @override
-  String get browserBookmarksEmptyHint =>
-      'Save a page from the browser to find it here.';
-
-  @override
   String browserBookmarkOptions(String title) {
     return 'Options for $title';
   }
@@ -504,11 +479,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultDecrypting => 'Decrypting securely...';
 
   @override
-  String vaultDecryptError(String error) {
-    return 'Secure file playback error: $error';
-  }
-
-  @override
   String get actionDeletePermanently => 'Delete Permanently';
 
   @override
@@ -520,18 +490,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The file could not be deleted and remains protected. Try again.';
 
   @override
-  String vaultRestoreError(String error) {
-    return 'Restore error: $error';
-  }
-
-  @override
   String get vaultEmpty => 'Vault is empty';
 
   @override
   String get vaultEmptySub => 'Secured videos will appear here';
-
-  @override
-  String get actionRestore => 'Restore';
 
   @override
   String get onboardingNext => 'Next';
@@ -556,39 +518,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onboardingAgreePrompt =>
       'Please agree to the Terms of Use to continue';
-
-  @override
-  String get onboardingStartTrial => 'Try Pro 3 Days Free';
-
-  @override
-  String get onboardingContinueFree => 'Continue with Free Version';
-
-  @override
-  String get onboardingFreeVsProTitle => 'Choose Your Plan';
-
-  @override
-  String get onboardingFeatureNoAds => 'No Ads';
-
-  @override
-  String get onboardingFeature4K => '4K & HD Downloads';
-
-  @override
-  String get onboardingFeatureVault => 'Secure Vault';
-
-  @override
-  String get onboardingFeatureTabs => 'Unlimited Browser Tabs';
-
-  @override
-  String get onboardingFeatureFree => 'Free Plan';
-
-  @override
-  String get onboardingFeaturePro => 'Pro Plan';
-
-  @override
-  String get onboardingFeatureUnlimited => 'Unlimited';
-
-  @override
-  String get onboardingFeatureStandard => 'Standard Quality';
 
   @override
   String get slide1Title => 'Smart Web Browsing';
@@ -696,9 +625,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadsDoneTitle => 'COMPLETED';
 
   @override
-  String get downloadsWaitingMax => 'Waiting... (Max 3 concurrent downloads)';
-
-  @override
   String get downloadsWaitingWifi => 'Waiting for Wi-Fi';
 
   @override
@@ -710,9 +636,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get downloadsStarting => 'Starting...';
-
-  @override
-  String get downloadsSpeedPrefix => 'Speed: ';
 
   @override
   String downloadsFailedDetail(String error) {
@@ -943,9 +866,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Faster multi-thread downloads';
 
   @override
-  String get subscriptionBenefitUnlimitedTabs => 'Unlimited browser tabs';
-
-  @override
   String get subscriptionLoadingPackages => 'Loading packages…';
 
   @override
@@ -1004,10 +924,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subscriptionPrivacy => 'Privacy Policy';
-
-  @override
-  String get subscriptionBillingDisclosure =>
-      'Subscriptions renew automatically until canceled in your app-store account. Cancellation stops future renewal and does not itself request a refund.';
 
   @override
   String get subscriptionManage => 'Manage subscription';
@@ -1089,24 +1005,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get subscriptionDurationWeekly => 'Weekly';
-
-  @override
-  String get subscriptionDurationMonthly => 'Monthly';
-
-  @override
-  String get subscriptionDurationTwoMonths => 'Every 2 months';
-
-  @override
-  String get subscriptionDurationThreeMonths => 'Every 3 months';
-
-  @override
-  String get subscriptionDurationSixMonths => 'Every 6 months';
-
-  @override
-  String get subscriptionDurationYearly => 'Yearly';
 
   @override
   String get subscriptionDurationLifetime => 'Lifetime';
@@ -1238,9 +1136,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideDone => 'Done';
-
-  @override
-  String get guideShowHelp => 'How it works';
 
   @override
   String get guideBrowseAction => 'Browse for a video';
@@ -2034,9 +1929,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vaultUseBiometricsAction => 'Use biometrics';
 
   @override
-  String get vaultLeaveAction => 'Leave secure vault';
-
-  @override
   String get vaultRestoring => 'Restoring…';
 
   @override
@@ -2278,4 +2170,207 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get batchDone => 'Done';
+
+  @override
+  String get filesSearchAction => 'Search files';
+
+  @override
+  String get filesSearchHint => 'Search library files...';
+
+  @override
+  String get filesSortTooltip => 'Sort files';
+
+  @override
+  String get filesSortNewest => 'Newest first';
+
+  @override
+  String get filesSortOldest => 'Oldest first';
+
+  @override
+  String get filesSortName => 'Name (A–Z)';
+
+  @override
+  String get filesSortSize => 'Largest first';
+
+  @override
+  String get filesSelectAction => 'Select';
+
+  @override
+  String get filesSelectAllAction => 'Select all';
+
+  @override
+  String filesSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String filesBulkDeleteTitle(int count) {
+    return 'Delete $count files?';
+  }
+
+  @override
+  String filesBulkDeleteConfirmation(int count) {
+    return 'This permanently removes $count selected files from this device.';
+  }
+
+  @override
+  String filesBulkMoveTitle(int count) {
+    return 'Move $count files to Vault?';
+  }
+
+  @override
+  String filesBulkDeletedCount(int count) {
+    return 'Deleted $count file(s).';
+  }
+
+  @override
+  String filesBulkMovedCount(int count) {
+    return 'Moved $count file(s) to Vault.';
+  }
+
+  @override
+  String get filesActionViewImage => 'View image';
+
+  @override
+  String get downloadsConverting => 'Converting to MP3…';
+
+  @override
+  String downloadsConvertingProgress(int progress) {
+    return 'Converting to MP3 ($progress%)…';
+  }
+
+  @override
+  String get downloadsPublishing => 'Saving to device…';
+
+  @override
+  String get downloadsClearCompletedAction => 'Clear completed';
+
+  @override
+  String downloadsClearedCompletedMessage(int count) {
+    return 'Cleared $count completed record(s).';
+  }
+
+  @override
+  String get deviceMediaAllAlbums => 'All videos';
+
+  @override
+  String get deviceMediaAlbumLabel => 'Album';
+
+  @override
+  String get deviceMediaRefresh => 'Refresh';
+
+  @override
+  String get browserBookmarksSearchHint => 'Search bookmarks...';
+
+  @override
+  String get browserBookmarksNoMatches => 'No bookmarks match your search.';
+
+  @override
+  String get browserStartPageBookmarkBlocked =>
+      'Open a webpage before saving a bookmark.';
+
+  @override
+  String get settingsRateAppTitle => 'Rate VidKit';
+
+  @override
+  String get settingsRateAppSubtitle =>
+      'Share your feedback with a store review';
+
+  @override
+  String get downloadsNotificationDownloadingTitle => 'Downloading video';
+
+  @override
+  String downloadsNotificationProcessing(String title) {
+    return '$title (Processing)';
+  }
+
+  @override
+  String get downloadsStoragePermissionRequired =>
+      'Storage permission is required to save to public folders';
+
+  @override
+  String get downloadsNetworkInterrupted => 'Network connection interrupted';
+
+  @override
+  String get downloadsInterruptedTapRetry => 'Interrupted — tap to retry';
+
+  @override
+  String get downloadsNotificationInterruptedTitle => 'Download interrupted';
+
+  @override
+  String downloadsNotificationInterruptedBody(String title) {
+    return '\"$title\" is incomplete. Tap to retry.';
+  }
+
+  @override
+  String downloadsCompletionError(String error) {
+    return 'Could not finish download: $error';
+  }
+
+  @override
+  String downloadsInterruptedError(String error) {
+    return 'Download interrupted: $error';
+  }
+
+  @override
+  String get downloadsFileNotFoundError => 'Downloaded file was not found';
+
+  @override
+  String downloadsPersistConversionError(String error) {
+    return 'Could not save conversion state: $error';
+  }
+
+  @override
+  String get downloadsConversionFailed =>
+      'Could not convert downloaded file to MP3';
+
+  @override
+  String downloadsPersistPublishError(String error) {
+    return 'Could not save file status: $error';
+  }
+
+  @override
+  String downloadsVerifyFileError(String error) {
+    return 'Could not verify saved file: $error';
+  }
+
+  @override
+  String downloadsPrepareDestinationError(String error) {
+    return 'Could not prepare save destination: $error';
+  }
+
+  @override
+  String downloadsSaveToDeviceError(String error) {
+    return 'Could not save file to device storage: $error';
+  }
+
+  @override
+  String downloadsPersistCompleteError(String error) {
+    return 'Could not save completed state: $error';
+  }
+
+  @override
+  String get downloadsNotificationCompletedTitle => 'Download completed';
+
+  @override
+  String downloadsRecoverConversionError(String error) {
+    return 'Could not resume conversion: $error';
+  }
+
+  @override
+  String get downloadsSaveFailedTapRetry => 'Save failed — tap to retry';
+
+  @override
+  String get downloadsNotificationSaveFailedTitle => 'Could not save download';
+
+  @override
+  String downloadsDiscardError(String error) {
+    return 'Could not discard download: $error';
+  }
+
+  @override
+  String get guideMockupBrowserTitle => 'VidKit Browser';
+
+  @override
+  String get guideMockupVideoSites => 'Video sites';
 }

@@ -258,6 +258,7 @@ class _BrowserArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return ColoredBox(
       color: VidKitColors.navy,
       child: Padding(
@@ -265,17 +266,17 @@ class _BrowserArtwork extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
                 Text(
-                  'VidKit Browser',
-                  style: TextStyle(
+                  l10n.guideMockupBrowserTitle,
+                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Spacer(),
-                Icon(Icons.more_horiz, color: Colors.white60),
+                const Spacer(),
+                const Icon(Icons.more_horiz, color: Colors.white60),
               ],
             ),
             const SizedBox(height: UiSpacing.related),
@@ -288,17 +289,17 @@ class _BrowserArtwork extends StatelessWidget {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(UiRadius.large),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.search, size: 18, color: VidKitColors.subtle),
-                  SizedBox(width: UiSpacing.compact),
+                  const Icon(Icons.search, size: 18, color: VidKitColors.subtle),
+                  const SizedBox(width: UiSpacing.compact),
                   Expanded(
                     child: Text(
-                      'Search or type a URL',
-                      style: TextStyle(color: VidKitColors.subtle),
+                      l10n.browserSearchHint,
+                      style: const TextStyle(color: VidKitColors.subtle),
                     ),
                   ),
-                  CircleAvatar(
+                  const CircleAvatar(
                     radius: 16,
                     backgroundColor: VidKitColors.primary,
                     child: Icon(
@@ -342,6 +343,7 @@ class _VideoArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.all(UiSpacing.standard),
@@ -361,7 +363,7 @@ class _VideoArtwork extends StatelessWidget {
                     borderRadius: BorderRadius.circular(UiRadius.control),
                   ),
                   child: Text(
-                    'Video sites',
+                    l10n.guideMockupVideoSites,
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 ),

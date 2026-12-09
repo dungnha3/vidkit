@@ -75,7 +75,7 @@ class HistoryBookmarksService {
   // One read/modify/verify transaction at a time, including provider reads.
   Future<T> _withBookmarks<T>(Future<T> Function() action) {
     final result = _bookmarksTail.then((_) => action());
-    _bookmarksTail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _bookmarksTail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }
 
@@ -358,7 +358,7 @@ class HistoryBookmarksService {
   /// Import data from JSON
   Future<ImportResult> importData(String jsonString) async {
     try {
-      final Map<String, dynamic> data = jsonDecode(jsonString);
+      final data = jsonDecode(jsonString) as Map<String, dynamic>;
 
       if (data['history'] != null) {
         final history = (data['history'] as List)
@@ -407,16 +407,16 @@ class HistoryItem {
 
   factory HistoryItem.fromJson(Map<String, dynamic> json) {
     return HistoryItem(
-      id: json['id'] ?? '',
-      url: json['url'] ?? '',
-      title: json['title'] ?? '',
-      thumbnail: json['thumbnail'],
-      filePath: json['filePath'] ?? '',
-      fileSize: json['fileSize'] ?? 0,
-      quality: json['quality'] ?? '',
-      downloadedAt: DateTime.parse(json['downloadedAt']),
-      duration: Duration(seconds: json['duration'] ?? 0),
-      source: json['source'] ?? 'browser',
+      id: json['id'] as String? ?? '',
+      url: json['url'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      thumbnail: json['thumbnail'] as String?,
+      filePath: json['filePath'] as String? ?? '',
+      fileSize: (json['fileSize'] as num?)?.toInt() ?? 0,
+      quality: json['quality'] as String? ?? '',
+      downloadedAt: DateTime.parse(json['downloadedAt'] as String),
+      duration: Duration(seconds: (json['duration'] as num?)?.toInt() ?? 0),
+      source: json['source'] as String? ?? 'browser',
     );
   }
   final String id;
@@ -445,17 +445,19 @@ class HistoryItem {
 
   String get formattedFileSize {
     if (fileSize < 1024) return '$fileSize B';
-    if (fileSize < 1024 * 1024)
+    if (fileSize < 1024 * 1024) {
       return '${(fileSize / 1024).toStringAsFixed(1)} KB';
-    if (fileSize < 1024 * 1024 * 1024)
+    }
+    if (fileSize < 1024 * 1024 * 1024) {
       return '${(fileSize / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
     return '${(fileSize / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
   }
 
   String get formattedDuration {
     final minutes = duration.inMinutes;
     final seconds = duration.inSeconds % 60;
-    return '${minutes}phút ${seconds}giây';
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
   HistoryItem copyWith({
@@ -500,17 +502,16 @@ class BookmarkItem {
 
   factory BookmarkItem.fromJson(Map<String, dynamic> json) {
     return BookmarkItem(
-      id: json['id'] ?? '',
-      url: json['url'] ?? '',
-      title: json['title'] ?? '',
-      thumbnail: json['thumbnail'],
+      id: json['id'] as String? ?? '',
+      url: json['url'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      thumbnail: json['thumbnail'] as String?,
       parentId:
-          json['parentId'] ??
-          json['folder'], // Fallback to 'folder' for backward compatibility
-      isFolder: json['isFolder'] ?? false,
-      iconUrl: json['iconUrl'],
-      createdAt: DateTime.parse(json['createdAt']),
-      metadata: Map<String, dynamic>.from(json['metadata'] ?? {}),
+          (json['parentId'] ?? json['folder']) as String?, // Fallback to 'folder' for backward compatibility
+      isFolder: json['isFolder'] as bool? ?? false,
+      iconUrl: json['iconUrl'] as String?,
+      createdAt: DateTime.parse(json['createdAt'] as String),
+      metadata: Map<String, dynamic>.from((json['metadata'] as Map?) ?? const <String, dynamic>{}),
     );
   }
   final String id;

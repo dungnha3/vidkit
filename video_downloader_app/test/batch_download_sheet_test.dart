@@ -64,7 +64,7 @@ void main() {
       Scaffold(
         body: Builder(
           builder: (context) => TextButton(
-            onPressed: () => showModalBottomSheet(
+            onPressed: () => showModalBottomSheet<void>(
               context: context,
               builder: (_) =>
                   BatchDownloadSheet(items: items, onDownload: onDownload),

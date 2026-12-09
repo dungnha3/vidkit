@@ -221,15 +221,19 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
       }
 
       if (!mounted) return;
-      final navigatorContext = Navigator.of(context).context;
-      Navigator.of(context).pop(true);
+      final messenger = ScaffoldMessenger.of(context);
+      final navigator = Navigator.of(context);
+      final navigatorContext = navigator.context;
+      navigator.pop(true);
 
-      BatteryOptimizationService.instance.showDialogIfNeeded(
-        navigatorContext,
-        fileSizeMb: fmt.size,
-      );
+      if (navigatorContext.mounted) {
+        BatteryOptimizationService.instance.showDialogIfNeeded(
+          navigatorContext,
+          fileSizeMb: fmt.size,
+        );
+      }
 
-      ScaffoldMessenger.of(navigatorContext).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           content: Text(
             isAudio
@@ -338,7 +342,7 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
         final navigator = Navigator.of(context);
         navigator.pop();
         await navigator.push(
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (routeContext) => widget.playerBuilder != null
                 ? widget.playerBuilder!(
                     routeContext,
@@ -414,7 +418,7 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
     return ListView.separated(
       padding: const EdgeInsets.symmetric(vertical: UiSpacing.compact),
       itemCount: list.length,
-      separatorBuilder: (_, __) => const SizedBox(height: UiSpacing.related),
+      separatorBuilder: (_, _) => const SizedBox(height: UiSpacing.related),
       itemBuilder: (ctx, idx) {
         final fmt = list[idx];
         final isProFormat = isAudio
@@ -424,12 +428,13 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
             subscription.isPro || subscription.hasVideoProPass;
         String displayTitle;
         if (isAudio) {
-          if (fmt.quality == '128k')
+          if (fmt.quality == '128k') {
             displayTitle = l10n.downloadOptionsAudioStandard;
-          else if (fmt.quality == '256k')
+          } else if (fmt.quality == '256k') {
             displayTitle = l10n.downloadOptionsAudioHigh;
-          else
+          } else {
             displayTitle = l10n.downloadOptionsAudioStudio;
+          }
         } else {
           final hint = fmt.displayHint ?? fmt.quality;
           final resolution = _resolutionLabel(hint);
@@ -512,7 +517,7 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
                   ),
                   const SizedBox(height: UiSpacing.compact),
                   Text(
-                    details.join(' â€¢ '),
+                    details.join(' • '),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
@@ -576,8 +581,9 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
 
   String? _resolutionLabel(String quality) {
     final normalized = quality.trim();
-    if (normalized.isEmpty || normalized.toLowerCase() == 'unknown')
+    if (normalized.isEmpty || normalized.toLowerCase() == 'unknown') {
       return null;
+    }
     return normalized;
   }
 
@@ -613,7 +619,7 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
                 width: 72,
                 height: 48,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
             const SizedBox(width: UiSpacing.related),
@@ -630,7 +636,7 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 Text(
-                  details.join(' â€¢ '),
+                  details.join(' • '),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),

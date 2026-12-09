@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications_platform_interface/flutter_local_notifications_platform_interface.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/downloads/providers/download_settings_provider.dart';
 import 'package:video_downloader_app/features/settings/providers/app_settings_provider.dart';
@@ -35,13 +36,27 @@ class _FakeDao extends DownloadDao {
   @override
   Future<void> insert(DownloadTask task) async {}
   @override
+  Future<void> persistTaskLifecycle(
+    DownloadTask task, {
+    DownloadStatus? statusOverride,
+  }) async {
+    final status = statusOverride ?? task.status.value;
+    await update(
+      task.id,
+      task.progress.value,
+      status.name,
+      errorMessage: task.errorMessage,
+      filePath: task.filePath,
+    );
+  }
+
+  @override
   Future<void> update(
     String id,
     double progress,
     String status, {
     String? errorMessage,
     String? filePath,
-    String? nativeTaskId,
   }) async {
     if (status == 'queued' && failingUpdateIds.contains(id)) {
       throw StateError('Storage unavailable for $id');
@@ -122,12 +137,26 @@ class _FakeNotificationService implements NotificationService {
   var cancelPersistentCalls = 0;
 
   @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<bool> areNotificationsAllowed() async => false;
+
+  @override
+  Future<bool> requestPermissions() async => false;
+
+  @override
+  Future<void> showPersistentNotification({
+    required List<String> activeDownloads,
+  }) async {}
+
+  @override
+  Future<void> showCompletionNotification(String title, String body) async {}
+
+  @override
   Future<void> cancelPersistentNotification() async {
     cancelPersistentCalls++;
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 DownloadTask _makeTask(
@@ -178,6 +207,7 @@ void main() {
   late Directory settingsDirectory;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     connectivity = _FakeConnectivityPlatform([ConnectivityResult.mobile]);
     ConnectivityPlatform.instance = connectivity;
     addTearDown(connectivity.dispose);
@@ -192,17 +222,7 @@ void main() {
       }
     });
 
-    // Stub native MethodChannels để tránh MissingPluginException
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('com.example.video_downloader_app/download'),
-          (_) async => null,
-        );
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('com.example.video_downloader_app/progress'),
-          (_) async => null,
-        );
+    // Stub native MethodChannel để tránh MissingPluginException
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('plugins.flutter.io/path_provider'),
@@ -239,10 +259,9 @@ void main() {
       final container = _makeContainer(restoredTasks: [restored]);
       addTearDown(container.dispose);
 
-      container.read(downloadsListProvider);
+      final notifier = container.read(downloadsListProvider.notifier);
       await container.read(wifiOnlyDownloadProvider.future);
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
+      await notifier.whenRestored;
 
       final task = container.read(downloadsListProvider).single;
       expect(task.status.value, DownloadStatus.starting);
@@ -267,6 +286,7 @@ void main() {
 
         final task = container.read(downloadsListProvider).single;
         expect(task.status.value, DownloadStatus.queued);
+        expect(task.isWaitingForWifi, isTrue);
         expect(task.speed.value, 'Chờ Wi‑Fi');
       });
 
@@ -308,6 +328,7 @@ void main() {
           await Future<void>.delayed(Duration.zero);
 
           expect(task.status.value, DownloadStatus.queued);
+          expect(task.isWaitingForWifi, isTrue);
           expect(task.speed.value, 'Chờ Wi‑Fi');
         },
       );
@@ -557,7 +578,7 @@ void main() {
     // resumeAll()
     // ──────────────────────────────────────
     group('resumeAll()', () {
-      test('re-queues all paused and failed tasks', () async {
+      test('re-queues paused tasks while leaving failed tasks unchanged', () async {
         final container = _makeContainer();
         addTearDown(container.dispose);
 
@@ -572,15 +593,18 @@ void main() {
         await notifier.resumeAll();
 
         final list = container.read(downloadsListProvider);
-        // After resumeAll + _processQueue(), paused/failed → queued → starting
-        for (final t in list) {
-          final s = t.status.value;
-          expect(
-            s == DownloadStatus.queued || s == DownloadStatus.starting,
-            isTrue,
-            reason: 'Task ${t.id} should be queued or starting, got $s',
-          );
-        }
+        final p1 = list.firstWhere((t) => t.id == 'p1');
+        final f1 = list.firstWhere((t) => t.id == 'f1');
+        // After resumeAll + _processQueue(), paused → queued → starting
+        expect(
+          p1.status.value == DownloadStatus.queued ||
+              p1.status.value == DownloadStatus.starting,
+          isTrue,
+          reason: 'Paused task p1 should be queued or starting, got ${p1.status.value}',
+        );
+        // PBUX-014: failed tasks must remain failed until explicit retry.
+        expect(f1.status.value, DownloadStatus.failed);
+        expect(f1.errorMessage, 'err');
       });
     });
 

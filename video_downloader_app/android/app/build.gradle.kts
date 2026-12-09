@@ -3,6 +3,8 @@
 plugins {
     id("com.android.application")
     id("kotlin-android")
+    id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -19,8 +21,13 @@ val flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "
 
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
-val releaseRequested = gradle.startParameter.taskNames.any {
-    it.contains("release", ignoreCase = true)
+val releaseRequested = gradle.startParameter.taskNames.any { taskName ->
+    val leaf = taskName.substringAfterLast(':')
+    !leaf.endsWith("Classpath", ignoreCase = true) &&
+        Regex(
+            "(assemble|bundle|package|minify|shrink|sign|publish|compile|lint|verify|validate|install|test).*Release|^release$",
+            RegexOption.IGNORE_CASE,
+        ).containsMatchIn(leaf)
 }
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.reader(Charsets.UTF_8).use { reader ->
@@ -69,6 +76,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+
     sourceSets {
         getByName("main").java {
             srcDirs("src/main/kotlin")
@@ -102,6 +115,12 @@ android {
                 throw GradleException("Release builds require ADMOB_APP_ID_ANDROID.")
             }
             manifestPlaceholders["admobAppId"] = productionAdMobId ?: ""
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = if (releaseRequested) {
                 signingConfigs.getByName("release")
             } else {
@@ -118,5 +137,4 @@ flutter {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
 }

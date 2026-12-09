@@ -39,7 +39,7 @@ void main() {
       final coordinator = DefaultFileMutationCoordinator(
         dao: dao,
         journal: journal,
-        updatePlaylists: (_, __) async {
+        updatePlaylists: (_, _) async {
           playlistWrites++;
           await finish.future;
         },

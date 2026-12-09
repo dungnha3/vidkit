@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/features/settings/providers/subscription_provider.dart';
@@ -33,6 +32,7 @@ class _FakePurchaseGateway implements PurchaseGateway {
   final List<Package> packages;
   bool activeCustomer = false;
   String? managementURL;
+  Completer<CustomerInfo>? nextCustomerInfo;
   var customerInfoCalls = 0;
   final purchaseCalls = <Package>[];
   final purchaseResults = <Future<PurchaseAttemptResult>>[];
@@ -50,6 +50,8 @@ class _FakePurchaseGateway implements PurchaseGateway {
   @override
   Future<CustomerInfo> getCustomerInfo() async {
     customerInfoCalls++;
+    final pending = nextCustomerInfo;
+    if (pending != null) return pending.future;
     return _customerInfo(active: activeCustomer, managementURL: managementURL);
   }
 
@@ -94,10 +96,6 @@ class _FakePurchaseGateway implements PurchaseGateway {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  setUpAll(() async {
-    await dotenv.load(fileName: '.env');
-  });
 
   testWidgets('failed purchase keeps selection and rejects re-entry', (tester) async {
     final package = _package();
@@ -193,6 +191,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SubscriptionScreen), findsOneWidget);
   });
+
+  testWidgets(
+    'PBUX-009: SubscriptionScreen waits for entitlement hydration before rendering Free or active Pro UI',
+    (tester) async {
+      final customerInfoCompleter = Completer<CustomerInfo>();
+      final gateway = _FakePurchaseGateway([_package()])
+        ..nextCustomerInfo = customerInfoCompleter;
+
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            purchaseServiceProvider.overrideWith(
+              (ref) => PurchaseService(ref, gateway: gateway),
+            ),
+            subscriptionProvider.overrideWith(_SubscriptionNotifier.new),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const SubscriptionScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Continue'), findsNothing);
+      expect(find.byIcon(Icons.ondemand_video), findsNothing);
+
+      customerInfoCompleter.complete(_customerInfo(active: true));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Your recurring subscription is active.'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.text('Your recurring subscription is active.'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.ondemand_video), findsNothing);
+    },
+  );
 }
 
 Future<void> _scrollToPackageAndAction(WidgetTester tester) async {

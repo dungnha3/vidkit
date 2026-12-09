@@ -20,8 +20,8 @@ class NotificationService {
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings(
-          '@mipmap/ic_launcher',
-        ); // Ensure you have this icon or change it
+          '@mipmap/launcher_icon',
+        );
     const DarwinInitializationSettings initializationSettingsDarwin =
         DarwinInitializationSettings(
           requestAlertPermission: false,
@@ -95,31 +95,25 @@ class NotificationService {
   Future<void> showPersistentNotification({
     required List<String> activeDownloads,
   }) async {
-    // Determine the progress text
-    String progressText = 'Không có tải xuống nào';
+    String progressText = 'No active downloads';
     if (activeDownloads.isNotEmpty) {
-      progressText = 'Đang tải: ${activeDownloads.take(3).join(', ')}';
+      progressText = 'Downloading: ${activeDownloads.take(3).join(', ')}';
       if (activeDownloads.length > 3) {
-        progressText += ' và ${activeDownloads.length - 3} tệp khác';
+        progressText += ' and ${activeDownloads.length - 3} more';
       }
     }
 
     const AndroidNotificationDetails androidPlatformChannelSpecifics =
         AndroidNotificationDetails(
           'persistent_channel', // channelId
-          'Thao tác nhanh', // channelName
-          channelDescription: 'Thông báo thao tác nhanh và tiến trình',
+          'Active Downloads', // channelName
+          channelDescription: 'Download progress notifications',
           importance: Importance
               .low, // Low importance so it doesn't pop up and make sound
           priority: Priority.low,
           ongoing: true, // Cannot be dismissed
           autoCancel: false,
           showWhen: false,
-          actions: <AndroidNotificationAction>[
-            AndroidNotificationAction('action_browser', 'Trình duyệt'),
-            AndroidNotificationAction('action_download', 'Tải xuống'),
-            AndroidNotificationAction('action_files', 'Thư mục'),
-          ],
         );
 
     const NotificationDetails platformChannelSpecifics = NotificationDetails(
@@ -142,8 +136,8 @@ class NotificationService {
     const AndroidNotificationDetails androidPlatformChannelSpecifics =
         AndroidNotificationDetails(
           'completion_channel',
-          'Hoàn tất',
-          channelDescription: 'Thông báo khi tải hoặc xử lý xong',
+          'Completed Downloads',
+          channelDescription: 'Alerts when downloads or media tasks complete',
           importance: Importance.high,
           priority: Priority.high,
         );

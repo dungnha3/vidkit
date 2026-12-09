@@ -25,9 +25,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get navFiles => 'लाइब्रेरी';
 
   @override
-  String get navVault => 'वॉल्ट';
-
-  @override
   String get navSettings => 'सेटिंग्स';
 
   @override
@@ -107,16 +104,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsThemeSystem => 'सिस्टम';
 
   @override
-  String get vaultPinPrompt => 'पिन दर्ज करें';
-
-  @override
   String get vaultSetupPin => 'नया पिन सेट करें';
-
-  @override
-  String get vaultConfirmPin => 'पिन की पुष्टि करें';
-
-  @override
-  String get vaultWrongPin => 'गलत पिन';
 
   @override
   String get browserSearchHint => 'URL दर्ज करें या खोजें...';
@@ -348,15 +336,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get vaultTitle => 'वॉल्ट';
 
   @override
-  String get vaultLocked => 'लॉक है';
-
-  @override
-  String get vaultUnlockPrompt => 'अनलॉक करने के लिए पिन दर्ज करें';
-
-  @override
-  String get browserHome => 'होम';
-
-  @override
   String get browserBookmarks => 'बुकमार्क';
 
   @override
@@ -436,10 +415,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get browserBookmarksEmpty => 'अभी कोई बुकमार्क नहीं';
 
   @override
-  String get browserBookmarksEmptyHint =>
-      'यहाँ देखने के लिए ब्राउज़र से कोई पेज सहेजें।';
-
-  @override
   String browserBookmarkOptions(String title) {
     return '$title के विकल्प';
   }
@@ -496,11 +471,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get vaultDecrypting => 'सुरक्षित रूप से डिक्रिप्ट किया जा रहा है...';
 
   @override
-  String vaultDecryptError(String error) {
-    return 'सुरक्षित फ़ाइल प्लेबैक त्रुटि: $error';
-  }
-
-  @override
   String get actionDeletePermanently => 'स्थायी रूप से हटाएं';
 
   @override
@@ -512,18 +482,10 @@ class AppLocalizationsHi extends AppLocalizations {
       'फ़ाइल हटाई नहीं जा सकी और सुरक्षित बनी हुई है। फिर कोशिश करें।';
 
   @override
-  String vaultRestoreError(String error) {
-    return 'पुनर्स्थापना त्रुटि: $error';
-  }
-
-  @override
   String get vaultEmpty => 'वॉल्ट खाली है';
 
   @override
   String get vaultEmptySub => 'सुरक्षित वीडियो यहां दिखाई देंगे';
-
-  @override
-  String get actionRestore => 'पुनर्स्थापित करें';
 
   @override
   String get onboardingNext => 'आगे';
@@ -548,39 +510,6 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get onboardingAgreePrompt =>
       'आगे बढ़ने के लिए उपयोग की शर्तों से सहमत हों';
-
-  @override
-  String get onboardingStartTrial => 'Pro को 3 दिन मुफ़्त आज़माएँ';
-
-  @override
-  String get onboardingContinueFree => 'मुफ़्त संस्करण के साथ जारी रखें';
-
-  @override
-  String get onboardingFreeVsProTitle => 'अपना प्लान चुनें';
-
-  @override
-  String get onboardingFeatureNoAds => 'विज्ञापन रहित';
-
-  @override
-  String get onboardingFeature4K => '4K और HD डाउनलोड';
-
-  @override
-  String get onboardingFeatureVault => 'सुरक्षित वॉल्ट';
-
-  @override
-  String get onboardingFeatureTabs => 'असीमित ब्राउज़र टैब';
-
-  @override
-  String get onboardingFeatureFree => 'मुफ़्त प्लान';
-
-  @override
-  String get onboardingFeaturePro => 'Pro प्लान';
-
-  @override
-  String get onboardingFeatureUnlimited => 'असीमित';
-
-  @override
-  String get onboardingFeatureStandard => 'मानक गुणवत्ता';
 
   @override
   String get slide1Title => 'स्मार्ट वेब ब्राउज़िंग';
@@ -689,10 +618,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get downloadsDoneTitle => 'पूरा हुआ';
 
   @override
-  String get downloadsWaitingMax =>
-      'प्रतीक्षा कर रहा है... (अधिकतम 3 समवर्ती डाउनलोड)';
-
-  @override
   String get downloadsWaitingWifi => 'Wi-Fi की प्रतीक्षा';
 
   @override
@@ -704,9 +629,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get downloadsStarting => 'शुरू हो रहा है...';
-
-  @override
-  String get downloadsSpeedPrefix => 'गति: ';
 
   @override
   String downloadsFailedDetail(String error) {
@@ -938,9 +860,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get subscriptionBenefitFastDownloads => 'तेज़ मल्टी-थ्रेड डाउनलोड';
 
   @override
-  String get subscriptionBenefitUnlimitedTabs => 'असीमित ब्राउज़र टैब';
-
-  @override
   String get subscriptionLoadingPackages => 'प्लान लोड हो रहे हैं…';
 
   @override
@@ -998,10 +917,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get subscriptionPrivacy => 'गोपनीयता नीति';
 
   @override
-  String get subscriptionBillingDisclosure =>
-      'सदस्यता आपके ऐप-स्टोर खाते में रद्द किए जाने तक अपने आप नवीनीकृत होती है। रद्द करने से अगला नवीनीकरण रुकता है, लेकिन इससे अपने आप धनवापसी का अनुरोध नहीं होता।';
-
-  @override
   String get subscriptionManage => 'सदस्यता प्रबंधित करें';
 
   @override
@@ -1055,24 +970,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String subscriptionPeriodYears(int count) {
     return '$count वर्ष';
   }
-
-  @override
-  String get subscriptionDurationWeekly => 'साप्ताहिक';
-
-  @override
-  String get subscriptionDurationMonthly => 'मासिक';
-
-  @override
-  String get subscriptionDurationTwoMonths => 'हर 2 महीने';
-
-  @override
-  String get subscriptionDurationThreeMonths => 'हर 3 महीने';
-
-  @override
-  String get subscriptionDurationSixMonths => 'हर 6 महीने';
-
-  @override
-  String get subscriptionDurationYearly => 'वार्षिक';
 
   @override
   String get subscriptionDurationLifetime => 'आजीवन';
@@ -1206,9 +1103,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get guideDone => 'पूर्ण';
-
-  @override
-  String get guideShowHelp => 'यह कैसे काम करता है';
 
   @override
   String get guideBrowseAction => 'वीडियो खोजें';
@@ -1996,9 +1890,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get vaultUseBiometricsAction => 'बायोमेट्रिक्स का उपयोग करें';
 
   @override
-  String get vaultLeaveAction => 'सुरक्षित वॉल्ट से बाहर जाएं';
-
-  @override
   String get vaultRestoring => 'बहाल किया जा रहा है…';
 
   @override
@@ -2240,4 +2131,211 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get batchDone => 'हो गया';
+
+  @override
+  String get filesSearchAction => 'फ़ाइलें खोजें';
+
+  @override
+  String get filesSearchHint => 'लाइब्रेरी फ़ाइलें खोजें...';
+
+  @override
+  String get filesSortTooltip => 'फ़ाइलें क्रमबद्ध करें';
+
+  @override
+  String get filesSortNewest => 'सबसे नया पहले';
+
+  @override
+  String get filesSortOldest => 'सबसे पुराना पहले';
+
+  @override
+  String get filesSortName => 'नाम (A–Z)';
+
+  @override
+  String get filesSortSize => 'सबसे बड़ा आकार';
+
+  @override
+  String get filesSelectAction => 'चुनें';
+
+  @override
+  String get filesSelectAllAction => 'सभी चुनें';
+
+  @override
+  String filesSelectedCount(int count) {
+    return '$count चयनित';
+  }
+
+  @override
+  String filesBulkDeleteTitle(int count) {
+    return '$count फ़ाइलें हटाएं?';
+  }
+
+  @override
+  String filesBulkDeleteConfirmation(int count) {
+    return 'यह चुनी गई $count फ़ाइलों को इस डिवाइस से स्थायी रूप से हटा देगा।';
+  }
+
+  @override
+  String filesBulkMoveTitle(int count) {
+    return '$count फ़ाइलों को वॉल्ट में ले जाएं?';
+  }
+
+  @override
+  String filesBulkDeletedCount(int count) {
+    return '$count फ़ाइल(ें) हटाई गईं।';
+  }
+
+  @override
+  String filesBulkMovedCount(int count) {
+    return '$count फ़ाइल(ें) वॉल्ट में ले जाई गईं।';
+  }
+
+  @override
+  String get filesActionViewImage => 'छवि देखें';
+
+  @override
+  String get downloadsConverting => 'MP3 में बदला जा रहा है…';
+
+  @override
+  String downloadsConvertingProgress(int progress) {
+    return 'MP3 में बदला जा रहा है ($progress%)…';
+  }
+
+  @override
+  String get downloadsPublishing => 'डिवाइस में सहेजा जा रहा है…';
+
+  @override
+  String get downloadsClearCompletedAction => 'पूर्ण हटाएं';
+
+  @override
+  String downloadsClearedCompletedMessage(int count) {
+    return '$count पूर्ण रिकॉर्ड हटाए गए।';
+  }
+
+  @override
+  String get deviceMediaAllAlbums => 'सभी वीडियो';
+
+  @override
+  String get deviceMediaAlbumLabel => 'एल्बम';
+
+  @override
+  String get deviceMediaRefresh => 'रीफ़्रेश करें';
+
+  @override
+  String get browserBookmarksSearchHint => 'बुकमार्क खोजें...';
+
+  @override
+  String get browserBookmarksNoMatches =>
+      'आपकी खोज से कोई बुकमार्क मेल नहीं खाता।';
+
+  @override
+  String get browserStartPageBookmarkBlocked =>
+      'बुकमार्क सहेजने से पहले एक वेबपेज खोलें।';
+
+  @override
+  String get settingsRateAppTitle => 'VidKit को रेट करें';
+
+  @override
+  String get settingsRateAppSubtitle => 'ऐप स्टोर पर अपनी समीक्षा साझा करें';
+
+  @override
+  String get downloadsNotificationDownloadingTitle =>
+      'वीडियो डाउनलोड हो रहा है';
+
+  @override
+  String downloadsNotificationProcessing(String title) {
+    return '$title (प्रोसेस हो रहा है)';
+  }
+
+  @override
+  String get downloadsStoragePermissionRequired =>
+      'सार्वजनिक फ़ोल्डरों में सहेजने के लिए संग्रहण अनुमति आवश्यक है';
+
+  @override
+  String get downloadsNetworkInterrupted => 'नेटवर्क कनेक्शन बाधित हुआ';
+
+  @override
+  String get downloadsInterruptedTapRetry =>
+      'बाधित — पुनः प्रयास के लिए टैप करें';
+
+  @override
+  String get downloadsNotificationInterruptedTitle => 'डाउनलोड बाधित';
+
+  @override
+  String downloadsNotificationInterruptedBody(String title) {
+    return '\"$title\" अधूरा है। पुनः प्रयास के लिए टैप करें।';
+  }
+
+  @override
+  String downloadsCompletionError(String error) {
+    return 'डाउनलोड पूरा नहीं हो सका: $error';
+  }
+
+  @override
+  String downloadsInterruptedError(String error) {
+    return 'डाउनलोड बाधित: $error';
+  }
+
+  @override
+  String get downloadsFileNotFoundError => 'डाउनलोड की गई फ़ाइल नहीं मिली';
+
+  @override
+  String downloadsPersistConversionError(String error) {
+    return 'रूपांतरण स्थिति सहेजी नहीं जा सकी: $error';
+  }
+
+  @override
+  String get downloadsConversionFailed =>
+      'डाउनलोड की गई फ़ाइल को MP3 में नहीं बदला जा सका';
+
+  @override
+  String downloadsPersistPublishError(String error) {
+    return 'फ़ाइल स्थिति सहेजी नहीं जा सकी: $error';
+  }
+
+  @override
+  String downloadsVerifyFileError(String error) {
+    return 'सहेजी गई फ़ाइल सत्यापित नहीं हो सकी: $error';
+  }
+
+  @override
+  String downloadsPrepareDestinationError(String error) {
+    return 'सहेजने का स्थान तैयार नहीं किया जा सका: $error';
+  }
+
+  @override
+  String downloadsSaveToDeviceError(String error) {
+    return 'डिवाइस संग्रहण में फ़ाइल सहेजी नहीं जा सकी: $error';
+  }
+
+  @override
+  String downloadsPersistCompleteError(String error) {
+    return 'पूर्ण स्थिति सहेजी नहीं जा सकी: $error';
+  }
+
+  @override
+  String get downloadsNotificationCompletedTitle => 'डाउनलोड पूर्ण हुआ';
+
+  @override
+  String downloadsRecoverConversionError(String error) {
+    return 'रूपांतरण फिर से शुरू नहीं हो सका: $error';
+  }
+
+  @override
+  String get downloadsSaveFailedTapRetry =>
+      'सहेजना विफल — पुनः प्रयास के लिए टैप करें';
+
+  @override
+  String get downloadsNotificationSaveFailedTitle =>
+      'डाउनलोड सहेजा नहीं जा सका';
+
+  @override
+  String downloadsDiscardError(String error) {
+    return 'डाउनलोड रद्द नहीं किया जा सका: $error';
+  }
+
+  @override
+  String get guideMockupBrowserTitle => 'VidKit ब्राउज़र';
+
+  @override
+  String get guideMockupVideoSites => 'वीडियो साइटें';
 }

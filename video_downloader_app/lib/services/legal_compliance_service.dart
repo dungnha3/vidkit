@@ -43,7 +43,8 @@ class LegalComplianceService {
   bool shouldBlockNavigation(String url) {
     try {
       final uri = Uri.parse(url);
-      final host = uri.host.toLowerCase();
+      final host = uri.host.toLowerCase().replaceAll(RegExp(r'\.+$'), '');
+      if (host.isEmpty) return false;
 
       // Check exact match
       if (_blockedDomains.contains(host)) {
@@ -190,6 +191,7 @@ To report suspected infringement connected with VidKit, email support@nltdstudio
   Future<bool> checkAndShowCopyrightConsent(BuildContext context) async {
     final accepted = await SettingsService.isCopyrightAccepted();
     if (accepted) return true;
+    if (!context.mounted) return false;
 
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;

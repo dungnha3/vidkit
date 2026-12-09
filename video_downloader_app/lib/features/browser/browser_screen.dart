@@ -15,7 +15,6 @@ import 'package:video_downloader_app/features/browser/providers/history_provider
 import 'package:video_downloader_app/services/history_bookmarks_service.dart';
 import 'package:video_downloader_app/services/suggestion_service.dart';
 import 'package:video_downloader_app/services/browser_cookie_service.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:video_downloader_app/features/downloads/providers/downloads_provider.dart';
 import 'package:video_downloader_app/features/downloads/widgets/quality_picker_sheet.dart';
@@ -41,11 +40,13 @@ part 'browser_tabs.dart';
 
 bool _isAdBlockDisabledForHost(String host, List<String> disabledDomains) {
   host = host.toLowerCase().trim();
+  if (host.isEmpty) return false;
   if (host.startsWith('www.')) {
     host = host.substring(4);
   }
   for (final disabled in disabledDomains) {
     var d = disabled.toLowerCase().trim();
+    if (d.isEmpty) continue;
     if (d.startsWith('www.')) {
       d = d.substring(4);
     }
@@ -54,6 +55,68 @@ bool _isAdBlockDisabledForHost(String host, List<String> disabledDomains) {
     }
   }
   return false;
+}
+
+bool _isSameSiteHost(String firstHost, String secondHost) {
+  var a = firstHost.toLowerCase().trim();
+  var b = secondHost.toLowerCase().trim();
+  if (a.isEmpty || b.isEmpty) return false;
+  if (a.startsWith('www.')) a = a.substring(4);
+  if (b.startsWith('www.')) b = b.substring(4);
+  return a == b || a.endsWith('.$b') || b.endsWith('.$a');
+}
+
+bool _isSearchEngineHost(String host) {
+  var normalized = host.toLowerCase().trim();
+  if (normalized.startsWith('www.')) normalized = normalized.substring(4);
+  return normalized == 'bing.com' ||
+      normalized == 'duckduckgo.com' ||
+      normalized == 'search.yahoo.com' ||
+      normalized == 'google.com' ||
+      normalized.startsWith('google.');
+}
+
+enum CreateWindowOutcome { block, blockAd, openInNewTab }
+
+@visibleForTesting
+CreateWindowOutcome evaluateCreateWindowPolicy({
+  required String targetUrl,
+  required String pageHost,
+  required bool isLegalBlocked,
+  required bool isAdBlocked,
+  required bool isPopupBlockActive,
+  required bool hasGesture,
+  required bool isDialog,
+  NavigationType? navigationType,
+}) {
+  if (isLegalBlocked) return CreateWindowOutcome.block;
+  if (isAdBlocked) return CreateWindowOutcome.blockAd;
+
+  final uri = Uri.tryParse(targetUrl);
+  final targetHost = uri?.host.toLowerCase() ?? '';
+  final isValidTarget =
+      uri != null &&
+      targetHost.isNotEmpty &&
+      NetworkDestinationPolicy.isSyntacticallyAllowed(uri);
+
+  if (!isPopupBlockActive) {
+    return isValidTarget
+        ? CreateWindowOutcome.openInNewTab
+        : CreateWindowOutcome.block;
+  }
+
+  if (isDialog || !hasGesture || !isValidTarget) {
+    return CreateWindowOutcome.block;
+  }
+
+  final isUserLink = navigationType == NavigationType.LINK_ACTIVATED;
+  if (isUserLink &&
+      (_isSameSiteHost(targetHost, pageHost) ||
+          _isSearchEngineHost(pageHost))) {
+    return CreateWindowOutcome.openInNewTab;
+  }
+
+  return CreateWindowOutcome.block;
 }
 
 // BrowserView - Widget trình duyệt thực tế với InAppWebView
@@ -287,6 +350,55 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
     ref.read(tabsProvider.notifier).updateUrl(widget.tabId, restoredUrl);
   }
 
+  String _currentPageHost() {
+    final tabs = ref.read(tabsProvider);
+    final tabIndex = tabs.indexWhere((t) => t.id == widget.tabId);
+    if (tabIndex == -1) return '';
+    return Uri.tryParse(tabs[tabIndex].url)?.host.toLowerCase() ?? '';
+  }
+
+  bool _isAdBlockActiveForHost(String pageHost) {
+    final isAdBlockGloballyEnabled = ref.read(adBlockerEnabledProvider);
+    if (!isAdBlockGloballyEnabled || pageHost.isEmpty) return false;
+    final adBlockDisabledDomains = ref.read(adBlockDisabledDomainsProvider);
+    return !_isAdBlockDisabledForHost(pageHost, adBlockDisabledDomains);
+  }
+
+  bool _isPopupBlockActiveForHost(String pageHost) {
+    if (pageHost.isEmpty) return true;
+    final popupBlockDisabledDomains = ref.read(
+      popupBlockDisabledDomainsProvider,
+    );
+    return !_isAdBlockDisabledForHost(pageHost, popupBlockDisabledDomains);
+  }
+
+  String _popupGuardScript(bool enabled) =>
+      '''
+      (function() {
+        window.__vidkitPopupBlockEnabled = ${enabled ? 'true' : 'false'};
+        if (window.__vidkitPopupGuardInstalled) return;
+        window.__vidkitPopupGuardInstalled = true;
+        var origOpen = window.open;
+        window.open = function(url, target, features) {
+          if (window.__vidkitPopupBlockEnabled) {
+            try {
+              if (window.flutter_inappwebview &&
+                  typeof window.flutter_inappwebview.callHandler === 'function') {
+                window.flutter_inappwebview.callHandler(
+                  'onPopupBlocked',
+                  url ? String(url) : ''
+                );
+              }
+            } catch (_) {}
+            return null;
+          }
+          return typeof origOpen === 'function'
+            ? origOpen.apply(window, arguments)
+            : null;
+        };
+      })();
+      ''';
+
   Future<void> _updateControllerAdBlockSettings(
     InAppWebViewController controller,
     bool isAdBlockGloballyEnabled,
@@ -299,11 +411,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
         host.isNotEmpty &&
         !_isAdBlockDisabledForHost(host, disabledDomains);
 
-    final popupBlockDisabledDomains = ref.read(
-      popupBlockDisabledDomainsProvider,
-    );
-    final isPopupBlockActiveForPage =
-        host.isEmpty || !popupBlockDisabledDomains.contains(host);
+    final isPopupBlockActiveForPage = _isPopupBlockActiveForHost(host);
 
     final adBlockManager = ref.read(adBlockManagerProvider);
     final blockers = isAdBlockActiveForPage
@@ -313,9 +421,12 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
     await controller.setSettings(
       settings: InAppWebViewSettings(
         contentBlockers: blockers,
-        supportMultipleWindows: !isPopupBlockActiveForPage,
+        supportMultipleWindows: true,
         javaScriptCanOpenWindowsAutomatically: !isPopupBlockActiveForPage,
       ),
+    );
+    await controller.evaluateJavascript(
+      source: _popupGuardScript(isPopupBlockActiveForPage),
     );
 
     await controller.reload();
@@ -349,6 +460,22 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
       }
     });
 
+    ref.listen<List<String>>(popupBlockDisabledDomainsProvider, (
+      previous,
+      next,
+    ) {
+      final controller = ref
+          .read(tabsProvider.notifier)
+          .getController(widget.tabId);
+      if (controller != null) {
+        _updateControllerAdBlockSettings(
+          controller,
+          ref.read(adBlockerEnabledProvider),
+          ref.read(adBlockDisabledDomainsProvider),
+        );
+      }
+    });
+
     final tabs = ref.watch(tabsProvider);
     final tab = tabs.firstWhere(
       (t) => t.id == widget.tabId,
@@ -378,7 +505,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
         !_isAdBlockDisabledForHost(host, adBlockDisabledDomains);
 
     final isPopupBlockActiveForPage =
-        host.isEmpty || !popupBlockDisabledDomains.contains(host);
+        host.isEmpty || !_isAdBlockDisabledForHost(host, popupBlockDisabledDomains);
     final blockers = isAdBlockActiveForPage
         ? adBlockManager.getContentBlockers()
         : <ContentBlocker>[];
@@ -398,10 +525,10 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
           ),
           initialSettings: InAppWebViewSettings(
             contentBlockers: blockers,
-            mixedContentMode: MixedContentMode.MIXED_CONTENT_COMPATIBILITY_MODE,
+            mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
             allowsInlineMediaPlayback: true,
             mediaPlaybackRequiresUserGesture: false,
-            supportMultipleWindows: !isPopupBlockActiveForPage,
+            supportMultipleWindows: true,
             javaScriptCanOpenWindowsAutomatically: !isPopupBlockActiveForPage,
             transparentBackground: false,
             cacheEnabled: true,
@@ -411,6 +538,16 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             ref
                 .read(tabsProvider.notifier)
                 .updateController(widget.tabId, controller);
+
+            controller.addJavaScriptHandler(
+              handlerName: 'onPopupBlocked',
+              callback: (args) {
+                ref
+                    .read(tabsProvider.notifier)
+                    .incrementBlockedCount(widget.tabId);
+                return null;
+              },
+            );
 
             // Register JS handler for video detection
             controller.addJavaScriptHandler(
@@ -464,7 +601,9 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                 _legalService.shouldBlockNavigation(url.toString())) {
               await controller.stopLoading();
               await _rollbackNavigation(controller);
-              if (mounted) _legalService.showYouTubeBlockedDialog(context);
+              if (context.mounted) {
+                _legalService.showYouTubeBlockedDialog(context);
+              }
               return;
             }
 
@@ -497,17 +636,22 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             _progress.value = 1;
             ref.read(tabsProvider.notifier).setLoading(widget.tabId, false);
 
-            // Inject CSS ẩn quảng cáo sau khi load xong
-            if (isAdBlockActiveForPage) {
+            // Inject CSS ẩn quảng cáo & popup guard sau khi load xong
+            final liveHost = url?.host.toLowerCase() ?? _currentPageHost();
+            final liveAdBlockActive = _isAdBlockActiveForHost(liveHost);
+            final livePopupBlockActive = _isPopupBlockActiveForHost(liveHost);
+            if (liveAdBlockActive) {
               final adBlockManager = ref.read(adBlockManagerProvider);
               if (adBlockManager.isInitialized) {
-                final pageHost = url?.host.toLowerCase() ?? '';
-                final css = adBlockManager.getAdBlockingCSSForHost(pageHost);
+                final css = adBlockManager.getAdBlockingCSSForHost(liveHost);
                 if (css.isNotEmpty) {
                   await controller.injectCSSCode(source: css);
                 }
               }
             }
+            await controller.evaluateJavascript(
+              source: _popupGuardScript(livePopupBlockActive),
+            );
 
             // Inject JS script to monitor video play events and detect elements dynamically
             await controller.evaluateJavascript(
@@ -581,54 +725,118 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
               }
             }
           },
+          onCreateWindow: (controller, createWindowAction) async {
+            final targetUrl = createWindowAction.request.url?.toString() ?? '';
+            final pageHost = _currentPageHost();
+            final targetUri = Uri.tryParse(targetUrl);
+            final effectiveHost = pageHost.isNotEmpty
+                ? pageHost
+                : (targetUri?.host.toLowerCase() ?? '');
+            final isLegalBlocked = _legalService.shouldBlockNavigation(
+              targetUrl,
+            );
+            final isAdBlocked =
+                _isAdBlockActiveForHost(effectiveHost) &&
+                ref
+                    .read(adBlockManagerProvider)
+                    .shouldBlockNavigation(
+                      targetUrl,
+                      pageHost: pageHost,
+                      isPopup: true,
+                    );
+            final isPopupBlockActive = _isPopupBlockActiveForHost(pageHost);
+            final outcome = evaluateCreateWindowPolicy(
+              targetUrl: targetUrl,
+              pageHost: pageHost,
+              isLegalBlocked: isLegalBlocked,
+              isAdBlocked: isAdBlocked,
+              isPopupBlockActive: isPopupBlockActive,
+              hasGesture: createWindowAction.hasGesture ?? false,
+              isDialog: createWindowAction.isDialog ?? false,
+              navigationType: createWindowAction.navigationType,
+            );
+
+            if (outcome == CreateWindowOutcome.openInNewTab &&
+                targetUri != null) {
+              try {
+                await NetworkDestinationPolicy.validate(targetUri);
+                ref.read(tabsProvider.notifier).addTab(targetUrl);
+              } on NetworkDestinationException {
+                // Ignore blocked/private destinations in new-window requests.
+              }
+              return false;
+            }
+
+            if (isLegalBlocked && context.mounted) {
+              _legalService.showYouTubeBlockedDialog(context);
+              return false;
+            }
+            if (isAdBlocked || isPopupBlockActive) {
+              ref
+                  .read(tabsProvider.notifier)
+                  .incrementBlockedCount(widget.tabId);
+            }
+            return false;
+          },
           shouldOverrideUrlLoading: (controller, navigationAction) async {
+            final isMainFrame = navigationAction.isForMainFrame;
             final url = navigationAction.request.url?.toString() ?? '';
             final uri = Uri.tryParse(url);
             if (uri == null) {
-              await _rollbackNavigation(controller);
+              if (isMainFrame) {
+                await _rollbackNavigation(controller);
+              }
               return NavigationActionPolicy.CANCEL;
             }
             try {
               await NetworkDestinationPolicy.validate(uri);
             } on NetworkDestinationException {
-              await _rollbackNavigation(controller);
-              if (mounted) {
-                final l10n = AppLocalizations.of(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      l10n?.operationFailed ??
-                          'Navigation blocked by security policy',
+              if (isMainFrame) {
+                await _rollbackNavigation(controller);
+                if (context.mounted) {
+                  final l10n = AppLocalizations.of(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        l10n?.operationFailed ??
+                            'Navigation blocked by security policy',
+                      ),
                     ),
-                  ),
-                );
+                  );
+                }
               }
               return NavigationActionPolicy.CANCEL;
             }
 
             // CHECK: Block navigation to restricted domains
             if (_legalService.shouldBlockNavigation(url)) {
-              await _rollbackNavigation(controller);
-              if (mounted) _legalService.showYouTubeBlockedDialog(context);
+              if (isMainFrame) {
+                await _rollbackNavigation(controller);
+                if (context.mounted) {
+                  _legalService.showYouTubeBlockedDialog(context);
+                }
+              }
               return NavigationActionPolicy.CANCEL;
             }
 
-            // Kiểm tra chặn navigation đến trang cờ bạc
-            if (isAdBlockActiveForPage) {
+            // Chặn navigation/pop-under đến domain quảng cáo hoặc cờ bạc theo ngữ cảnh hiện tại
+            final pageHost = _currentPageHost();
+            final effectiveHost = pageHost.isNotEmpty
+                ? pageHost
+                : uri.host.toLowerCase();
+            if (_isAdBlockActiveForHost(effectiveHost)) {
               final adBlockManager = ref.read(adBlockManagerProvider);
-              if (adBlockManager.shouldBlockNavigation(url)) {
-                await _rollbackNavigation(controller);
-                if (mounted) {
-                  final l10n = AppLocalizations.of(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        l10n?.operationFailed ??
-                            'Navigation blocked by ad block policy',
-                      ),
-                    ),
-                  );
+              if (adBlockManager.shouldBlockNavigation(
+                url,
+                pageHost: pageHost,
+                isPopup: !isMainFrame,
+              )) {
+                if (isMainFrame) {
+                  await _rollbackNavigation(controller);
                 }
+                ref
+                    .read(tabsProvider.notifier)
+                    .incrementBlockedCount(widget.tabId);
                 return NavigationActionPolicy.CANCEL;
               }
             }
@@ -711,8 +919,9 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
       // safely. Video chunks are skipped to keep playback smooth.
       if (isAdBlockActiveForPage) {
         final adBlockManager = ref.read(adBlockManagerProvider);
-        if (adBlockManager.shouldBlockRequest(url)) {
-          debugPrint('🚫 AdBlock blocked: $url');
+        if (adBlockManager.shouldBlockRequest(url, pageHost: pageHost)) {
+          final host = Uri.tryParse(url)?.host ?? 'unknown';
+          debugPrint('🚫 AdBlock blocked request from host: $host');
           // Increment blocked count silently
           Future.microtask(() {
             ref.read(tabsProvider.notifier).incrementBlockedCount(widget.tabId);
@@ -772,7 +981,10 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             requestHeaders: sanitized,
           );
     }
-    if (added) debugPrint('🎬 Video auto-detected: $videoUrl');
+    if (added) {
+      final host = Uri.tryParse(videoUrl)?.host ?? 'unknown';
+      debugPrint('🎬 Video auto-detected from host: $host');
+    }
   }
 
   String? _headerValue(Map<String, String>? headers, String name) {

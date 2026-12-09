@@ -16,6 +16,14 @@ class _DownloadItem extends ConsumerWidget {
     return '${(mb / 1024).toStringAsFixed(1)} GB';
   }
 
+  IconData _mediaTypeIcon(DownloadMediaType type) {
+    return switch (type) {
+      DownloadMediaType.audio => Icons.music_note_rounded,
+      DownloadMediaType.image => Icons.image_outlined,
+      DownloadMediaType.video => Icons.movie_outlined,
+    };
+  }
+
   Future<File?> _getFile(DownloadTask task) async {
     return downloadFileStore.existingFileFor(
       recordedPath: task.filePath,
@@ -27,13 +35,8 @@ class _DownloadItem extends ConsumerWidget {
 
   Future<void> _openFile(BuildContext context, DownloadTask task) async {
     final file = await _getFile(task);
-    if (file != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PlayerScreen(filePath: file.path, title: task.title),
-        ),
-      );
-    } else {
+    if (!context.mounted) return;
+    if (file == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -41,7 +44,88 @@ class _DownloadItem extends ConsumerWidget {
           ),
         ),
       );
+      return;
     }
+    if (task.mediaType == DownloadMediaType.image) {
+      final l10n = AppLocalizations.of(context)!;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppBar(
+                automaticallyImplyLeading: false,
+                title: Text(
+                  task.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                actions: [
+                  IconButton(
+                    tooltip: l10n.actionShare,
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      _shareTask(context, task);
+                    },
+                    icon: const Icon(Icons.share_outlined),
+                  ),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(
+                      dialogContext,
+                    ).closeButtonTooltip,
+                    onPressed: () => Navigator.pop(dialogContext),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.65,
+                ),
+                child: InteractiveViewer(
+                  child: Image.file(
+                    file,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => Padding(
+                      padding: const EdgeInsets.all(UiSpacing.section),
+                      child: Text(l10n.downloadsPlaybackFileMissing),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlayerScreen(filePath: file.path, title: task.title),
+      ),
+    );
+  }
+
+  Future<void> _shareTask(BuildContext context, DownloadTask task) async {
+    final file = await _getFile(task);
+    if (!context.mounted) return;
+    if (file == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!.downloadsShareFileMissing,
+          ),
+        ),
+      );
+      return;
+    }
+    await SocialFeaturesService.instance.showShareSheet(
+      context,
+      filePath: file.path,
+      title: task.title,
+    );
   }
 
 
@@ -91,42 +175,42 @@ class _DownloadItem extends ConsumerWidget {
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
 
-    return Dismissible(
-      key: Key(task.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 16),
-        decoration: BoxDecoration(
-          color: colorScheme.error,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.clear, color: colorScheme.onError),
-            const SizedBox(width: 8),
-            Text(
-              task.status.value == DownloadStatus.completed
-                  ? l10n.downloadsClearTaskRecord
-                  : l10n.downloadsCancelTask,
-              style: TextStyle(color: colorScheme.onError),
-            ),
-          ],
-        ),
-      ),
-      confirmDismiss: (_) => _confirmDiscard(context, ref, task),
-      onDismissed: (_) => ref
-          .read(downloadsListProvider.notifier)
-          .commitDiscardInMemory(task.id),
-      child: ValueListenableBuilder<DownloadStatus>(
-        valueListenable: task.status,
-        builder: (context, status, _) {
-          final isCompleted = status == DownloadStatus.completed;
-          final isRunning = status == DownloadStatus.running;
+    return ValueListenableBuilder<DownloadStatus>(
+      valueListenable: task.status,
+      builder: (context, status, _) {
+        final isCompleted = status == DownloadStatus.completed;
+        final isRunning = status == DownloadStatus.running;
 
-          return Container(
+        return Dismissible(
+          key: Key(task.id),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 16),
+            decoration: BoxDecoration(
+              color: colorScheme.error,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.clear, color: colorScheme.onError),
+                const SizedBox(width: 8),
+                Text(
+                  isCompleted
+                      ? l10n.downloadsClearTaskRecord
+                      : l10n.downloadsCancelTask,
+                  style: TextStyle(color: colorScheme.onError),
+                ),
+              ],
+            ),
+          ),
+          confirmDismiss: (_) => _confirmDiscard(context, ref, task),
+          onDismissed: (_) => ref
+              .read(downloadsListProvider.notifier)
+              .commitDiscardInMemory(task.id),
+          child: Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -154,10 +238,10 @@ class _DownloadItem extends ConsumerWidget {
                   ),
                   child: Stack(
                     children: [
-                      const Center(
+                      Center(
                         child: Icon(
-                          Icons.movie_outlined,
-                          color: Color(0xFF9AA4BD),
+                          _mediaTypeIcon(task.mediaType),
+                          color: colorScheme.onSurfaceVariant,
                           size: 22,
                         ),
                       ),
@@ -170,14 +254,16 @@ class _DownloadItem extends ConsumerWidget {
                               onTap: () => _openFile(context, task),
                               child: Container(
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.1),
+                                  color: Colors.black.withValues(alpha: 0.18),
                                   borderRadius: BorderRadius.circular(14),
                                 ),
-                                child: const Center(
+                                child: Center(
                                   child: Icon(
-                                    Icons.play_arrow,
+                                    task.mediaType == DownloadMediaType.image
+                                        ? Icons.visibility_outlined
+                                        : Icons.play_arrow,
                                     color: Colors.white,
-                                    size: 24,
+                                    size: 22,
                                   ),
                                 ),
                               ),
@@ -193,34 +279,154 @@ class _DownloadItem extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
                             child: Text(
                               task.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF111827),
-                                height: 1.2,
-                              ),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: colorScheme.onSurface,
+                                    height: 1.2,
+                                  ),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          GestureDetector(
-                            onTap: () => _confirmDiscard(context, ref, task),
-                            behavior: HitTestBehavior.opaque,
-                            child: const Padding(
-                              padding: EdgeInsets.only(left: 4, bottom: 4),
-                              child: Icon(
-                                Icons.more_horiz,
-                                color: Color(0xFF9AA4BD),
-                                size: 18,
+                          if (status == DownloadStatus.running ||
+                              status == DownloadStatus.starting ||
+                              status == DownloadStatus.queued)
+                            IconButton(
+                              key: ValueKey('download-pause-${task.id}'),
+                              tooltip: l10n.actionPause,
+                              onPressed: () => ref
+                                  .read(downloadsListProvider.notifier)
+                                  .pause(task.id),
+                              icon: Icon(
+                                Icons.pause_rounded,
+                                color: colorScheme.primary,
+                                size: 20,
                               ),
+                              constraints: const BoxConstraints(
+                                minWidth: 40,
+                                minHeight: 40,
+                              ),
+                              padding: EdgeInsets.zero,
+                            )
+                          else if (status == DownloadStatus.paused)
+                            IconButton(
+                              key: ValueKey('download-resume-${task.id}'),
+                              tooltip: l10n.actionResume,
+                              onPressed: () => ref
+                                  .read(downloadsListProvider.notifier)
+                                  .resume(task.id),
+                              icon: Icon(
+                                Icons.play_arrow_rounded,
+                                color: colorScheme.primary,
+                                size: 22,
+                              ),
+                              constraints: const BoxConstraints(
+                                minWidth: 40,
+                                minHeight: 40,
+                              ),
+                              padding: EdgeInsets.zero,
+                            )
+                          else if (status == DownloadStatus.failed)
+                            IconButton(
+                              key: ValueKey('download-retry-${task.id}'),
+                              tooltip: l10n.actionRetry,
+                              onPressed: () => ref
+                                  .read(downloadsListProvider.notifier)
+                                  .resume(task.id),
+                              icon: Icon(
+                                Icons.refresh_rounded,
+                                color: colorScheme.error,
+                                size: 20,
+                              ),
+                              constraints: const BoxConstraints(
+                                minWidth: 40,
+                                minHeight: 40,
+                              ),
+                              padding: EdgeInsets.zero,
                             ),
+                          PopupMenuButton<String>(
+                            key: ValueKey('download-menu-${task.id}'),
+                            tooltip: l10n.filesFileOptions(task.title),
+                            icon: Icon(
+                              Icons.more_horiz,
+                              color: colorScheme.onSurfaceVariant,
+                              size: 20,
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            onSelected: (action) async {
+                              final notifier = ref.read(
+                                downloadsListProvider.notifier,
+                              );
+                              switch (action) {
+                                case 'open':
+                                  await _openFile(context, task);
+                                  break;
+                                case 'share':
+                                  await _shareTask(context, task);
+                                  break;
+                                case 'pause':
+                                  await notifier.pause(task.id);
+                                  break;
+                                case 'resume':
+                                  await notifier.resume(task.id);
+                                  break;
+                                case 'remove':
+                                  await _confirmDiscard(context, ref, task);
+                                  break;
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              if (isCompleted) ...[
+                                PopupMenuItem(
+                                  value: 'open',
+                                  child: Text(
+                                    task.mediaType == DownloadMediaType.image
+                                        ? l10n.filesActionViewImage
+                                        : l10n.actionOpen,
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: 'share',
+                                  child: Text(l10n.actionShare),
+                                ),
+                                PopupMenuItem(
+                                  value: 'remove',
+                                  child: Text(l10n.downloadsClearTaskRecord),
+                                ),
+                              ] else ...[
+                                if (status == DownloadStatus.running ||
+                                    status == DownloadStatus.starting ||
+                                    status == DownloadStatus.queued)
+                                  PopupMenuItem(
+                                    value: 'pause',
+                                    child: Text(l10n.actionPause),
+                                  )
+                                else if (status == DownloadStatus.paused)
+                                  PopupMenuItem(
+                                    value: 'resume',
+                                    child: Text(l10n.actionResume),
+                                  )
+                                else if (status == DownloadStatus.failed)
+                                  PopupMenuItem(
+                                    value: 'resume',
+                                    child: Text(l10n.actionRetry),
+                                  ),
+                                PopupMenuItem(
+                                  value: 'remove',
+                                  child: Text(l10n.downloadsCancelTask),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
                       ),
@@ -236,89 +442,181 @@ class _DownloadItem extends ConsumerWidget {
                                   children: [
                                     const Icon(
                                       Icons.check,
-                                      size: 12,
-                                      color: Color(0xFF17A673),
+                                      size: 14,
+                                      color: VidKitColors.success,
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       _formatBytes(task.totalBytes.value),
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w500,
-                                        color: Color(0xFF6B7690),
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color:
+                                                colorScheme.onSurfaceVariant,
+                                            fontSize: 12,
+                                          ),
                                     ),
                                   ],
                                 );
                               }
 
-                              String speedStr = speed;
-                              String etaStr = '';
+                              var speedStr = speed;
+                              var etaStr = '';
                               if (speed.contains(' • ')) {
                                 final parts = speed.split(' • ');
                                 speedStr = parts[0];
-                                if (parts.length > 1) etaStr = parts[1];
+                                if (parts.length > 1) etaStr = parts[1].trim();
                               } else if (speed.isEmpty && isRunning) {
-                                speedStr = 'Starting...';
+                                speedStr = l10n.downloadsStarting;
                               }
+
+                              final (
+                                String statusLabel,
+                                Color statusColor,
+                                String trailingLabel,
+                                bool showBar,
+                                Color barColor,
+                              ) = switch (status) {
+                                DownloadStatus.paused => (
+                                  l10n.downloadsPausedProgress(
+                                    progress.round(),
+                                  ),
+                                  colorScheme.onSurfaceVariant,
+                                  '',
+                                  progress > 0,
+                                  colorScheme.onSurfaceVariant,
+                                ),
+                                DownloadStatus.failed => (
+                                  (task.errorMessage ?? '').trim().isNotEmpty
+                                      ? l10n.downloadsFailedDetail(
+                                          task.errorMessage!.trim(),
+                                        )
+                                      : l10n.downloadsFailed,
+                                  colorScheme.error,
+                                  '',
+                                  progress > 0,
+                                  colorScheme.error,
+                                ),
+                                DownloadStatus.converting => (
+                                  speedStr.isNotEmpty
+                                      ? speedStr
+                                      : l10n.downloadsConverting,
+                                  colorScheme.primary,
+                                  '${progress.round()}%',
+                                  true,
+                                  colorScheme.primary,
+                                ),
+                                DownloadStatus.publishing => (
+                                  l10n.downloadsPublishing,
+                                  colorScheme.primary,
+                                  '${progress.round()}%',
+                                  true,
+                                  colorScheme.primary,
+                                ),
+                                DownloadStatus.starting => (
+                                  l10n.downloadsStarting,
+                                  colorScheme.primary,
+                                  '',
+                                  true,
+                                  colorScheme.primary,
+                                ),
+                                DownloadStatus.queued => (
+                                  task.isWaitingForWifi
+                                      ? l10n.downloadsWaitingWifi
+                                      : l10n.downloadsWaiting,
+                                  colorScheme.onSurfaceVariant,
+                                  '',
+                                  false,
+                                  colorScheme.primary,
+                                ),
+                                DownloadStatus.running => (
+                                  speedStr,
+                                  colorScheme.primary,
+                                  etaStr.isEmpty
+                                      ? '${progress.round()}%'
+                                      : '${progress.round()}% • $etaStr',
+                                  true,
+                                  colorScheme.primary,
+                                ),
+                                DownloadStatus.completed => (
+                                  l10n.downloadsCompleted,
+                                  VidKitColors.success,
+                                  '',
+                                  false,
+                                  VidKitColors.success,
+                                ),
+                                DownloadStatus.deleting => (
+                                  l10n.downloadsCancelTask,
+                                  colorScheme.error,
+                                  '',
+                                  false,
+                                  colorScheme.error,
+                                ),
+                                DownloadStatus.ready => (
+                                  l10n.downloadsWaiting,
+                                  colorScheme.onSurfaceVariant,
+                                  '',
+                                  false,
+                                  colorScheme.primary,
+                                ),
+                              };
 
                               return Column(
                                 children: [
                                   Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text(
-                                        isRunning
-                                            ? speedStr
-                                            : l10n.downloadsWaiting,
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
-                                          color: isRunning
-                                              ? const Color(0xFF2F6BFF)
-                                              : const Color(0xFF9AA4BD),
+                                      Expanded(
+                                        child: Text(
+                                          statusLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                            color: statusColor,
+                                          ),
                                         ),
                                       ),
-                                      Text(
-                                        isRunning
-                                            ? '${progress.round()}% • $etaStr'
-                                            : '',
-                                        style: const TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w500,
-                                          color: Color(0xFF9AA4BD),
+                                      if (trailingLabel.isNotEmpty) ...[
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          trailingLabel,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ],
                                   ),
-                                  const SizedBox(height: 6),
-                                  Container(
-                                    height: 6,
-                                    width: double.infinity,
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.outlineVariant,
-                                      borderRadius: BorderRadius.circular(3),
-                                    ),
-                                    child: FractionallySizedBox(
-                                      alignment: Alignment.centerLeft,
-                                      widthFactor: (progress / 100).clamp(
-                                        0.0,
-                                        1.0,
+                                  if (showBar) ...[
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      height: 6,
+                                      width: double.infinity,
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.outlineVariant,
+                                        borderRadius: BorderRadius.circular(3),
                                       ),
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF2F6BFF),
-                                          borderRadius: BorderRadius.circular(
-                                            3,
+                                      child: FractionallySizedBox(
+                                        alignment: Alignment.centerLeft,
+                                        widthFactor: (progress / 100).clamp(
+                                          0.0,
+                                          1.0,
+                                        ),
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: barColor,
+                                            borderRadius: BorderRadius.circular(
+                                              3,
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                 ],
                               );
                             },
@@ -330,9 +628,9 @@ class _DownloadItem extends ConsumerWidget {
                 ),
               ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

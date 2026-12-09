@@ -27,7 +27,7 @@ class BatteryOptimizationService {
   static final BatteryOptimizationService instance =
       BatteryOptimizationService();
   static const _channel = MethodChannel(
-    'com.example.video_downloader_app/battery_optimization',
+    'com.nltdstudio.vidkit/battery_optimization',
   );
   static const _dialogShownKey = 'battery_dialog_shown';
 

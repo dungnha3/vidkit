@@ -13,6 +13,18 @@ class AdBlockRule {
         pattern = _extractPattern(rawRule),
         options = _extractOptions(rawRule);
 
+  static const _thirdPartyOptions = <String>{'third-party', '3p', '~1p'};
+  static const _firstPartyOptions = <String>{'~third-party', '1p', '~3p'};
+  static const _popupOptions = <String>{'popup'};
+  static const _documentOptions = <String>{'document', 'doc', 'all'};
+  static const _supportedNetworkOptions = <String>{
+    ..._thirdPartyOptions,
+    ..._firstPartyOptions,
+    ..._popupOptions,
+    ..._documentOptions,
+    'important',
+  };
+
   final String rawRule;
   final bool isDomain;
   final bool isException;
@@ -20,6 +32,50 @@ class AdBlockRule {
   final Set<String> options;
 
   bool get hasOptions => options.isNotEmpty;
+  bool get isPopupRule => options.any(_popupOptions.contains);
+  bool get isDocumentRule => options.any(_documentOptions.contains);
+  bool get requiresThirdParty => options.any(_thirdPartyOptions.contains);
+  bool get requiresFirstParty => options.any(_firstPartyOptions.contains);
+
+  /// Whether all modifiers on this rule can be evaluated accurately without
+  /// Chromium subresource type metadata (e.g. `$third-party`, `$popup`, `$all`).
+  bool get hasSupportedOptions =>
+      !hasOptions ||
+      (options.every(_supportedNetworkOptions.contains) &&
+          !(requiresThirdParty && requiresFirstParty));
+
+  bool matchesContext({
+    required String requestHost,
+    String? pageHost,
+    required bool isNavigation,
+    required bool isPopup,
+  }) {
+    if (!hasSupportedOptions) return false;
+
+    final hasAll = options.contains('all');
+    if (isPopupRule && !hasAll && !isDocumentRule && !isPopup) {
+      final isThirdPartyRedirect =
+          isNavigation &&
+          (pageHost ?? '').trim().isNotEmpty &&
+          _isThirdPartyHost(requestHost, pageHost!);
+      if (!isThirdPartyRedirect) return false;
+    }
+    if (isDocumentRule && !hasAll && !isNavigation && !isPopup) {
+      return false;
+    }
+
+    if (requiresThirdParty || requiresFirstParty) {
+      final normalizedPageHost = (pageHost ?? '').trim().toLowerCase();
+      if (normalizedPageHost.isEmpty || requestHost.isEmpty) {
+        return false;
+      }
+      final isThirdParty = _isThirdPartyHost(requestHost, normalizedPageHost);
+      if (requiresThirdParty && !isThirdParty) return false;
+      if (requiresFirstParty && isThirdParty) return false;
+    }
+
+    return true;
+  }
 
   static bool _isDomainRule(String rule) {
     final normalized = rule.startsWith('@@') ? rule.substring(2) : rule;
@@ -136,6 +192,46 @@ bool _hostMatchesDomain(String host, String domain) {
   return host == domain || host.endsWith('.$domain');
 }
 
+const _multiPartSuffixPrefixes = <String>{
+  'ac',
+  'co',
+  'com',
+  'edu',
+  'gov',
+  'mil',
+  'ne',
+  'net',
+  'or',
+  'org',
+};
+
+String _registrableDomain(String host) {
+  var normalized = host.trim().toLowerCase();
+  while (normalized.endsWith('.')) {
+    normalized = normalized.substring(0, normalized.length - 1);
+  }
+  if (normalized.isEmpty) return '';
+  if (normalized.contains(':') ||
+      RegExp(r'^\d+(?:\.\d+){3}$').hasMatch(normalized)) {
+    return normalized;
+  }
+  final labels = normalized.split('.');
+  if (labels.length <= 2) return normalized;
+  final last = labels[labels.length - 1];
+  final secondLast = labels[labels.length - 2];
+  if (last.length == 2 && _multiPartSuffixPrefixes.contains(secondLast)) {
+    return '${labels[labels.length - 3]}.$secondLast.$last';
+  }
+  return '$secondLast.$last';
+}
+
+bool _isThirdPartyHost(String requestHost, String pageHost) {
+  final reqBase = _registrableDomain(requestHost);
+  final pageBase = _registrableDomain(pageHost);
+  if (reqBase.isEmpty || pageBase.isEmpty) return false;
+  return reqBase != pageBase;
+}
+
 String? _hostsFileDomain(String line) {
   final fields = line.split(RegExp(r'\s+'));
   if (fields.length < 2) return null;
@@ -225,7 +321,9 @@ _ParsedData _parseRulesInIsolate(String rulesText) {
     }
 
     final rule = AdBlockRule(line);
-    if (rule.pattern.isEmpty || (!rule.isDomain && rule.pattern.length < 6)) {
+    if (rule.pattern.isEmpty ||
+        !rule.hasSupportedOptions ||
+        (!rule.isDomain && rule.pattern.length < 6)) {
       continue;
     }
     if (!seenNetworkRules.add('${rule.isException}|${rule.rawRule}')) continue;
@@ -283,6 +381,8 @@ class AdBlockManager {
   List<_CosmeticRule> _cosmeticRules = const [];
   Set<String> _blockedDomains = const {};
   Set<String> _exceptionDomains = const {};
+  Map<String, List<AdBlockRule>> _optionBlockedDomains = const {};
+  Map<String, List<AdBlockRule>> _optionExceptionDomains = const {};
   Map<String, List<AdBlockRule>> _indexedBlockRules = const {};
   Map<String, List<AdBlockRule>> _indexedExceptionRules = const {};
   Set<String> _globalCosmeticBlocks = const {};
@@ -358,7 +458,9 @@ class AdBlockManager {
   }
 
   static String? _networkRuleBucketKey(AdBlockRule rule) {
-    if (rule.isDomain || rule.hasOptions || rule.pattern.length < 6) return null;
+    if (rule.isDomain || !rule.hasSupportedOptions || rule.pattern.length < 6) {
+      return null;
+    }
     final pattern = rule.pattern;
     if (pattern.length > 2 && pattern.startsWith('/') && pattern.endsWith('/')) {
       // Raw ABP regular expressions are intentionally left to native engines;
@@ -378,14 +480,38 @@ class AdBlockManager {
   void _rebuildNetworkIndex() {
     final blocks = <String, List<AdBlockRule>>{};
     final exceptions = <String, List<AdBlockRule>>{};
+    final optionBlockDomains = <String, List<AdBlockRule>>{};
+    final optionExceptionDomains = <String, List<AdBlockRule>>{};
 
     for (final rule in _rules) {
+      if (!rule.hasSupportedOptions) continue;
+      if (rule.isDomain) {
+        if (rule.hasOptions) {
+          final target = rule.isException
+              ? optionExceptionDomains
+              : optionBlockDomains;
+          target.putIfAbsent(rule.pattern, () => <AdBlockRule>[]).add(rule);
+        }
+        continue;
+      }
       final key = _networkRuleBucketKey(rule);
       if (key == null) continue;
       final target = rule.isException ? exceptions : blocks;
       target.putIfAbsent(key, () => <AdBlockRule>[]).add(rule);
     }
 
+    _optionBlockedDomains = Map<String, List<AdBlockRule>>.unmodifiable(
+      optionBlockDomains.map<String, List<AdBlockRule>>(
+        (domain, rules) =>
+            MapEntry(domain, List<AdBlockRule>.unmodifiable(rules)),
+      ),
+    );
+    _optionExceptionDomains = Map<String, List<AdBlockRule>>.unmodifiable(
+      optionExceptionDomains.map<String, List<AdBlockRule>>(
+        (domain, rules) =>
+            MapEntry(domain, List<AdBlockRule>.unmodifiable(rules)),
+      ),
+    );
     _indexedBlockRules = Map<String, List<AdBlockRule>>.unmodifiable(
       blocks.map<String, List<AdBlockRule>>(
         (key, rules) => MapEntry(key, List<AdBlockRule>.unmodifiable(rules)),
@@ -401,8 +527,11 @@ class AdBlockManager {
   static bool _matchesIndexedRules(
     Map<String, List<AdBlockRule>> index,
     String url,
-    String host,
-  ) {
+    String host, {
+    String? pageHost,
+    required bool isNavigation,
+    required bool isPopup,
+  }) {
     const bucketWidth = 6;
     final normalizedUrl = url.toLowerCase();
     if (normalizedUrl.length < bucketWidth || index.isEmpty) return false;
@@ -414,8 +543,46 @@ class AdBlockManager {
       final candidates = index[key];
       if (candidates == null) continue;
       for (final rule in candidates) {
-        if (rule.matches(normalizedUrl, host)) return true;
+        if (rule.matchesContext(
+              requestHost: host,
+              pageHost: pageHost,
+              isNavigation: isNavigation,
+              isPopup: isPopup,
+            ) &&
+            rule.matches(normalizedUrl, host)) {
+          return true;
+        }
       }
+    }
+    return false;
+  }
+
+  static bool _matchesOptionDomainMap(
+    Map<String, List<AdBlockRule>> index,
+    String host, {
+    String? pageHost,
+    required bool isNavigation,
+    required bool isPopup,
+  }) {
+    if (index.isEmpty) return false;
+    var candidate = host;
+    while (candidate.isNotEmpty) {
+      final rules = index[candidate];
+      if (rules != null) {
+        for (final rule in rules) {
+          if (rule.matchesContext(
+            requestHost: host,
+            pageHost: pageHost,
+            isNavigation: isNavigation,
+            isPopup: isPopup,
+          )) {
+            return true;
+          }
+        }
+      }
+      final dot = candidate.indexOf('.');
+      if (dot < 0) break;
+      candidate = candidate.substring(dot + 1);
     }
     return false;
   }
@@ -526,7 +693,7 @@ class AdBlockManager {
     try {
       if (await file.exists()) {
         final lastModified = await file.lastModified();
-        if (DateTime.now().difference(lastModified) < const Duration(days: 1)) {
+        if (DateTime.now().difference(lastModified) < const Duration(days: 3)) {
           return file.readAsString();
         }
       }
@@ -548,7 +715,30 @@ class AdBlockManager {
   ///
   /// The small built-in denylist stays available before downloaded lists finish
   /// initializing so a newly-created WebView is never completely unprotected.
-  bool shouldBlockRequest(String url) {
+  bool shouldBlockRequest(String url, {String? pageHost}) => _evaluateBlocking(
+    url,
+    pageHost: pageHost,
+    isNavigation: false,
+    isPopup: false,
+  );
+
+  bool shouldBlockNavigation(
+    String url, {
+    String? pageHost,
+    bool isPopup = false,
+  }) => _evaluateBlocking(
+    url,
+    pageHost: pageHost,
+    isNavigation: true,
+    isPopup: isPopup,
+  );
+
+  bool _evaluateBlocking(
+    String url, {
+    String? pageHost,
+    required bool isNavigation,
+    required bool isPopup,
+  }) {
     final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
     if (host.isEmpty) return false;
     if (_matchesDomainSet(_hardcodedAdHosts, host)) return true;
@@ -556,14 +746,42 @@ class AdBlockManager {
 
     // Exception rules must win before any downloaded block is considered.
     if (_matchesDomainSet(_exceptionDomains, host) ||
-        _matchesIndexedRules(_indexedExceptionRules, url, host)) {
+        _matchesOptionDomainMap(
+          _optionExceptionDomains,
+          host,
+          pageHost: pageHost,
+          isNavigation: isNavigation,
+          isPopup: isPopup,
+        ) ||
+        _matchesIndexedRules(
+          _indexedExceptionRules,
+          url,
+          host,
+          pageHost: pageHost,
+          isNavigation: isNavigation,
+          isPopup: isPopup,
+        )) {
       return false;
     }
     if (_matchesDomainSet(_blockedDomains, host)) return true;
-    return _matchesIndexedRules(_indexedBlockRules, url, host);
+    if (_matchesOptionDomainMap(
+      _optionBlockedDomains,
+      host,
+      pageHost: pageHost,
+      isNavigation: isNavigation,
+      isPopup: isPopup,
+    )) {
+      return true;
+    }
+    return _matchesIndexedRules(
+      _indexedBlockRules,
+      url,
+      host,
+      pageHost: pageHost,
+      isNavigation: isNavigation,
+      isPopup: isPopup,
+    );
   }
-
-  bool shouldBlockNavigation(String url) => shouldBlockRequest(url);
 
   static bool _matchesDomainSet(Set<String> domains, String host) {
     var candidate = host;
@@ -752,6 +970,8 @@ class AdBlockManager {
     _cosmeticRules = const [];
     _blockedDomains = const {};
     _exceptionDomains = const {};
+    _optionBlockedDomains = const {};
+    _optionExceptionDomains = const {};
     _indexedBlockRules = const {};
     _indexedExceptionRules = const {};
     _globalCosmeticBlocks = const {};

@@ -69,7 +69,7 @@ void main() {
       final coordinator = DefaultFileMutationCoordinator(
         dao: dao,
         journal: journal,
-        updatePlaylists: (_, __) async {},
+        updatePlaylists: (_, _) async {},
         renameOperation: (source, target) async {
           renames++;
           await source.rename(target.path);
@@ -83,7 +83,7 @@ void main() {
       final restarted = DefaultFileMutationCoordinator(
         dao: dao,
         journal: journal,
-        updatePlaylists: (_, __) async {},
+        updatePlaylists: (_, _) async {},
         renameOperation: (source, target) async {
           renames++;
           await source.rename(target.path);
@@ -176,8 +176,9 @@ void main() {
             kind == FileMutationKind.delete ||
             kind == FileMutationKind.moveToVault;
         expect(playlist, absent ? isEmpty : [destination.path]);
-        if (kind != FileMutationKind.delete)
+        if (kind != FileMutationKind.delete) {
           expect(destination.readAsStringSync(), 'keep bytes');
+        }
       },
     );
   }
@@ -191,7 +192,7 @@ void main() {
     final c = DefaultFileMutationCoordinator(
       dao: _Dao(),
       journal: journal,
-      updatePlaylists: (_, __) async {},
+      updatePlaylists: (_, _) async {},
       deleteOperation: (_) async {
         calls++;
       },
@@ -211,7 +212,7 @@ void main() {
       final c = DefaultFileMutationCoordinator(
         dao: _Dao(),
         journal: journal,
-        updatePlaylists: (_, __) async {},
+        updatePlaylists: (_, _) async {},
         deleteOperation: (_) async {
           calls++;
           started.complete();
@@ -252,7 +253,7 @@ void main() {
       final c = DefaultFileMutationCoordinator(
         dao: dao,
         journal: journal,
-        updatePlaylists: (_, __) async {},
+        updatePlaylists: (_, _) async {},
       );
       expect(await c.recoverPending(), 1);
       expect(dao.paths, isEmpty);
@@ -275,7 +276,7 @@ void main() {
       final c = DefaultFileMutationCoordinator(
         dao: dao,
         journal: journal,
-        updatePlaylists: (_, __) async {},
+        updatePlaylists: (_, _) async {},
         renameOperation: (s, t) async {
           calls++;
           await s.rename(t.path);
@@ -287,7 +288,7 @@ void main() {
       final restarted = DefaultFileMutationCoordinator(
         dao: dao,
         journal: journal,
-        updatePlaylists: (_, __) async {},
+        updatePlaylists: (_, _) async {},
       );
       expect(await restarted.recoverPending(), 1);
       expect(dao.paths, isEmpty);

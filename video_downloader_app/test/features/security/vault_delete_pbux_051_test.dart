@@ -97,7 +97,10 @@ void main() {
       locale: const Locale('en'),
     );
     await tester.pumpAndSettle();
-    expect(find.text(file.uri.pathSegments.last), findsOneWidget);
+    expect(
+      find.text(file.uri.pathSegments.last.replaceFirst(RegExp(r'\.enc$'), '')),
+      findsOneWidget,
+    );
   }
 
   Future<void> openDeleteDialog(WidgetTester tester) async {
@@ -145,7 +148,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(VaultDeleteConfirmationDialog), findsNothing);
-    expect(find.text('protected.mp4.enc'), findsNothing);
+    expect(find.text('protected.mp4'), findsNothing);
     expect(loadCalls, 2);
     expect(file.existsSync(), isFalse);
   });
@@ -238,8 +241,11 @@ void main() {
       VaultService.deleteFileOverride = (target) async {
         started.complete();
         await proceed.future;
-        if (commits) target.deleteSync();
-        else throw const FileSystemException('injected failure');
+        if (commits) {
+          target.deleteSync();
+        } else {
+          throw const FileSystemException('injected failure');
+        }
       };
       await pumpVault(tester, file,
         load: () async { loads++; return [file]; },
@@ -259,7 +265,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(access.isUnlocked, isFalse);
       expect(find.byKey(const ValueKey('vault-locked-gate')), findsOneWidget);
-      expect(find.text('protected.mp4.enc'), findsNothing);
+      expect(find.text('protected.mp4'), findsNothing);
       expect(loads, 1);
       expect(file.existsSync(), !commits);
     });

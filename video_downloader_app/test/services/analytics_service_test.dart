@@ -79,4 +79,29 @@ void main() {
       },
     );
   });
+
+  group('AnalyticsService.sanitizeErrorForTelemetry', () {
+    test('redacts URLs, filesystem paths, and credential parameters', () {
+      const raw =
+          'GET https://cdn.example.com/video.mp4?token=secret123 failed reading '
+          '/storage/emulated/0/Movies/VidKit/clip.mp4 and C:\\Users\\bob\\a.mp4 auth=abc';
+
+      final sanitized = AnalyticsService.sanitizeErrorForTelemetry(raw);
+
+      expect(sanitized, contains('[url]'));
+      expect(sanitized, contains('[path]'));
+      expect(sanitized, isNot(contains('cdn.example.com')));
+      expect(sanitized, isNot(contains('secret123')));
+      expect(sanitized, isNot(contains('/storage/emulated')));
+      expect(sanitized, isNot(contains(r'C:\Users\bob')));
+      expect(sanitized, isNot(contains('auth=abc')));
+    });
+
+    test('clamps output length to 100 characters', () {
+      final sanitized = AnalyticsService.sanitizeErrorForTelemetry(
+        'Error ' * 40,
+      );
+      expect(sanitized.length, lessThanOrEqualTo(100));
+    });
+  });
 }

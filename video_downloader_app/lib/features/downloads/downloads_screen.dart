@@ -2,7 +2,9 @@ import 'package:video_downloader_app/widgets/no_ads_button.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/services/download_file_store.dart';
+import 'package:video_downloader_app/services/download_media_type.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -14,6 +16,8 @@ import 'package:video_downloader_app/features/settings/providers/subscription_pr
 import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/services/clipboard_service.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
+import 'package:video_downloader_app/services/social_features_service.dart';
+import 'package:video_downloader_app/theme/app_theme.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 
 part 'download_item.dart';
@@ -38,28 +42,26 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   void initState() {
     super.initState();
     _adService = ref.read(adServiceProvider);
+    _adService.addAdAuthorizationListener(_onAdAuthorizationChanged);
     _adService.loadInterstitialAd();
     _loadBannerAd();
+  }
 
-    ref.listenManual<List<DownloadTask>>(downloadsListProvider, (
-      previous,
-      next,
-    ) {
-      for (final task in next) {
-        final prevTask = previous?.firstWhere(
-          (p) => p.id == task.id,
-          orElse: () => task,
-        );
-        if (task.status.value == DownloadStatus.completed &&
-            (prevTask?.status.value ?? DownloadStatus.queued) !=
-                DownloadStatus.completed) {
-          final subscription = ref.read(subscriptionProvider);
-          if (FeatureGate.showAds(subscription)) {
-            _adService.showInterstitialAd(subscription: subscription);
-          }
-        }
+  void _onAdAuthorizationChanged() {
+    if (!mounted) return;
+    final subscription = ref.read(subscriptionProvider);
+    if (!FeatureGate.showBannerAds(subscription) ||
+        !_adService.adsMayBeRequested) {
+      if (_bannerAd != null || _isBannerAdLoaded) {
+        _bannerAd?.dispose();
+        setState(() {
+          _bannerAd = null;
+          _isBannerAdLoaded = false;
+        });
       }
-    });
+    } else if (_bannerAd == null) {
+      _loadBannerAd();
+    }
   }
 
   void _loadBannerAd() {
@@ -70,12 +72,20 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       owner: 'downloads',
       adSize: AdSize.banner,
       onAdLoaded: (ad, generation) {
-        if (mounted) {
-          setState(() {
-            _bannerAd = ad;
-            _isBannerAdLoaded = true;
-          });
+        final currentSubscription =
+            mounted ? ref.read(subscriptionProvider) : null;
+        if (!mounted ||
+            currentSubscription == null ||
+            !FeatureGate.showBannerAds(currentSubscription) ||
+            !_adService.isAdGenerationAuthorized(generation)) {
+          ad.dispose();
+          return;
         }
+        _bannerAd?.dispose();
+        setState(() {
+          _bannerAd = ad;
+          _isBannerAdLoaded = true;
+        });
       },
       onAdFailedToLoad: (ad, error) {
         ad.dispose();
@@ -84,39 +94,70 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     );
   }
 
+  Future<void> _clearCompletedDownloads() async {
+    final l10n = AppLocalizations.of(context)!;
+    final result =
+        await ref.read(downloadsListProvider.notifier).clearCompleted();
+    if (!mounted) return;
+    if (result.clearedCount > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.downloadsClearedCompletedMessage(result.clearedCount),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   void dispose() {
+    _adService.removeAdAuthorizationListener(_onAdAuthorizationChanged);
     _bannerAd?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<SubscriptionState>(subscriptionProvider, (_, next) {
+      final shouldShow = FeatureGate.showBannerAds(next);
+      if (!shouldShow && (_bannerAd != null || _isBannerAdLoaded)) {
+        _bannerAd?.dispose();
+        setState(() {
+          _bannerAd = null;
+          _isBannerAdLoaded = false;
+        });
+      } else if (shouldShow && _bannerAd == null) {
+        _loadBannerAd();
+      }
+    });
+
     final downloads = ref.watch(downloadsListProvider);
     final subscription = ref.watch(subscriptionProvider);
-    final showAds = FeatureGate.showAds(subscription);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onSurfaceColor = Theme.of(context).colorScheme.primary;
+    final l10n = AppLocalizations.of(context)!;
+    final showAds = FeatureGate.showBannerAds(subscription);
+    final colorScheme = Theme.of(context).colorScheme;
 
-    // IMPROVED: Separate downloads by status
-
-    // Apply filter
+    // Filter tasks using their canonical persisted mediaType.
     final filteredDownloads = downloads.where((d) {
-      if (_filterType == DownloadFilter.all) return true;
-      final isAudio =
-          d.url.toLowerCase().contains('.mp3') ||
-          (d.filePath ?? "").toLowerCase().endsWith('.mp3');
-      if (_filterType == DownloadFilter.audio) return isAudio;
-      if (_filterType == DownloadFilter.video) return !isAudio;
-      return true;
+      return switch (_filterType) {
+        DownloadFilter.all => true,
+        DownloadFilter.audio => d.mediaType == DownloadMediaType.audio,
+        DownloadFilter.video => d.mediaType == DownloadMediaType.video,
+      };
     }).toList();
 
     final queued = downloads
         .where((d) => d.status.value == DownloadStatus.queued)
         .length;
+    final completedTotal = downloads
+        .where((d) => d.status.value == DownloadStatus.completed)
+        .length;
+    final failedTotal = downloads
+        .where((d) => d.status.value == DownloadStatus.failed)
+        .length;
 
     // Check active states for Resume All / Pause All
-
     final hasRunning = downloads.any(
       (d) =>
           d.status.value == DownloadStatus.running ||
@@ -128,57 +169,76 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
-          AppLocalizations.of(context)!.navDownloads,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-            color: onSurfaceColor,
-            letterSpacing: -0.5,
+          l10n.navDownloads,
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: colorScheme.onSurface,
           ),
         ),
-        backgroundColor:
-            Theme.of(context).appBarTheme.backgroundColor ??
-            Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
         actions: [
           const NoAdsButton(),
           PopupMenuButton<DownloadFilter>(
-            icon: Icon(Icons.filter_list, color: onSurfaceColor),
+            key: const ValueKey('downloads-filter-button'),
+            tooltip: l10n.filesFilterTooltip,
+            icon: Icon(Icons.filter_list, color: colorScheme.onSurfaceVariant),
             onSelected: (filter) {
               setState(() {
                 _filterType = filter;
               });
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
+                key: const ValueKey('downloads-filter-all'),
                 value: DownloadFilter.all,
-                child: Text('Tất cả'),
+                child: Text(l10n.filesFilterAll),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
+                key: const ValueKey('downloads-filter-video'),
                 value: DownloadFilter.video,
-                child: Text('Video'),
+                child: Text(l10n.filesFilterVideo),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
+                key: const ValueKey('downloads-filter-audio'),
                 value: DownloadFilter.audio,
-                child: Text('Âm thanh (MP3)'),
+                child: Text(l10n.filesFilterAudio),
               ),
             ],
           ),
           IconButton(
-            icon: Icon(Icons.menu, color: onSurfaceColor),
+            tooltip: l10n.filesMoreOptions,
+            icon: Icon(Icons.more_horiz, color: colorScheme.onSurfaceVariant),
             onPressed: () {
-              // Show menu
-              showModalBottomSheet(
+              showModalBottomSheet<void>(
                 context: context,
-                builder: (context) => SafeArea(
+                builder: (sheetContext) => SafeArea(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (completedTotal > 0)
+                        ListTile(
+                          leading: const Icon(Icons.clear_all),
+                          title: Text(l10n.downloadsClearCompletedAction),
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            _clearCompletedDownloads();
+                          },
+                        ),
+                      if (failedTotal > 0)
+                        ListTile(
+                          leading: const Icon(Icons.refresh),
+                          title: Text(l10n.actionRetry),
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            ref
+                                .read(downloadsListProvider.notifier)
+                                .retryAllFailed();
+                          },
+                        ),
                       ListTile(
-                        leading: const Icon(Icons.settings),
-                        title: const Text('Cài đặt'),
+                        leading: const Icon(Icons.settings_outlined),
+                        title: Text(l10n.filesSettings),
                         onTap: () {
-                          Navigator.pop(context);
+                          Navigator.pop(sheetContext);
                           Navigator.pushNamed(context, '/settings');
                         },
                       ),
@@ -188,34 +248,28 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               );
             },
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       body: Column(
         children: [
-          // Quick actions grid matching Figma (Clipboard and Pause/Resume All)
           Container(
             color: Theme.of(context).scaffoldBackgroundColor,
-            padding: const EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 12,
-              bottom: 20,
-            ),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
             child: Row(
               children: [
                 Expanded(
                   child: _buildQuickActionCard(
-                    isDark: isDark,
                     icon: Icons.assignment_outlined,
-                    title: AppLocalizations.of(context)!.clipboardTitle,
-                    sub: AppLocalizations.of(context)!.clipboardSub,
+                    title: l10n.clipboardTitle,
+                    sub: l10n.clipboardSub,
                     onTap: () async {
                       final text = await ClipboardService.getClipboardText();
                       final hasUrl =
                           text != null &&
                           text.isNotEmpty &&
                           ClipboardService.hasVideoUrl(text);
+                      if (!context.mounted) return;
                       Navigator.pushNamed(
                         context,
                         '/paste-download',
@@ -227,12 +281,11 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _buildQuickActionCard(
-                    isDark: isDark,
-                    icon: Icons.pause_circle_outline,
-                    title: hasRunning
-                        ? AppLocalizations.of(context)!.pauseAll
-                        : AppLocalizations.of(context)!.resumeAll,
-                    sub: AppLocalizations.of(context)!.queuedTasks(queued),
+                    icon: hasRunning
+                        ? Icons.pause_circle_outline
+                        : Icons.play_circle_outline,
+                    title: hasRunning ? l10n.pauseAll : l10n.resumeAll,
+                    sub: l10n.queuedTasks(queued),
                     onTap: () {
                       if (hasRunning) {
                         ref.read(downloadsListProvider.notifier).pauseAll();
@@ -252,49 +305,48 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF2C3E50), Color(0xFF3498DB)],
+                  colors: [VidKitColors.navy, VidKitColors.navyRaised],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(UiRadius.card),
               ),
               child: Row(
                 children: [
                   const Icon(
                     Icons.electric_bolt_rounded,
-                    color: Color(0xFFF59E0B),
+                    color: VidKitColors.pro,
                     size: 24,
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      AppLocalizations.of(context)?.settingsUpgradeProDescription ??
-                          'Tip: Upgrade to Pro to boost download speed up to 8x!',
-                      style: const TextStyle(
+                      l10n.settingsUpgradeProDescription,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Colors.white,
-                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  TextButton(
+                  const SizedBox(width: 8),
+                  FilledButton(
                     onPressed: () =>
                         Navigator.pushNamed(context, '/subscription'),
-                    style: TextButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: VidKitColors.pro,
+                      foregroundColor: VidKitColors.ink,
+                      minimumSize: const Size(48, 38),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
-                        vertical: 0,
+                        vertical: 6,
                       ),
-                      minimumSize: const Size(0, 32),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(UiRadius.control),
+                      ),
                     ),
-                    child: const Text(
-                      'Xem ngay',
-                      style: TextStyle(
-                        color: Colors.white,
+                    child: Text(
+                      l10n.settingsUpgradeProTitle,
+                      style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
                       ),
@@ -304,89 +356,101 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               ),
             ),
 
-          // Main list container
           Expanded(
             child: filteredDownloads.isEmpty
                 ? Center(
                     child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(28),
-                          decoration: BoxDecoration(
-                            color: const Color(
-                              0xFFA9BBFF,
-                            ).withValues(alpha: 0.06),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: const Color(
-                                0xFFA9BBFF,
-                              ).withValues(alpha: 0.15),
-                              width: 1.5,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer.withValues(
+                                alpha: 0.35,
+                              ),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: colorScheme.primary.withValues(
+                                  alpha: 0.25,
+                                ),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.cloud_download_outlined,
+                              size: 56,
+                              color: colorScheme.primary,
                             ),
                           ),
-                          child: const Icon(
-                            Icons.cloud_download_outlined,
-                            size: 64,
-                            color: Color(0xFFA9BBFF),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          AppLocalizations.of(context)!.downloadsEmpty,
-                          style: TextStyle(
-                            color: onSurfaceColor,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 40),
-                          child: Text(
-                            AppLocalizations.of(context)?.downloadsEmptyDesc ??
-                                'Videos you download from the browser will appear and be managed here.',
+                          const SizedBox(height: 20),
+                          Text(
+                            downloads.isNotEmpty
+                                ? l10n.filesFilteredEmpty(
+                                    _filterType == DownloadFilter.audio
+                                        ? l10n.filesFilterAudioName
+                                        : l10n.filesFilterVideoName,
+                                  )
+                                : l10n.downloadsEmpty,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Color(0xFF717182),
-                              fontSize: 12,
-                              height: 1.4,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: colorScheme.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                          if (downloads.isEmpty) ...[
+                            const SizedBox(height: 8),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: Text(
+                                l10n.downloadsEmptyDesc,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF00B074),
-                            foregroundColor: Colors.white,
-                            shape: const StadiumBorder(),
-                            elevation: 2,
-                          ),
-                          onPressed: () {
-                            Navigator.of(
-                              context,
-                            ).pushNamedAndRemoveUntil('/', (route) => false);
-                          },
-                          icon: const Icon(Icons.public, size: 18),
-                          label: const Text(
-                            'Duyệt Web & Tải Video Ngay',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
+                          ],
+                          const SizedBox(height: 24),
+                          if (downloads.isNotEmpty)
+                            FilledButton(
+                              onPressed: () {
+                                setState(() {
+                                  _filterType = DownloadFilter.all;
+                                });
+                              },
+                              child: Text(l10n.filesShowAll),
+                            )
+                          else
+                            FilledButton.icon(
+                              onPressed: () {
+                                ref.read(tabIndexProvider.notifier).setIndex(0);
+                                if (Navigator.of(context).canPop()) {
+                                  Navigator.of(
+                                    context,
+                                  ).popUntil((route) => route.isFirst);
+                                }
+                              },
+                              icon: const Icon(Icons.public, size: 18),
+                              label: Text(l10n.guideBrowseAction),
+                            ),
+                        ],
                       ),
                     ),
                   )
                 : Builder(
                     builder: (context) {
-                      final activeDownloads = downloads
+                      final activeDownloads = filteredDownloads
                           .where(
                             (d) => d.status.value != DownloadStatus.completed,
                           )
                           .toList();
-                      final completedDownloads = downloads
+                      final completedDownloads = filteredDownloads
                           .where(
                             (d) => d.status.value == DownloadStatus.completed,
                           )
@@ -395,22 +459,18 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       final listItems = <dynamic>[];
                       if (activeDownloads.isNotEmpty) {
                         listItems.add({
-                          'title':
-                              AppLocalizations.of(context)?.downloadsActive ??
-                              'DOWNLOADING',
+                          'title': l10n.downloadsActive,
                           'count': activeDownloads.length,
+                          'isCompletedSection': false,
                         });
                         listItems.addAll(activeDownloads);
                       }
                       if (completedDownloads.isNotEmpty) {
                         if (listItems.isNotEmpty) listItems.add('DIVIDER');
                         listItems.add({
-                          'title':
-                              AppLocalizations.of(
-                                context,
-                              )?.downloadsDoneTitle ??
-                              'COMPLETED',
+                          'title': l10n.downloadsDoneTitle,
                           'count': completedDownloads.length,
+                          'isCompletedSection': true,
                         });
                         listItems.addAll(completedDownloads);
                       }
@@ -428,6 +488,8 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                             return _buildSectionHeader(
                               item['title'] as String,
                               item['count'] as int,
+                              showClearAction:
+                                  item['isCompletedSection'] == true,
                             );
                           } else if (item is DownloadTask) {
                             return _DownloadItem(task: item);
@@ -451,85 +513,102 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   }
 
   Widget _buildQuickActionCard({
-    required bool isDark,
     required IconData icon,
     required String title,
     required String sub,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF101722) : const Color(0xFFF3F4F6),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.04)
-                : Colors.black.withValues(alpha: 0.05),
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: colorScheme.surface,
+      borderRadius: BorderRadius.circular(UiRadius.card),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(UiRadius.card),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(UiRadius.card),
+            border: Border.all(color: colorScheme.outlineVariant),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: const Color(0xFFA9BBFF), size: 20),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: colorScheme.primary, size: 22),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              sub,
-              style: TextStyle(
-                color: isDark ? const Color(0xFF717182) : Colors.grey[600],
-                fontSize: 9,
+              const SizedBox(height: 4),
+              Text(
+                sub,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildSectionHeader(String label, int count) {
+  Widget _buildSectionHeader(
+    String label,
+    int count, {
+    bool showClearAction = false,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     return Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 12),
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             label,
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              color: Color(0xFF717182),
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.5,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.0,
             ),
           ),
+          const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
-              color: const Color(0xFF1B2230),
+              color: colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               '$count',
-              style: const TextStyle(
-                color: Color(0xFF717182),
-                fontSize: 9,
+              style: TextStyle(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 11,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
+          const Spacer(),
+          if (showClearAction)
+            TextButton.icon(
+              key: const ValueKey('downloads-clear-completed-button'),
+              onPressed: _clearCompletedDownloads,
+              icon: const Icon(Icons.clear_all, size: 16),
+              label: Text(l10n.downloadsClearCompletedAction),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(48, 40),
+              ),
+            ),
         ],
       ),
     );

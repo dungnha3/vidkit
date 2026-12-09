@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +26,7 @@ import 'package:video_downloader_app/widgets/feature_guide_dialog.dart';
 import 'package:video_downloader_app/widgets/feature_guides_data.dart';
 import 'package:video_downloader_app/services/default_browser_service.dart';
 import 'package:video_downloader_app/services/download_file_store.dart';
+import 'package:video_downloader_app/services/review_service.dart';
 import 'package:video_downloader_app/services/browser_cache_service.dart';
 import 'package:video_downloader_app/services/browser_cookie_service.dart';
 import 'package:video_downloader_app/services/battery_optimization_service.dart';
@@ -60,20 +62,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _loadAppVersion() async {
-    final packageInfo = await PackageInfo.fromPlatform();
-    setState(() {
-      _appVersion = '${packageInfo.version} (${packageInfo.buildNumber})';
-    });
+    try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      setState(() {
+        _appVersion = '${packageInfo.version} (${packageInfo.buildNumber})';
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadSaveLocation() async {
-    final directories = await downloadFileStore.directories();
-    if (!mounted) return;
-    setState(() {
-      _saveLocation = directories
-          .map((directory) => directory.path)
-          .join(' • ');
-    });
+    try {
+      final directories = await downloadFileStore.directories();
+      if (!mounted) return;
+      setState(() {
+        _saveLocation = directories
+            .map((directory) => directory.path)
+            .join(' • ');
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saveLocation = '');
+    }
   }
 
   Future<void> _loadAdPrivacyOptionsAvailability() async {
@@ -115,7 +125,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _clearCache() async {
     final l10n = AppLocalizations.of(context)!;
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => PopScope(
@@ -426,7 +436,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: _settingsLanguageName(l10n, ref.watch(localeProvider)),
             trailing: null,
             onTap: () {
-              showModalBottomSheet(
+              showModalBottomSheet<void>(
                 context: context,
                 isScrollControlled: true,
                 backgroundColor: Colors.transparent,
@@ -486,7 +496,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           _buildSettingTile(
             icon: Icons.public,
-            iconColor: const Color(0xFF00B074),
+            iconColor: VidKitColors.success,
             title: FeatureGuidesData.browseDownloadGuide(l10n).title,
             subtitle: FeatureGuidesData.browseDownloadGuide(l10n).subtitle,
             trailing: null,
@@ -499,7 +509,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           _buildSettingTile(
             icon: Icons.lock_outline,
-            iconColor: const Color(0xFF3B82F6),
+            iconColor: colors.primary,
             title: FeatureGuidesData.vaultGuide(l10n).title,
             subtitle: FeatureGuidesData.vaultGuide(l10n).subtitle,
             trailing: null,
@@ -512,7 +522,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           _buildSettingTile(
             icon: Icons.music_note,
-            iconColor: const Color(0xFFEC4899),
+            iconColor: colors.tertiary,
             title: FeatureGuidesData.audioGuide(l10n).title,
             subtitle: FeatureGuidesData.audioGuide(l10n).subtitle,
             trailing: null,
@@ -525,7 +535,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           _buildSettingTile(
             icon: Icons.content_paste_go,
-            iconColor: const Color(0xFF8B5CF6),
+            iconColor: colors.primary,
             title: FeatureGuidesData.pasteLinkGuide(l10n).title,
             subtitle: FeatureGuidesData.pasteLinkGuide(l10n).subtitle,
             trailing: null,
@@ -538,7 +548,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           _buildSettingTile(
             icon: Icons.chat_bubble_outline,
-            iconColor: const Color(0xFF10B981),
+            iconColor: VidKitColors.success,
             title: l10n.settingsFeedbackTitle,
             subtitle: l10n.settingsFeedbackSubtitle,
             trailing: null,
@@ -642,18 +652,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             trailing: null,
             onTap: () async {
               final selectedPath = await FilePicker.platform.getDirectoryPath();
-              if (selectedPath != null) {
-                await SettingsService.setCustomDownloadDir(selectedPath);
-                await _loadSaveLocation();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        l10n.settingsSaveLocationChanged(selectedPath),
-                      ),
-                    ),
-                  );
+              if (selectedPath == null || selectedPath.trim().isEmpty) return;
+              final probe = File(
+                '$selectedPath${Platform.pathSeparator}.vidkit_write_probe_${DateTime.now().microsecondsSinceEpoch}',
+              );
+              var writable = false;
+              try {
+                final dir = Directory(selectedPath);
+                if (!await dir.exists()) {
+                  await dir.create(recursive: true);
                 }
+                await probe.writeAsBytes(const [0], flush: true);
+                await probe.delete();
+                writable = true;
+              } catch (_) {
+                try {
+                  if (await probe.exists()) await probe.delete();
+                } catch (_) {}
+              }
+              if (!context.mounted) return;
+              if (!writable) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.operationFailed)),
+                );
+                return;
+              }
+              await SettingsService.setCustomDownloadDir(selectedPath);
+              await _loadSaveLocation();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      l10n.settingsSaveLocationChanged(selectedPath),
+                    ),
+                  ),
+                );
               }
             },
           ),
@@ -724,7 +757,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           _buildSettingTile(
             icon: Icons.clear_all_rounded,
-            iconColor: const Color(0xFFFF3B30),
+            iconColor: colors.error,
             title: l10n.settingsClearCompletedTitle,
             subtitle: l10n.settingsClearCompletedSubtitle,
             trailing: _isClearingCompletedDownloads
@@ -803,6 +836,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             trailing: null,
             onTap: () =>
                 LegalComplianceService.instance.showPrivacyPolicy(context),
+          ),
+          _buildSettingTile(
+            icon: Icons.star_outline_rounded,
+            iconColor: VidKitColors.pro,
+            title: l10n.settingsRateAppTitle,
+            subtitle: l10n.settingsRateAppSubtitle,
+            trailing: null,
+            onTap: ReviewService.openStoreListing,
           ),
 
           const SizedBox(height: 32),

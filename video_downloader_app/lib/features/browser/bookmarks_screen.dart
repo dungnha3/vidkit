@@ -264,7 +264,7 @@ class _BookmarkMoveSheetState extends State<BookmarkMoveSheet> {
   }
 }
 
-class BookmarksScreenView extends StatelessWidget {
+class BookmarksScreenView extends StatefulWidget {
   const BookmarksScreenView({
     required this.bookmarks,
     required this.currentFolderId,
@@ -273,6 +273,7 @@ class BookmarksScreenView extends StatelessWidget {
     required this.onCreateFolder,
     required this.onOpenItem,
     required this.onShowItemActions,
+    this.onBrowse,
     super.key,
   });
 
@@ -283,24 +284,41 @@ class BookmarksScreenView extends StatelessWidget {
   final VoidCallback onCreateFolder;
   final ValueChanged<BookmarkItem> onOpenItem;
   final ValueChanged<BookmarkItem> onShowItemActions;
+  final VoidCallback? onBrowse;
+
+  @override
+  State<BookmarksScreenView> createState() => _BookmarksScreenViewState();
+}
+
+class _BookmarksScreenViewState extends State<BookmarksScreenView> {
+  bool _showSearch = false;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colors = Theme.of(context).colorScheme;
+    final query = _searchQuery.trim().toLowerCase();
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        leading: isNestedFolder
+        leading: widget.isNestedFolder
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
                 tooltip: l10n.browserBackAction,
-                onPressed: onBackFolder,
+                onPressed: widget.onBackFolder,
               )
             : null,
         title: Text(
-          isNestedFolder
+          widget.isNestedFolder
               ? l10n.browserBookmarksNestedTitle
               : l10n.browserBookmarks,
           style: Theme.of(
@@ -308,6 +326,20 @@ class BookmarksScreenView extends StatelessWidget {
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
         actions: [
+          IconButton(
+            key: const ValueKey('bookmarks-search-toggle'),
+            icon: Icon(_showSearch ? Icons.search_off : Icons.search),
+            tooltip: l10n.filesSearchAction,
+            onPressed: () {
+              setState(() {
+                _showSearch = !_showSearch;
+                if (!_showSearch) {
+                  _searchController.clear();
+                  _searchQuery = '';
+                }
+              });
+            },
+          ),
           Semantics(
             button: true,
             label: l10n.browserCreateFolderAction,
@@ -315,12 +347,12 @@ class BookmarksScreenView extends StatelessWidget {
             child: IconButton(
               icon: const Icon(Icons.create_new_folder_outlined),
               tooltip: l10n.browserCreateFolderAction,
-              onPressed: onCreateFolder,
+              onPressed: widget.onCreateFolder,
             ),
           ),
         ],
       ),
-      body: bookmarks.when(
+      body: widget.bookmarks.when(
         loading: () => Center(
           child: Semantics(
             label: l10n.browserBookmarksLoading,
@@ -339,8 +371,15 @@ class BookmarksScreenView extends StatelessWidget {
         ),
         data: (allItems) {
           final currentItems =
-              allItems
-                  .where((item) => item.parentId == currentFolderId)
+              (query.isNotEmpty
+                      ? allItems.where(
+                          (item) =>
+                              item.title.toLowerCase().contains(query) ||
+                              item.url.toLowerCase().contains(query),
+                        )
+                      : allItems.where(
+                          (item) => item.parentId == widget.currentFolderId,
+                        ))
                   .toList()
                 ..sort((a, b) {
                   if (a.isFolder && !b.isFolder) return -1;
@@ -348,44 +387,131 @@ class BookmarksScreenView extends StatelessWidget {
                   return a.title.compareTo(b.title);
                 });
 
-          if (currentItems.isEmpty) {
+          if (currentItems.isEmpty && !_showSearch && query.isEmpty) {
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
                 UiSpacing.content,
-                96,
+                72,
                 UiSpacing.content,
                 UiSpacing.section,
               ),
               child: Center(
-                child: Text(
-                  l10n.browserBookmarksEmpty,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.bookmarks_outlined,
+                      size: 56,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: UiSpacing.standard),
+                    Text(
+                      l10n.browserBookmarksEmpty,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    if (widget.onBrowse != null) ...[
+                      const SizedBox(height: UiSpacing.standard),
+                      FilledButton.icon(
+                        key: const ValueKey('bookmarks-empty-browse'),
+                        onPressed: widget.onBrowse,
+                        icon: const Icon(Icons.public),
+                        label: Text(l10n.guideBrowseAction),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(
-              UiSpacing.content,
-              UiSpacing.content,
-              UiSpacing.content,
-              UiSpacing.section,
-            ),
-            itemCount: currentItems.length,
-            separatorBuilder: (_, _) =>
-                const SizedBox(height: UiSpacing.compact),
-            itemBuilder: (context, index) {
-              final item = currentItems[index];
-              return _BookmarkListCard(
-                item: item,
-                onOpen: () => onOpenItem(item),
-                onShowActions: () => onShowItemActions(item),
+          Widget listBody() {
+            if (currentItems.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(UiSpacing.section),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.bookmarks_outlined,
+                        size: 56,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: UiSpacing.standard),
+                      Text(
+                        query.isNotEmpty
+                            ? l10n.browserBookmarksNoMatches
+                            : l10n.browserBookmarksEmpty,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               );
-            },
+            }
+            return ListView.separated(
+              padding: const EdgeInsets.fromLTRB(
+                UiSpacing.content,
+                UiSpacing.content,
+                UiSpacing.content,
+                UiSpacing.section,
+              ),
+              itemCount: currentItems.length,
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: UiSpacing.compact),
+              itemBuilder: (context, index) {
+                final item = currentItems[index];
+                return _BookmarkListCard(
+                  item: item,
+                  onOpen: () => widget.onOpenItem(item),
+                  onShowActions: () => widget.onShowItemActions(item),
+                );
+              },
+            );
+          }
+
+          if (!_showSearch) return listBody();
+
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  UiSpacing.content,
+                  UiSpacing.compact,
+                  UiSpacing.content,
+                  0,
+                ),
+                child: TextField(
+                  key: const ValueKey('bookmarks-search-field'),
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  decoration: InputDecoration(
+                    hintText: l10n.browserBookmarksSearchHint,
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _searchQuery.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).deleteButtonTooltip,
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                            icon: const Icon(Icons.clear),
+                          ),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              Expanded(child: listBody()),
+            ],
           );
         },
       ),
@@ -1042,7 +1168,7 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
           }
           if (!dialogContext.mounted) return;
           Navigator.pop(dialogContext);
-          if (!context.mounted) return;
+          if (!mounted) return;
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text(l10n.browserDeleted)));
@@ -1126,7 +1252,7 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
                   .updateBookmark(movedItem);
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
-              if (!context.mounted) return;
+              if (!mounted) return;
               ScaffoldMessenger.of(
                 context,
               ).showSnackBar(SnackBar(content: Text(l10n.browserMoved)));
@@ -1149,6 +1275,10 @@ class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
       onBackFolder: _goBackFolder,
       onCreateFolder: _showCreateFolderDialog,
       onShowItemActions: (item) => _showBookmarkActionSheet(item, allItems),
+      onBrowse: () {
+        ref.read(tabIndexProvider.notifier).setIndex(0);
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      },
       onOpenItem: (item) {
         if (item.isFolder) {
           _enterFolder(item.id);

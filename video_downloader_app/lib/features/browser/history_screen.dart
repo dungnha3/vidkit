@@ -198,17 +198,38 @@ class HistoryScreen extends ConsumerWidget {
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
                 UiSpacing.content,
-                96,
+                72,
                 UiSpacing.content,
                 UiSpacing.section,
               ),
               child: Center(
-                child: Text(
-                  l10n.browserHistoryEmpty,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.history_rounded,
+                      size: 56,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: UiSpacing.standard),
+                    Text(
+                      l10n.browserHistoryEmpty,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: UiSpacing.standard),
+                    FilledButton.icon(
+                      key: const ValueKey('history-empty-browse'),
+                      onPressed: () {
+                        ref.read(tabIndexProvider.notifier).setIndex(0);
+                        Navigator.of(context).popUntil((route) => route.isFirst);
+                      },
+                      icon: const Icon(Icons.public),
+                      label: Text(l10n.guideBrowseAction),
+                    ),
+                  ],
                 ),
               ),
             );

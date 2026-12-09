@@ -62,7 +62,6 @@ class _ControlledDao extends DownloadDao {
     String status, {
     String? errorMessage,
     String? filePath,
-    String? nativeTaskId,
   }) async {
     updatedStatuses.add(status);
     updatedFilePaths.add(filePath);
@@ -201,7 +200,7 @@ void main() {
       loadExternalDirectory: () async => null,
       loadDocumentsDirectory: () async => Directory(tempDir.path),
       loadPublicDirectory: (_) async => Directory(tempDir.path),
-      publishPublicFile: (file, _) async => file,
+      publishPublicFile: (File file, _) async => file,
     );
   });
 
@@ -476,7 +475,7 @@ void main() {
       loadExternalDirectory: () async => null,
       loadDocumentsDirectory: () async => Directory(tempDir.path),
       loadPublicDirectory: (_) async => Directory(tempDir.path),
-      publishPublicFile: (file, _) async => file,
+      publishPublicFile: (File file, _) async => file,
       inspectPublication: (_) async => DownloadPublicationProbe(
         DownloadPublicationState.published,
         path: published.path,
@@ -548,7 +547,7 @@ void main() {
       loadExternalDirectory: () async => null,
       loadDocumentsDirectory: () async => Directory(tempDir.path),
       loadPublicDirectory: (_) async => Directory(tempDir.path),
-      publishPublicFile: (file, _) async => file,
+      publishPublicFile: (File file, _) async => file,
       inspectPublication: (_) async => DownloadPublicationProbe(
         DownloadPublicationState.published,
         path: published.path,

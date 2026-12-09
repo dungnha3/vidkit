@@ -173,4 +173,165 @@ void main() {
       });
     });
   });
+
+  group('AdBlockManager \$third-party, \$popup & exception options', () {
+    late AdBlockManager manager;
+
+    setUp(() {
+      manager = AdBlockManager()..resetForTesting();
+    });
+
+    tearDown(() {
+      manager.resetForTesting();
+    });
+
+    test('blocks \$third-party domains on cross-site pages and allows same-site', () {
+      manager.loadRulesForTesting(r'''
+||tracker-ads.net^$third-party
+||cdn-stream.example.com.vn^$third-party
+''');
+
+      expect(
+        manager.shouldBlockRequest(
+          'https://sub.tracker-ads.net/banner.js',
+          pageHost: 'movie-site.com',
+        ),
+        isTrue,
+      );
+      expect(
+        manager.shouldBlockRequest(
+          'https://cdn.tracker-ads.net/banner.js',
+          pageHost: 'www.tracker-ads.net',
+        ),
+        isFalse,
+      );
+      expect(
+        manager.shouldBlockRequest(
+          'https://media.cdn-stream.example.com.vn/segment.m3u8',
+          pageHost: 'www.example.com.vn',
+        ),
+        isFalse,
+      );
+      expect(
+        manager.shouldBlockRequest(
+          'https://sub.tracker-ads.net/banner.js',
+        ),
+        isFalse,
+      );
+    });
+
+    test('blocks \$~third-party / \$1p rules only on first-party context', () {
+      manager.loadRulesForTesting(r'''
+||local-promo.example^$~third-party
+''');
+
+      expect(
+        manager.shouldBlockRequest(
+          'https://img.local-promo.example/hero.jpg',
+          pageHost: 'local-promo.example',
+        ),
+        isTrue,
+      );
+      expect(
+        manager.shouldBlockRequest(
+          'https://img.local-promo.example/hero.jpg',
+          pageHost: 'other-site.org',
+        ),
+        isFalse,
+      );
+    });
+
+    test('blocks \$popup on popups and third-party redirects without blocking subresources or direct load', () {
+      manager.loadRulesForTesting(r'''
+||popcash.net^$popup
+||popunder.example^$popup,third-party
+''');
+
+      expect(
+        manager.shouldBlockRequest(
+          'https://popcash.net/script.js',
+          pageHost: 'movie-site.com',
+        ),
+        isFalse,
+      );
+      expect(
+        manager.shouldBlockNavigation(
+          'https://popcash.net/landing',
+          pageHost: '',
+          isPopup: false,
+        ),
+        isFalse,
+      );
+      expect(
+        manager.shouldBlockNavigation(
+          'https://popcash.net/landing',
+          pageHost: 'movie-site.com',
+          isPopup: true,
+        ),
+        isTrue,
+      );
+      expect(
+        manager.shouldBlockNavigation(
+          'https://popcash.net/landing',
+          pageHost: 'movie-site.com',
+          isPopup: false,
+        ),
+        isTrue,
+      );
+      expect(
+        manager.shouldBlockNavigation(
+          'https://popunder.example/go',
+          pageHost: 'popunder.example',
+          isPopup: true,
+        ),
+        isFalse,
+      );
+      expect(
+        manager.shouldBlockNavigation(
+          'https://popunder.example/go',
+          pageHost: 'stream.org',
+          isPopup: true,
+        ),
+        isTrue,
+      );
+    });
+
+    test('honors optioned exceptions over block rules and skips unsupported resource-type filters', () {
+      manager.loadRulesForTesting(r'''
+||partner-ad.net^$third-party
+@@||safe.partner-ad.net^$third-party
+||video-cdn.net^$image,third-party
+||site-specific.net^$third-party,domain=onlyhere.com
+''');
+
+      expect(
+        manager.shouldBlockRequest(
+          'https://ad.partner-ad.net/a.js',
+          pageHost: 'news.org',
+        ),
+        isTrue,
+      );
+      expect(
+        manager.shouldBlockRequest(
+          'https://safe.partner-ad.net/widget.js',
+          pageHost: 'news.org',
+        ),
+        isFalse,
+      );
+      expect(
+        manager.shouldBlockRequest(
+          'https://video-cdn.net/stream.mp4',
+          pageHost: 'news.org',
+        ),
+        isFalse,
+      );
+      expect(
+        manager.shouldBlockRequest(
+          'https://site-specific.net/ad.js',
+          pageHost: 'elsewhere.org',
+        ),
+        isFalse,
+      );
+    });
+  });
 }
