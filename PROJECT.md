@@ -426,19 +426,6 @@ normalization warnings). PBUX-078 remains `NEEDS_MANUAL_VERIFICATION` for a
 delayed real-WebView scan while changing page/tab or leaving Browser; Android
 MediaStore image/audio/video publication remains device/manual evidence.
 
-### Remaining implementation plan index
-
-Planning is complete for the remaining audited milestones. Execute these plans
-sequentially; their creation does not change any finding status:
-
-- [`PBUX-FLOW-012`](docs/superpowers/plans/2026-09-06-pbux-flow-012.md)
-- [`PBUX-FLOW-013`](docs/superpowers/plans/2026-09-06-pbux-flow-013.md)
-- [`PBUX-FLOW-014`](docs/superpowers/plans/2026-09-06-pbux-flow-014.md)
-- [`PBUX-FLOW-015`](docs/superpowers/plans/2026-09-06-pbux-flow-015.md)
-- [`PBUX-FLOW-016`](docs/superpowers/plans/2026-09-06-pbux-flow-016.md)
-- [`PBUX-FLOW-017`](docs/superpowers/plans/2026-09-06-pbux-flow-017.md)
-- [`PBUX-FLOW-018`](docs/superpowers/plans/2026-09-06-pbux-flow-018.md)
-
 ### PBUX-016 corrective review result
 
 - Classification: `FIXED` after focused corrective implementation.
@@ -559,8 +546,6 @@ RevenueCat consoles, and physical-device QA). Before cutting an Android release:
 - Full pre-compaction audit, original problems, historical line evidence,
   implementation reports, reopen reasons and focused reviews:
   [`docs/audits/PBUX_AUDIT_HISTORY.md`](docs/audits/PBUX_AUDIT_HISTORY.md).
-- Documentation structure decision:
-  [`docs/archive/superpowers/specs/2026-09-05-project-source-of-truth-compaction-design.md`](docs/archive/superpowers/specs/2026-09-05-project-source-of-truth-compaction-design.md).
 - Older project snapshot: [`docs/archive/PROJECT_STATUS.md`](docs/archive/PROJECT_STATUS.md).
 
 Maintenance rules:

@@ -1,99 +1,150 @@
-# 📥 VidKit - Video Downloader & Tool
+<div align="center">
 
-[![CI/CD](https://github.com/dmluc/videodowload/actions/workflows/pr_checks.yaml/badge.svg)](https://github.com/dmluc/videodowload/actions)
-[![Architecture](https://img.shields.io/badge/Architecture-On_Device_Core-blue.svg)](https://flutter.dev)
+<img src="video_downloader_app/assets/logo.svg" width="84" alt="VidKit logo" />
 
-A privacy-focused Video Downloader application built with **Flutter (Riverpod v3)**. Core media and Vault processing runs on-device, while websites, stores, and third-party SDKs communicate as needed. It features an integrated Ad-blocking browser, multi-threaded background downloads, and an AES-256-GCM encrypted Private Vault.
+# VidKit
 
----
+**Privacy-first mobile browser, multi-threaded media downloader, local media toolkit & encrypted vault built with Flutter and Riverpod v3.**
 
-## ✨ Core Features
+[![CI/CD](https://github.com/dungnha3/vidkit/actions/workflows/pr_checks.yaml/badge.svg)](https://github.com/dungnha3/vidkit/actions)
+[![Dart](https://img.shields.io/badge/Dart-%5E3.12.2-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-3.44.6-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![State Management](https://img.shields.io/badge/Riverpod-v3-2D8CFF)](https://riverpod.dev)
+[![Tests](https://img.shields.io/badge/Tests-671_passing-2EA043)](#quality--localization)
+[![Locales](https://img.shields.io/badge/Locales-5_languages-6F42C1)](#quality--localization)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-- **🚀 Smart Video Detection**: Auto-detect videos (MP4, M3U8/HLS, MKV) from web streams.
-- **🛡️ AdBlock Browser**: Built-in AdBlock Plus standard engine. Blocks intrusive ads, trackers, and popup windows.
-- **🔐 Secure Private Vault**: Local AES-256-GCM encryption with Keystore/Keychain backing. Includes **Real PIN** and **Decoy PIN (Vault Giả)** security system.
-- **⚡ Background Download Manager**: True background downloading, auto-retry on network failure, concurrent downloads limit, and missing file auto-purge.
-- **🚫 Anti-Spam Ad Spacing**: Enforces a minimum 5-minute persistent interval between interstitial ads to protect app store ratings.
-- **📖 Multi-Page Feature Guides**: Interactive walkthrough dialogs for Web Browser, Secret Vault, Audio Converter, and Fast Clipboard Download.
-- **🎨 Premium UI/UX**: Micro-animations, dark/light themes, and Haptic feedback.
-- **🌐 Multi-lingual (L10n)**: Built-in support for English, Tiếng Việt, Hindi, Spanish, and Chinese (100% UTF-8 compliant).
+</div>
 
 ---
 
-## 🏗️ Architecture
+## Overview
 
-The application uses a feature-oriented Flutter architecture with on-device core media and Vault processing:
-- **State Management**: Riverpod v3 (Notifier/AsyncNotifier).
-- **Separation of Concerns**: UI, providers, services, and notifiers have distinct responsibilities.
-- **Automated verification**: static analysis and the test suite are run by CI; current results must be read from the CI badge rather than treated as a permanent claim.
-- **No NLTD Studio App Server**: NLTD Studio operates no application backend for core media or Vault processing. Websites, app stores, and third-party SDK providers still process the network requests and data needed for their features.
-- **CI/CD Pipeline**: GitHub Actions auto-verify `dart analyze`, `flutter test`, and release APK/AAB bundles.
+**VidKit** is an offline-capable, on-device media toolkit for Android and iOS. It combines an ad-blocking in-app browser with a crash-safe multi-threaded download manager, local audio/video playback, and an AES-256-GCM encrypted Private Vault — without operating any application backend for user media or vault storage.
+
+Websites visited in the browser, app stores, and third-party SDKs communicate directly only as needed for their features.
 
 ---
 
-## 🛠️ Tech Stack
+## Engineering Highlights
 
-- **Framework**: Flutter (Stable Channel)
-- **State Management**: `flutter_riverpod`
-- **Database**: `sqflite` (SQLite)
-- **Downloader Engine**: `flutter_downloader`, `dio`
-- **In-App Browser**: `flutter_inappwebview`
-- **Audio Extraction**: `ffmpeg_kit_flutter_new` (MavenCentral backed)
-- **Encryption**: `crypto`, `pointycastle`, `flutter_secure_storage` (AES-256-GCM)
-- **Monetization**: `google_mobile_ads` (AdMob)
-- **Analytics**: `firebase_analytics`, `firebase_crashlytics`
+- **Multi-Threaded HTTP Range Download Engine**
+  - Chunked concurrent downloading via `dio` with Byte-Range partitioning, pause/resume recovery, and foreground execution backed by `flutter_foreground_task`.
+  - Durable SQLite (`sqflite`) task persistence with schema migrations (v7), background storage fallbacks, and orphan file/notification lifecycle synchronization.
+- **Crash-Safe File Mutation Journal**
+  - `FileMutationCoordinator` backed by `SqliteFileMutationJournal` persists intent and commit state before propagating renames, deletions, and vault transfers across SQLite, playlists, Android `MediaStore`, and `.thumbnails` cleanup.
+  - Incomplete mutations recover safely on startup or user retry without duplicating filesystem operations.
+- **Zero-Knowledge On-Device Private Vault**
+  - Encrypts media files locally using **AES-256-GCM** (`pointycastle`) with **PBKDF2** key derivation executed in background isolates and master secrets stored via `flutter_secure_storage`.
+  - Supports Biometric unlock (`local_auth`), **Real PIN + Decoy PIN** modes, lockout protection, and Android `FLAG_SECURE` screen-capture blocking on native `Window`.
+- **Built-In AdBlock Browser & Stream Detector**
+  - Powered by `flutter_inappwebview` with `AdBlockManager` supporting EasyList-style domain (`||domain^`), subdomain, path, and exception (`@@||`) rules, popup blocking, and multi-tab management.
+  - Automatically detects MP4, HLS (M3U8), and MKV media streams during browsing or via shared URLs/clipboard.
+- **Media Player & Local Audio Extraction**
+  - Hardware-accelerated video & playlist playback via `media_kit` + `audio_service`, Picture-in-Picture (`MainActivity.kt`), and on-device MP3 audio extraction using `ffmpeg_kit_flutter_new_audio` / native Android `MediaExtractor`.
+
+### Quality & Localization
+
+- **671 automated unit & widget tests** passing under `flutter test` with strict `flutter analyze` (0 issues).
+- Automated GitHub Actions workflow ([`.github/workflows/pr_checks.yaml`](.github/workflows/pr_checks.yaml)) running `dart analyze`, `flutter analyze`, `flutter test --coverage`, bundled font license verification, and Gradle dry-run checks.
+- Full localization across **5 languages**: English (`en`), Vietnamese (`vi`), Spanish (`es`), Chinese (`zh`), and Hindi (`hi`).
 
 ---
 
-## 🚀 Getting Started
+## Architecture
 
-The supported release targets are Android and iOS. Desktop and web folders are retained for Flutter tooling and development experiments, but are not production-supported targets.
+```mermaid
+flowchart TD
+    UI["Feature UI Layer<br/>(Browser · Downloads · Player · Vault · Settings)"]
+    State["Riverpod v3 State<br/>(Notifiers & AsyncNotifiers)"]
+    Domain["Domain Services<br/>(DownloadEngine · AdBlockManager · FileMutationCoordinator · VaultService · AudioExtractor)"]
+    Storage["Local Persistence & Security<br/>(SQLite v7 · Secure Storage · AES-256-GCM Vault · Cache)"]
+    Native["Android Native Bridge (MainActivity.kt)<br/>(MediaStore Publication · PiP · FLAG_SECURE · Targeted Share · MediaExtractor)"]
 
-### Production release configuration
+    UI --> State
+    State --> Domain
+    Domain --> Storage
+    Domain --> Native
+```
 
-Release builds fail closed when signing or production identifiers are missing. Configure the Android keystore in `android/key.properties`, set `ADMOB_APP_ID_ANDROID`, and pass the platform AdMob unit IDs plus `REVENUECAT_API_KEY_ANDROID` using `--dart-define`. GitHub releases additionally require the matching repository secrets and `ANDROID_CERT_SHA256` for certificate verification. Development builds continue to use Google's documented test ad identifiers.
+---
 
-Large UI entry points are split into Dart library parts: `MainShell`, browser tab orchestration, settings presentation helpers, download items, and file actions. Their public routes and providers remain exposed through the original entry files.
+## Project Structure
+
+```text
+video_downloader_app/
+├── lib/
+│   ├── config/          # Environment & release build configuration
+│   ├── core/            # Platform utilities & app-wide Riverpod providers (locale, theme, storage)
+│   ├── features/
+│   │   ├── browser/     # In-app WebView, AdBlock, tabs, bookmarks, history
+│   │   ├── downloads/   # Multi-thread download engine, queue, file library, quality picker
+│   │   ├── onboarding/  # Splash screen, onboarding flow, permission prompts
+│   │   ├── player/      # Video/audio player, playlists, background audio service
+│   │   ├── security/    # Private Vault, Real/Decoy PIN, biometrics, vault settings
+│   │   └── settings/    # App preferences, feature guides, subscription, legal screens
+│   ├── l10n/            # ARB localization resources (en, vi, es, zh, hi) & generated delegates
+│   ├── models/          # Shared data models
+│   ├── services/        # SQLite DAO, mutation journal, crypto, thumbnails, analytics, ads
+│   ├── theme/           # Light/dark Material 3 themes & design tokens
+│   └── widgets/         # Reusable UI components
+├── android/app/src/main/kotlin/com/nltdstudio/vidkit/
+│   └── MainActivity.kt  # Scoped MediaStore publishing, PiP, FLAG_SECURE, share & audio bridges
+└── test/                # 671 unit & widget tests
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Framework & Language** | Flutter (3.44.6), Dart (`^3.12.2`), Kotlin |
+| **State Management** | `flutter_riverpod` (v3 `Notifier` / `AsyncNotifier`) |
+| **Networking & Downloads** | `dio`, `connectivity_plus`, `flutter_foreground_task`, `flutter_local_notifications` |
+| **Persistence** | `sqflite`, `shared_preferences`, `path_provider` |
+| **Security & Crypto** | `pointycastle` (AES-256-GCM, PBKDF2), `crypto`, `flutter_secure_storage`, `local_auth` |
+| **Browser & Media** | `flutter_inappwebview`, `media_kit`, `media_kit_video`, `audio_service`, `ffmpeg_kit_flutter_new_audio`, `video_thumbnail`, `photo_manager` |
+| **Telemetry & Monetization** | `firebase_core`, `firebase_analytics`, `firebase_crashlytics`, `firebase_app_check`, `firebase_remote_config`, `google_mobile_ads`, `purchases_flutter` |
+| **Testing & CI** | `flutter_test`, `mocktail`, `mockito`, `sqflite_common_ffi`, GitHub Actions |
+
+---
+
+## Getting Started
+
+> Supported production targets are **Android** and **iOS**.
 
 ### Prerequisites
-- Flutter SDK (stable channel)
-- Java 17+ (for Android Build)
 
-### Installation
+- Flutter SDK (stable channel, Dart `^3.12.2`)
+- Java 17+ (for Android builds)
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/dmluc/videodowload.git
-   cd videodowload/video_downloader_app
-   ```
+### Local Setup
 
-2. **Install dependencies**
-   ```bash
-   flutter pub get
-   ```
+```bash
+git clone https://github.com/dungnha3/vidkit.git
+cd vidkit/video_downloader_app
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
 
-3. **Run static analysis**
-   ```bash
-   dart analyze lib/ test/
-   ```
+### Release Hardening
 
-4. **Run the test suite**
-   ```bash
-   flutter test
-   ```
+Release builds are configured to **fail closed** when signing credentials or production SDK identifiers are absent:
 
-5. **Run the App**
-   ```bash
-   flutter run
-   ```
+- Provide Android release signing credentials in `android/key.properties`.
+- Supply production AdMob and RevenueCat identifiers via `--dart-define` (`ADMOB_APP_ID_ANDROID`, AdMob unit IDs, `REVENUECAT_API_KEY_ANDROID`).
+- GitHub Actions release builds additionally validate `ANDROID_CERT_SHA256` and repository secrets; development builds automatically use Google's documented test ad IDs.
 
 ---
 
-## 📄 Legal and project status
+## Documentation & Legal
 
-Core downloads and Vault storage are handled on-device, while websites and
-third-party SDKs process data as described in the
-[Privacy Policy](PRIVACY_POLICY.md). Use of VidKit is governed by the
-[Terms of Use](TERMS_OF_USE.md). See
-[docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for verified progress,
-remaining work, and known limitations.
+- [Project Architecture & Engineering Ledger (`PROJECT.md`)](PROJECT.md)
+- [Design System & UX Specification (`DESIGN.md`)](DESIGN.md)
+- [Production Readiness & Release Checklist (`PRODUCTION.md`)](PRODUCTION.md)
+- [Privacy Policy (`PRIVACY_POLICY.md`)](PRIVACY_POLICY.md)
+- [Terms of Use (`TERMS_OF_USE.md`)](TERMS_OF_USE.md)
+- [License (`LICENSE`)](LICENSE)

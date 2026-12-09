@@ -1,5 +1,6 @@
 # ===# IDE & Local Tools Runtime Files
 .gemini/
+.agents/
 node_modules/
 *.adblocker_enabled
 .adblocker_enabled
