@@ -1102,5 +1102,41 @@
     }
   },
   "guideMockupBrowserTitle": "VidKit 浏览器",
-  "guideMockupVideoSites": "视频网站"
+  "guideMockupVideoSites": "视频网站",
+  "shieldsPanelTitle": "VidKit 防护盾",
+  "shieldsGlobalSubtitle": "全局浏览器防护",
+  "shieldsStatusUp": "防护已开启",
+  "shieldsStatusDown": "防护已关闭",
+  "shieldsBlockedThisPage": "本页已拦截",
+  "shieldsBlockedTotal": "累计拦截",
+  "shieldsProtectionLevelLabel": "拦截模式",
+  "shieldsLevelStandard": "标准",
+  "shieldsLevelStandardDesc": "拦截常见广告、跟踪器和弹窗，同时保持大多数网站正常显示。",
+  "shieldsLevelAggressive": "强力",
+  "shieldsLevelAggressiveDesc": "增强第三方分析脚本拦截，并自动恢复反广告拦截导致的页面锁定滚动。",
+  "shieldsPopupsTitle": "拦截弹窗",
+  "shieldsPopupsDesc": "阻止此网站打开不需要的弹出窗口",
+  "shieldsTrackingParamsTitle": "清理跟踪参数",
+  "shieldsTrackingParamsDesc": "在加载前移除链接中的 utm_*、fbclid 和 gclid 参数",
+  "shieldsFingerprintTitle": "防指纹追踪与 GPC",
+  "shieldsFingerprintDesc": "发送 Global Privacy Control 信号并模糊画布与硬件指纹",
+  "shieldsFilterListsStatus": "{domains} 个域名 · {cosmetics} 条页面规则",
+  "@shieldsFilterListsStatus": {
+    "placeholders": {
+      "domains": {
+        "type": "int"
+      },
+      "cosmetics": {
+        "type": "int"
+      }
+    }
+  },
+  "shieldsUpdateFiltersAction": "更新过滤规则",
+  "shieldsUpdateFiltersSuccess": "过滤规则已更新",
+  "shieldsUpdateFiltersFailed": "无法更新过滤规则",
+  "filesFilterImage": "图片",
+  "filesFilterImageName": "图片",
+  "downloadsOpenLibraryAction": "打开媒体库",
+  "settingsSaveLocationResetTooltip": "恢复默认文件夹",
+  "settingsSaveLocationResetSuccess": "已恢复默认保存位置"
 }

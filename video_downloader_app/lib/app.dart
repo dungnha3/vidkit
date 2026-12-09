@@ -31,6 +31,7 @@ import 'package:video_downloader_app/features/settings/settings_screen.dart';
 import 'package:video_downloader_app/features/settings/subscription_screen.dart';
 import 'package:video_downloader_app/services/clipboard_service.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
+import 'package:video_downloader_app/services/legal_compliance_service.dart';
 import 'package:video_downloader_app/services/vault_service.dart';
 import 'package:video_downloader_app/services/social_features_service.dart';
 import 'package:video_downloader_app/services/download_file_store.dart';
@@ -109,10 +110,21 @@ Route<dynamic>? onGenerateAppRoute(RouteSettings settings) {
         builder: (context) => const HelpScreen(),
       );
     case '/paste-download':
-      final sharedUrl = settings.arguments as String?;
+      String? sharedUrl;
+      var preferAudio = false;
+      final args = settings.arguments;
+      if (args is String) {
+        sharedUrl = args;
+      } else if (args is Map) {
+        sharedUrl = args['url'] as String?;
+        preferAudio = args['preferAudio'] == true;
+      }
       return MaterialPageRoute(
         settings: settings,
-        builder: (context) => PasteAndDownloadScreen(initialUrl: sharedUrl),
+        builder: (context) => PasteAndDownloadScreen(
+          initialUrl: sharedUrl,
+          preferAudio: preferAudio,
+        ),
       );
     case '/player':
       final args = settings.arguments as Map<String, dynamic>? ?? {};

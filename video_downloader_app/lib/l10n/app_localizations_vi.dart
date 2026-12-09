@@ -2342,4 +2342,90 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get guideMockupVideoSites => 'Trang web video';
+
+  @override
+  String get shieldsPanelTitle => 'Khiên bảo vệ VidKit';
+
+  @override
+  String get shieldsGlobalSubtitle => 'Bảo vệ toàn trình duyệt';
+
+  @override
+  String get shieldsStatusUp => 'Khiên đang BẬT';
+
+  @override
+  String get shieldsStatusDown => 'Khiên đang TẮT';
+
+  @override
+  String get shieldsBlockedThisPage => 'Trên trang này';
+
+  @override
+  String get shieldsBlockedTotal => 'Tổng đã chặn';
+
+  @override
+  String get shieldsProtectionLevelLabel => 'Mức độ chặn';
+
+  @override
+  String get shieldsLevelStandard => 'Tiêu chuẩn';
+
+  @override
+  String get shieldsLevelStandardDesc =>
+      'Chặn quảng cáo, trình theo dõi và popup phổ biến mà không làm vỡ trang.';
+
+  @override
+  String get shieldsLevelAggressive => 'Mạnh mẽ';
+
+  @override
+  String get shieldsLevelAggressiveDesc =>
+      'Chặn thêm trình phân tích bên thứ ba và gỡ khóa cuộn chống chặn quảng cáo.';
+
+  @override
+  String get shieldsPopupsTitle => 'Chặn cửa sổ bật lên';
+
+  @override
+  String get shieldsPopupsDesc =>
+      'Ngăn trang web tự ý mở tab hoặc popup quảng cáo';
+
+  @override
+  String get shieldsTrackingParamsTitle => 'Xóa tham số theo dõi';
+
+  @override
+  String get shieldsTrackingParamsDesc =>
+      'Loại bỏ utm_*, fbclid, gclid khỏi đường dẫn trước khi tải';
+
+  @override
+  String get shieldsFingerprintTitle => 'Chống dấu vân tay & GPC';
+
+  @override
+  String get shieldsFingerprintDesc =>
+      'Gửi tín hiệu Global Privacy Control và làm nhiễu dấu vân tay trình duyệt';
+
+  @override
+  String shieldsFilterListsStatus(int domains, int cosmetics) {
+    return '$domains tên miền · $cosmetics bộ lọc giao diện';
+  }
+
+  @override
+  String get shieldsUpdateFiltersAction => 'Cập nhật bộ lọc';
+
+  @override
+  String get shieldsUpdateFiltersSuccess => 'Đã cập nhật bộ lọc mới nhất';
+
+  @override
+  String get shieldsUpdateFiltersFailed => 'Không thể cập nhật bộ lọc';
+
+  @override
+  String get filesFilterImage => 'Hình ảnh';
+
+  @override
+  String get filesFilterImageName => 'hình ảnh';
+
+  @override
+  String get downloadsOpenLibraryAction => 'Mở thư viện';
+
+  @override
+  String get settingsSaveLocationResetTooltip => 'Khôi phục thư mục mặc định';
+
+  @override
+  String get settingsSaveLocationResetSuccess =>
+      'Đã khôi phục vị trí lưu mặc định';
 }

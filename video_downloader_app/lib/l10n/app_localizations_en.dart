@@ -2373,4 +2373,89 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideMockupVideoSites => 'Video sites';
+
+  @override
+  String get shieldsPanelTitle => 'VidKit Shields';
+
+  @override
+  String get shieldsGlobalSubtitle => 'Global browser protection';
+
+  @override
+  String get shieldsStatusUp => 'Shields are UP';
+
+  @override
+  String get shieldsStatusDown => 'Shields are DOWN';
+
+  @override
+  String get shieldsBlockedThisPage => 'This page';
+
+  @override
+  String get shieldsBlockedTotal => 'Total blocked';
+
+  @override
+  String get shieldsProtectionLevelLabel => 'Blocking mode';
+
+  @override
+  String get shieldsLevelStandard => 'Standard';
+
+  @override
+  String get shieldsLevelStandardDesc =>
+      'Blocks ads, known trackers, and popups without breaking most sites.';
+
+  @override
+  String get shieldsLevelAggressive => 'Aggressive';
+
+  @override
+  String get shieldsLevelAggressiveDesc =>
+      'Adds strict third-party analytics blocking and anti-scroll-lock recovery.';
+
+  @override
+  String get shieldsPopupsTitle => 'Block popups';
+
+  @override
+  String get shieldsPopupsDesc => 'Prevent unwanted popup windows on this site';
+
+  @override
+  String get shieldsTrackingParamsTitle => 'Strip tracking parameters';
+
+  @override
+  String get shieldsTrackingParamsDesc =>
+      'Remove utm_*, fbclid, and gclid trackers from links';
+
+  @override
+  String get shieldsFingerprintTitle => 'Fingerprint protection & GPC';
+
+  @override
+  String get shieldsFingerprintDesc =>
+      'Send Global Privacy Control and mask canvas/hardware signals';
+
+  @override
+  String shieldsFilterListsStatus(int domains, int cosmetics) {
+    return '$domains domains · $cosmetics cosmetic rules';
+  }
+
+  @override
+  String get shieldsUpdateFiltersAction => 'Update filter lists';
+
+  @override
+  String get shieldsUpdateFiltersSuccess => 'Filter lists updated';
+
+  @override
+  String get shieldsUpdateFiltersFailed => 'Could not update filter lists';
+
+  @override
+  String get filesFilterImage => 'Images';
+
+  @override
+  String get filesFilterImageName => 'image';
+
+  @override
+  String get downloadsOpenLibraryAction => 'Open library';
+
+  @override
+  String get settingsSaveLocationResetTooltip => 'Reset to default folder';
+
+  @override
+  String get settingsSaveLocationResetSuccess =>
+      'Restored default save location';
 }

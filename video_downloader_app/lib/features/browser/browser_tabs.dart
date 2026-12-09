@@ -18,6 +18,7 @@ class BrowserAddressBarView extends StatelessWidget {
     required this.onEditingComplete,
     required this.onShowTabs,
     required this.onShowMenu,
+    this.onShieldTap,
     super.key,
   });
 
@@ -37,6 +38,7 @@ class BrowserAddressBarView extends StatelessWidget {
   final VoidCallback onEditingComplete;
   final VoidCallback onShowTabs;
   final VoidCallback onShowMenu;
+  final VoidCallback? onShieldTap;
 
   @override
   Widget build(BuildContext context) {
@@ -70,26 +72,60 @@ class BrowserAddressBarView extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const SizedBox(width: 12),
-                  Icon(
-                    !isStartPage ? Icons.shield : Icons.search,
-                    color: !isStartPage
-                        ? VidKitColors.success
-                        : colors.onSurfaceVariant,
-                    size: 16,
-                  ),
-                  if (isAdBlockActiveForPage && blockedCount > 0 && !isStartPage) ...[
+                  if (!isStartPage) ...[
                     const SizedBox(width: 4),
-                    Text(
-                      '$blockedCount',
-                      style: const TextStyle(
-                        color: VidKitColors.success,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                    Semantics(
+                      button: true,
+                      label: l10n.shieldsPanelTitle,
+                      excludeSemantics: true,
+                      child: InkWell(
+                        key: const ValueKey('browser-shield-button'),
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: onShieldTap,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isAdBlockActiveForPage
+                                    ? Icons.shield
+                                    : Icons.shield_outlined,
+                                color: isAdBlockActiveForPage
+                                    ? VidKitColors.success
+                                    : colors.onSurfaceVariant,
+                                size: 16,
+                              ),
+                              if (isAdBlockActiveForPage &&
+                                  blockedCount > 0) ...[
+                                const SizedBox(width: 2),
+                                Text(
+                                  '$blockedCount',
+                                  style: const TextStyle(
+                                    color: VidKitColors.success,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 2),
+                  ] else ...[
+                    const SizedBox(width: 12),
+                    Icon(
+                      Icons.search,
+                      color: colors.onSurfaceVariant,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 8),
                   ],
-                  const SizedBox(width: 8),
                   Expanded(
                     child: Semantics(
                       container: true,
@@ -1491,11 +1527,13 @@ class BrowserProtectionStatus extends StatelessWidget {
   const BrowserProtectionStatus({
     required this.isEnabled,
     required this.blockedCount,
+    this.onTap,
     super.key,
   });
 
   final bool isEnabled;
   final int blockedCount;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1505,29 +1543,48 @@ class BrowserProtectionStatus extends StatelessWidget {
         ? VidKitColors.success
         : colors.onSurfaceVariant;
 
-    return Semantics(
-      container: true,
-      label: '${l10n.browserAdblockTitle}: ${l10n.browserAdblockDesc}',
-      child: Row(
-        children: [
-          Icon(
-            isEnabled ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
-            size: 15,
-            color: statusColor,
-          ),
-          const SizedBox(width: UiSpacing.compact),
-          Expanded(
-            child: Text(
-              '${l10n.browserAdblockTitle} · $blockedCount',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-                fontFamily: 'JetBrains Mono',
-                fontSize: 12,
-              ),
+    final row = Row(
+      children: [
+        Icon(
+          isEnabled ? Icons.shield : Icons.shield_outlined,
+          size: 15,
+          color: statusColor,
+        ),
+        const SizedBox(width: UiSpacing.compact),
+        Expanded(
+          child: Text(
+            '${l10n.browserAdblockTitle} · $blockedCount',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontFamily: 'JetBrains Mono',
+              fontSize: 12,
             ),
           ),
-        ],
-      ),
+        ),
+        if (onTap != null)
+          Icon(
+            Icons.tune_rounded,
+            size: 15,
+            color: colors.onSurfaceVariant,
+          ),
+      ],
+    );
+
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: '${l10n.browserAdblockTitle}: ${l10n.browserAdblockDesc}',
+      child: onTap == null
+          ? row
+          : InkWell(
+              key: const ValueKey('browser-start-shield-status'),
+              borderRadius: BorderRadius.circular(UiRadius.control),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: row,
+              ),
+            ),
     );
   }
 }
@@ -2439,9 +2496,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
     final detectedMediaByTab = ref.watch(detectedMediaProvider);
     final detectedMedia = detectedMediaByTab[activeTab?.id] ?? const <String>[];
     final isAdBlockEnabled = ref.watch(adBlockerEnabledProvider);
-    final blockedCount = tabs.fold<int>(
-      0,
-      (total, tab) => total + tab.blockedCount,
+    final blockedCount = math.max(
+      ref.watch(totalBlockedCountProvider),
+      tabs.fold<int>(0, (total, tab) => total + tab.blockedCount),
     );
 
     return Scaffold(
@@ -2462,6 +2519,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
                   // 1. Base content (IndexedStack of retained WebViews or Home Page)
                   if (tabs.isEmpty)
                     _buildEmptyState(
+                      activeTab: activeTab,
                       showBannerAds: showBannerAds,
                       isAdBlockEnabled: isAdBlockEnabled,
                       blockedCount: blockedCount,
@@ -2479,6 +2537,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
                                   tab.url.isEmpty
                               ? (tab.id == activeTabId
                                     ? _buildEmptyState(
+                                        activeTab: activeTab,
                                         showBannerAds: showBannerAds,
                                         isAdBlockEnabled: isAdBlockEnabled,
                                         blockedCount: blockedCount,
@@ -2579,6 +2638,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
           onEditingComplete: () => setState(() => _isEditingUrl = false),
           onShowTabs: _showTabManager,
           onShowMenu: _showMainMenu,
+          onShieldTap: () => _showShieldsPanel(activeTab),
         ),
         const RunningDownloadsProgressBar(),
       ],
@@ -2627,6 +2687,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
   }
 
   Widget _buildEmptyState({
+    required TabInstance? activeTab,
     required bool showBannerAds,
     required bool isAdBlockEnabled,
     required int blockedCount,
@@ -2642,6 +2703,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
             BrowserProtectionStatus(
               isEnabled: isAdBlockEnabled,
               blockedCount: blockedCount,
+              onTap: () => _showShieldsPanel(activeTab),
             ),
             const SizedBox(height: UiSpacing.section),
             BrowserQuickLinksSection(onOpenUrl: _navigateToUrl),
@@ -2661,7 +2723,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
               onDownloadAudio: () => Navigator.of(
                 context,
                 rootNavigator: true,
-              ).pushNamed('/paste-download'),
+              ).pushNamed(
+                '/paste-download',
+                arguments: const <String, dynamic>{'preferAudio': true},
+              ),
             ),
 
             if (showProBanner) ...[
@@ -2717,7 +2782,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
       return;
     }
 
-    final normalized = _normalizeUrl(url);
+    var normalized = _normalizeUrl(url);
     final uri = Uri.tryParse(normalized);
     if (uri == null || !NetworkDestinationPolicy.isSyntacticallyAllowed(uri)) {
       if (mounted) {
@@ -2736,6 +2801,24 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
       }
       setState(() => _isEditingUrl = false);
       return;
+    }
+
+    final targetHost = uri.host.toLowerCase();
+    final isShieldActive =
+        ref.read(adBlockerEnabledProvider) &&
+        targetHost.isNotEmpty &&
+        !_isAdBlockDisabledForHost(
+          targetHost,
+          ref.read(adBlockDisabledDomainsProvider),
+        );
+    if (isShieldActive && ref.read(trackingParamStripProvider)) {
+      final cleaned = AdBlockManager.stripTrackingParamsWithCount(normalized);
+      if (cleaned.strippedCount > 0 && cleaned.url != normalized) {
+        normalized = cleaned.url;
+        ref
+            .read(totalBlockedCountProvider.notifier)
+            .increment(cleaned.strippedCount);
+      }
     }
 
     if (activeTabId != null) {
@@ -3066,13 +3149,17 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
       return;
     }
 
+    final decodedQuality = DetectedMediaReplayContext.qualityFromDimensions(
+      replayContext?.videoWidth,
+      replayContext?.videoHeight,
+    );
     final hint = FeatureGate.inferQualityFromUrl(url);
     final baseFormat = ExtractFormat(
       url: url,
       ext: PasteLinkController.extensionFor(url),
-      quality: hint,
-      isAuthoritative: false,
-      displayHint: hint,
+      quality: decodedQuality ?? hint,
+      isAuthoritative: decodedQuality != null,
+      displayHint: decodedQuality ?? hint,
       size: null,
       replayHeaders: replayHeaders,
     );
@@ -3250,6 +3337,32 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen>
           Navigator.pop(sheetContext);
           legalService.showPrivacyPolicy(context);
         },
+      ),
+    );
+  }
+
+  void _showShieldsPanel(TabInstance? activeTab) {
+    final activeUrl = activeTab?.url ?? '';
+    final isStartPage =
+        activeUrl.isEmpty ||
+        activeUrl == 'homepage' ||
+        activeUrl == 'about:blank';
+    final host = isStartPage
+        ? ''
+        : (Uri.tryParse(activeUrl)?.host.toLowerCase() ?? '');
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(UiRadius.overlay),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      builder: (_) => BraveShieldsSheet(
+        host: host,
+        pageBlockedCount: activeTab?.blockedCount ?? 0,
       ),
     );
   }

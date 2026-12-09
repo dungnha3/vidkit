@@ -21,6 +21,9 @@ enum PrivacyOptionsFormResult { completed, unavailable, failed }
 /// - Better timing logic
 class AdService {
   AdService._();
+  @visibleForTesting
+  static bool? testPrivacyOptionsRequiredOverride;
+
   static AdService? _instance;
   static AdService get instance {
     _instance ??= AdService._();
@@ -178,6 +181,9 @@ class AdService {
   }
 
   Future<bool> arePrivacyOptionsRequired() async {
+    if (testPrivacyOptionsRequiredOverride != null) {
+      return testPrivacyOptionsRequiredOverride!;
+    }
     try {
       await initialize();
       final status = await ConsentInformation.instance

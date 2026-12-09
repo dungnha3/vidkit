@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_downloader_app/core/security/network_destination_policy.dart';
@@ -14,6 +13,7 @@ import 'package:video_downloader_app/features/player/player_screen.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 import 'package:video_downloader_app/models/extract_format.dart';
 import 'package:video_downloader_app/services/browser_cookie_service.dart';
+import 'package:video_downloader_app/services/clipboard_service.dart';
 import 'package:video_downloader_app/services/legal_compliance_service.dart';
 import 'package:video_downloader_app/theme/app_theme.dart';
 import 'package:video_downloader_app/widgets/feature_guide_dialog.dart';
@@ -27,6 +27,7 @@ class PasteAndDownloadScreen extends ConsumerStatefulWidget {
     this.siteIcon = Icons.video_library,
     this.siteColor,
     this.initialUrl,
+    this.preferAudio = false,
     this.onLocalMedia,
     this.fileExists,
     this.validateDestination,
@@ -36,6 +37,7 @@ class PasteAndDownloadScreen extends ConsumerStatefulWidget {
   final IconData siteIcon;
   final Color? siteColor;
   final String? initialUrl;
+  final bool preferAudio;
   @visibleForTesting
   final Future<void> Function(BuildContext context, File file)? onLocalMedia;
   @visibleForTesting
@@ -74,13 +76,18 @@ class _PasteAndDownloadScreenState
       } else if (initialUrl.isNotEmpty) {
         _resolveLink();
       } else {
-        _pasteFromClipboard();
-        FeatureGuideDialog.showFirstTime(
-          context,
-          FeatureGuidesData.pasteLinkGuide(AppLocalizations.of(context)!),
-        );
+        _initPasteScreen();
       }
     });
+  }
+
+  Future<void> _initPasteScreen() async {
+    final pasted = await _pasteFromClipboard();
+    if (!mounted || pasted) return;
+    await FeatureGuideDialog.showFirstTime(
+      context,
+      FeatureGuidesData.pasteLinkGuide(AppLocalizations.of(context)!),
+    );
   }
 
   @override
@@ -131,13 +138,16 @@ class _PasteAndDownloadScreenState
     if (path != null) await _processLocalFile(path);
   }
 
-  Future<void> _pasteFromClipboard() async {
-    final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = clipboardData?.text?.trim();
-    if (text != null && text.isNotEmpty && mounted) {
-      _urlController.text = text;
-      _urlController.selection = TextSelection.collapsed(offset: text.length);
+  Future<bool> _pasteFromClipboard() async {
+    final text = (await ClipboardService.getClipboardText())?.trim();
+    if (text == null || text.isEmpty || !mounted) return false;
+    if (!ClipboardService.hasVideoUrl(text) ||
+        LegalComplianceService.instance.shouldBlockNavigation(text)) {
+      return false;
     }
+    _urlController.text = text;
+    _urlController.selection = TextSelection.collapsed(offset: text.length);
+    return true;
   }
 
   Future<void> _resolveLink() async {
@@ -243,6 +253,8 @@ class _PasteAndDownloadScreenState
     String contentType = '',
     String resourceType = '',
     Map<String, String>? requestHeaders,
+    int? videoWidth,
+    int? videoHeight,
   }) async {
     if (!PasteLinkController.isDownloadableMediaUrl(
       url,
@@ -274,6 +286,8 @@ class _PasteAndDownloadScreenState
         pageUrl: pageUrl,
         contentType: contentType,
         resourceType: resourceType,
+        videoWidth: videoWidth,
+        videoHeight: videoHeight,
       );
     }
   }
@@ -312,16 +326,30 @@ class _PasteAndDownloadScreenState
     await controller.evaluateJavascript(
       source: '''
         (function() {
+          function notifyMedia(v, src) {
+            if (src && !src.startsWith('blob:') && !src.startsWith('data:')) {
+              window.flutter_inappwebview.callHandler(
+                'pasteLinkMedia',
+                window.location.href,
+                src,
+                v ? (v.videoWidth || 0) : 0,
+                v ? (v.videoHeight || 0) : 0
+              );
+            }
+          }
           function reportMedia() {
-            document.querySelectorAll('video, video source').forEach(function(v) {
-              var src = v.currentSrc || v.src;
-              if (src && !src.startsWith('blob:') && !src.startsWith('data:')) {
-                window.flutter_inappwebview.callHandler(
-                  'pasteLinkMedia',
-                  window.location.href,
-                  src
-                );
+            document.querySelectorAll('video').forEach(function(v) {
+              notifyMedia(v, v.currentSrc || v.src);
+              if (!v.__vidkitDimsListener) {
+                v.__vidkitDimsListener = true;
+                v.addEventListener('loadedmetadata', function() {
+                  notifyMedia(v, v.currentSrc || v.src);
+                });
               }
+            });
+            document.querySelectorAll('video source').forEach(function(s) {
+              var parentVideo = s.closest ? s.closest('video') : s.parentElement;
+              notifyMedia(parentVideo, s.src);
             });
           }
           reportMedia();
@@ -417,6 +445,7 @@ class _PasteAndDownloadScreenState
         videoTitle: videoTitle,
         thumbnailUrl: thumbnailUrl,
         siteName: _sourceHost,
+        initialTabIndex: widget.preferAudio ? 1 : 0,
         onViewProgress: () {
           if (!mounted) return;
           ref.read(tabIndexProvider.notifier).setIndex(1);
@@ -594,11 +623,23 @@ class _PasteAndDownloadScreenState
                                            if (arguments.length >= 2 &&
                                                arguments.first is String &&
                                                arguments[1] is String) {
+                                             final width =
+                                                 arguments.length > 2 &&
+                                                     arguments[2] is num
+                                                 ? (arguments[2] as num).toInt()
+                                                 : null;
+                                             final height =
+                                                 arguments.length > 3 &&
+                                                     arguments[3] is num
+                                                 ? (arguments[3] as num).toInt()
+                                                 : null;
                                              _inspectMediaCandidate(
                                                arguments[1] as String,
                                                session: _resolutionSession,
                                                pageUrl: arguments.first as String,
                                                resourceType: 'media',
+                                               videoWidth: width,
+                                               videoHeight: height,
                                             );
                                           }
                                           return null;

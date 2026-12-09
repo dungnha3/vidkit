@@ -2208,4 +2208,84 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get guideMockupVideoSites => '视频网站';
+
+  @override
+  String get shieldsPanelTitle => 'VidKit 防护盾';
+
+  @override
+  String get shieldsGlobalSubtitle => '全局浏览器防护';
+
+  @override
+  String get shieldsStatusUp => '防护已开启';
+
+  @override
+  String get shieldsStatusDown => '防护已关闭';
+
+  @override
+  String get shieldsBlockedThisPage => '本页已拦截';
+
+  @override
+  String get shieldsBlockedTotal => '累计拦截';
+
+  @override
+  String get shieldsProtectionLevelLabel => '拦截模式';
+
+  @override
+  String get shieldsLevelStandard => '标准';
+
+  @override
+  String get shieldsLevelStandardDesc => '拦截常见广告、跟踪器和弹窗，同时保持大多数网站正常显示。';
+
+  @override
+  String get shieldsLevelAggressive => '强力';
+
+  @override
+  String get shieldsLevelAggressiveDesc => '增强第三方分析脚本拦截，并自动恢复反广告拦截导致的页面锁定滚动。';
+
+  @override
+  String get shieldsPopupsTitle => '拦截弹窗';
+
+  @override
+  String get shieldsPopupsDesc => '阻止此网站打开不需要的弹出窗口';
+
+  @override
+  String get shieldsTrackingParamsTitle => '清理跟踪参数';
+
+  @override
+  String get shieldsTrackingParamsDesc => '在加载前移除链接中的 utm_*、fbclid 和 gclid 参数';
+
+  @override
+  String get shieldsFingerprintTitle => '防指纹追踪与 GPC';
+
+  @override
+  String get shieldsFingerprintDesc => '发送 Global Privacy Control 信号并模糊画布与硬件指纹';
+
+  @override
+  String shieldsFilterListsStatus(int domains, int cosmetics) {
+    return '$domains 个域名 · $cosmetics 条页面规则';
+  }
+
+  @override
+  String get shieldsUpdateFiltersAction => '更新过滤规则';
+
+  @override
+  String get shieldsUpdateFiltersSuccess => '过滤规则已更新';
+
+  @override
+  String get shieldsUpdateFiltersFailed => '无法更新过滤规则';
+
+  @override
+  String get filesFilterImage => '图片';
+
+  @override
+  String get filesFilterImageName => '图片';
+
+  @override
+  String get downloadsOpenLibraryAction => '打开媒体库';
+
+  @override
+  String get settingsSaveLocationResetTooltip => '恢复默认文件夹';
+
+  @override
+  String get settingsSaveLocationResetSuccess => '已恢复默认保存位置';
 }

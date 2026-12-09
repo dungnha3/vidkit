@@ -1102,5 +1102,41 @@
     }
   },
   "guideMockupBrowserTitle": "VidKit ब्राउज़र",
-  "guideMockupVideoSites": "वीडियो साइटें"
+  "guideMockupVideoSites": "वीडियो साइटें",
+  "shieldsPanelTitle": "VidKit शील्ड्स",
+  "shieldsGlobalSubtitle": "वैश्विक ब्राउज़र सुरक्षा",
+  "shieldsStatusUp": "शील्ड्स चालू हैं",
+  "shieldsStatusDown": "शील्ड्स बंद हैं",
+  "shieldsBlockedThisPage": "इस पृष्ठ पर",
+  "shieldsBlockedTotal": "कुल अवरोधित",
+  "shieldsProtectionLevelLabel": "अवरोधन स्तर",
+  "shieldsLevelStandard": "मानक",
+  "shieldsLevelStandardDesc": "अधिकांश साइटों को तोड़े बिना विज्ञापन, ट्रैकर्स और पॉपअप रोकता है।",
+  "shieldsLevelAggressive": "आक्रामक",
+  "shieldsLevelAggressiveDesc": "थर्ड-पार्टी एनालिटिक्स ब्लॉकिंग और स्क्रॉल-लॉक रिकवरी जोड़ता है।",
+  "shieldsPopupsTitle": "पॉपअप रोकें",
+  "shieldsPopupsDesc": "इस साइट पर अनचाही पॉपअप विंडो खोलने से रोकें",
+  "shieldsTrackingParamsTitle": "ट्रैकिंग पैरामीटर हटाएं",
+  "shieldsTrackingParamsDesc": "लिंक से utm_*, fbclid और gclid ट्रैकर हटाएं",
+  "shieldsFingerprintTitle": "फ़िंगरप्रिंट सुरक्षा और GPC",
+  "shieldsFingerprintDesc": "Global Privacy Control भेजें और कैनवास/हार्डवेयर सिग्नल छिपाएं",
+  "shieldsFilterListsStatus": "{domains} डोमेन · {cosmetics} कॉस्मेटिक नियम",
+  "@shieldsFilterListsStatus": {
+    "placeholders": {
+      "domains": {
+        "type": "int"
+      },
+      "cosmetics": {
+        "type": "int"
+      }
+    }
+  },
+  "shieldsUpdateFiltersAction": "फ़िल्टर सूचियां अपडेट करें",
+  "shieldsUpdateFiltersSuccess": "फ़िल्टर सूचियां अपडेट हो गईं",
+  "shieldsUpdateFiltersFailed": "फ़िल्टर सूचियां अपडेट नहीं हो सकीं",
+  "filesFilterImage": "छवियां",
+  "filesFilterImageName": "छवि",
+  "downloadsOpenLibraryAction": "लाइब्रेरी खोलें",
+  "settingsSaveLocationResetTooltip": "डिफ़ॉल्ट फ़ोल्डर पर रीसेट करें",
+  "settingsSaveLocationResetSuccess": "डिफ़ॉल्ट सहेजने का स्थान पुनर्स्थापित किया गया"
 }

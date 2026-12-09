@@ -293,7 +293,9 @@ class _MainShellState extends ConsumerState<MainShell>
     }
     if (clipboardText == _lastPromptedClipboardUrl) return;
 
-    if (ClipboardService.hasVideoUrl(clipboardText) && mounted) {
+    if (ClipboardService.hasVideoUrl(clipboardText) &&
+        !LegalComplianceService.instance.shouldBlockNavigation(clipboardText) &&
+        mounted) {
       _lastPromptedClipboardUrl = clipboardText;
       final domain =
           Uri.tryParse(clipboardText)?.host ?? l10n.clipboardUnknownLink;

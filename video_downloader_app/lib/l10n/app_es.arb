@@ -1102,5 +1102,41 @@
     }
   },
   "guideMockupBrowserTitle": "Navegador VidKit",
-  "guideMockupVideoSites": "Sitios de video"
+  "guideMockupVideoSites": "Sitios de video",
+  "shieldsPanelTitle": "Escudos VidKit",
+  "shieldsGlobalSubtitle": "Protección global del navegador",
+  "shieldsStatusUp": "Escudos ACTIVADOS",
+  "shieldsStatusDown": "Escudos DESACTIVADOS",
+  "shieldsBlockedThisPage": "En esta página",
+  "shieldsBlockedTotal": "Total bloqueado",
+  "shieldsProtectionLevelLabel": "Nivel de bloqueo",
+  "shieldsLevelStandard": "Estándar",
+  "shieldsLevelStandardDesc": "Bloquea anuncios, rastreadores conocidos y ventanas emergentes sin romper sitios.",
+  "shieldsLevelAggressive": "Agresivo",
+  "shieldsLevelAggressiveDesc": "Añade bloqueo estricto de analítica de terceros y desbloqueo de desplazamiento.",
+  "shieldsPopupsTitle": "Bloquear ventanas emergentes",
+  "shieldsPopupsDesc": "Evitar ventanas emergentes no deseadas en este sitio",
+  "shieldsTrackingParamsTitle": "Eliminar parámetros de rastreo",
+  "shieldsTrackingParamsDesc": "Quita utm_*, fbclid y gclid de los enlaces antes de cargar",
+  "shieldsFingerprintTitle": "Protección de huella y GPC",
+  "shieldsFingerprintDesc": "Envía Global Privacy Control y oculta señales de canvas y hardware",
+  "shieldsFilterListsStatus": "{domains} dominios · {cosmetics} reglas estéticas",
+  "@shieldsFilterListsStatus": {
+    "placeholders": {
+      "domains": {
+        "type": "int"
+      },
+      "cosmetics": {
+        "type": "int"
+      }
+    }
+  },
+  "shieldsUpdateFiltersAction": "Actualizar filtros",
+  "shieldsUpdateFiltersSuccess": "Listas de filtros actualizadas",
+  "shieldsUpdateFiltersFailed": "No se pudieron actualizar los filtros",
+  "filesFilterImage": "Imágenes",
+  "filesFilterImageName": "imagen",
+  "downloadsOpenLibraryAction": "Abrir biblioteca",
+  "settingsSaveLocationResetTooltip": "Restablecer carpeta predeterminada",
+  "settingsSaveLocationResetSuccess": "Se restableció la ubicación de guardado predeterminada"
 }

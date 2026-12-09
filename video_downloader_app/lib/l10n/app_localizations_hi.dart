@@ -2338,4 +2338,91 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get guideMockupVideoSites => 'वीडियो साइटें';
+
+  @override
+  String get shieldsPanelTitle => 'VidKit शील्ड्स';
+
+  @override
+  String get shieldsGlobalSubtitle => 'वैश्विक ब्राउज़र सुरक्षा';
+
+  @override
+  String get shieldsStatusUp => 'शील्ड्स चालू हैं';
+
+  @override
+  String get shieldsStatusDown => 'शील्ड्स बंद हैं';
+
+  @override
+  String get shieldsBlockedThisPage => 'इस पृष्ठ पर';
+
+  @override
+  String get shieldsBlockedTotal => 'कुल अवरोधित';
+
+  @override
+  String get shieldsProtectionLevelLabel => 'अवरोधन स्तर';
+
+  @override
+  String get shieldsLevelStandard => 'मानक';
+
+  @override
+  String get shieldsLevelStandardDesc =>
+      'अधिकांश साइटों को तोड़े बिना विज्ञापन, ट्रैकर्स और पॉपअप रोकता है।';
+
+  @override
+  String get shieldsLevelAggressive => 'आक्रामक';
+
+  @override
+  String get shieldsLevelAggressiveDesc =>
+      'थर्ड-पार्टी एनालिटिक्स ब्लॉकिंग और स्क्रॉल-लॉक रिकवरी जोड़ता है।';
+
+  @override
+  String get shieldsPopupsTitle => 'पॉपअप रोकें';
+
+  @override
+  String get shieldsPopupsDesc =>
+      'इस साइट पर अनचाही पॉपअप विंडो खोलने से रोकें';
+
+  @override
+  String get shieldsTrackingParamsTitle => 'ट्रैकिंग पैरामीटर हटाएं';
+
+  @override
+  String get shieldsTrackingParamsDesc =>
+      'लिंक से utm_*, fbclid और gclid ट्रैकर हटाएं';
+
+  @override
+  String get shieldsFingerprintTitle => 'फ़िंगरप्रिंट सुरक्षा और GPC';
+
+  @override
+  String get shieldsFingerprintDesc =>
+      'Global Privacy Control भेजें और कैनवास/हार्डवेयर सिग्नल छिपाएं';
+
+  @override
+  String shieldsFilterListsStatus(int domains, int cosmetics) {
+    return '$domains डोमेन · $cosmetics कॉस्मेटिक नियम';
+  }
+
+  @override
+  String get shieldsUpdateFiltersAction => 'फ़िल्टर सूचियां अपडेट करें';
+
+  @override
+  String get shieldsUpdateFiltersSuccess => 'फ़िल्टर सूचियां अपडेट हो गईं';
+
+  @override
+  String get shieldsUpdateFiltersFailed => 'फ़िल्टर सूचियां अपडेट नहीं हो सकीं';
+
+  @override
+  String get filesFilterImage => 'छवियां';
+
+  @override
+  String get filesFilterImageName => 'छवि';
+
+  @override
+  String get downloadsOpenLibraryAction => 'लाइब्रेरी खोलें';
+
+  @override
+  String get settingsSaveLocationResetTooltip =>
+      'डिफ़ॉल्ट फ़ोल्डर पर रीसेट करें';
+
+  @override
+  String get settingsSaveLocationResetSuccess =>
+      'डिफ़ॉल्ट सहेजने का स्थान पुनर्स्थापित किया गया';
 }

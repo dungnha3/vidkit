@@ -1247,5 +1247,41 @@
     }
   },
   "guideMockupBrowserTitle": "Trình duyệt VidKit",
-  "guideMockupVideoSites": "Trang web video"
+  "guideMockupVideoSites": "Trang web video",
+  "shieldsPanelTitle": "Khiên bảo vệ VidKit",
+  "shieldsGlobalSubtitle": "Bảo vệ toàn trình duyệt",
+  "shieldsStatusUp": "Khiên đang BẬT",
+  "shieldsStatusDown": "Khiên đang TẮT",
+  "shieldsBlockedThisPage": "Trên trang này",
+  "shieldsBlockedTotal": "Tổng đã chặn",
+  "shieldsProtectionLevelLabel": "Mức độ chặn",
+  "shieldsLevelStandard": "Tiêu chuẩn",
+  "shieldsLevelStandardDesc": "Chặn quảng cáo, trình theo dõi và popup phổ biến mà không làm vỡ trang.",
+  "shieldsLevelAggressive": "Mạnh mẽ",
+  "shieldsLevelAggressiveDesc": "Chặn thêm trình phân tích bên thứ ba và gỡ khóa cuộn chống chặn quảng cáo.",
+  "shieldsPopupsTitle": "Chặn cửa sổ bật lên",
+  "shieldsPopupsDesc": "Ngăn trang web tự ý mở tab hoặc popup quảng cáo",
+  "shieldsTrackingParamsTitle": "Xóa tham số theo dõi",
+  "shieldsTrackingParamsDesc": "Loại bỏ utm_*, fbclid, gclid khỏi đường dẫn trước khi tải",
+  "shieldsFingerprintTitle": "Chống dấu vân tay & GPC",
+  "shieldsFingerprintDesc": "Gửi tín hiệu Global Privacy Control và làm nhiễu dấu vân tay trình duyệt",
+  "shieldsFilterListsStatus": "{domains} tên miền · {cosmetics} bộ lọc giao diện",
+  "@shieldsFilterListsStatus": {
+    "placeholders": {
+      "domains": {
+        "type": "int"
+      },
+      "cosmetics": {
+        "type": "int"
+      }
+    }
+  },
+  "shieldsUpdateFiltersAction": "Cập nhật bộ lọc",
+  "shieldsUpdateFiltersSuccess": "Đã cập nhật bộ lọc mới nhất",
+  "shieldsUpdateFiltersFailed": "Không thể cập nhật bộ lọc",
+  "filesFilterImage": "Hình ảnh",
+  "filesFilterImageName": "hình ảnh",
+  "downloadsOpenLibraryAction": "Mở thư viện",
+  "settingsSaveLocationResetTooltip": "Khôi phục thư mục mặc định",
+  "settingsSaveLocationResetSuccess": "Đã khôi phục vị trí lưu mặc định"
 }

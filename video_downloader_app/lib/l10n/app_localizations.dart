@@ -4117,6 +4117,162 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Trang web video'**
   String get guideMockupVideoSites;
+
+  /// No description provided for @shieldsPanelTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiên bảo vệ VidKit'**
+  String get shieldsPanelTitle;
+
+  /// No description provided for @shieldsGlobalSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bảo vệ toàn trình duyệt'**
+  String get shieldsGlobalSubtitle;
+
+  /// No description provided for @shieldsStatusUp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiên đang BẬT'**
+  String get shieldsStatusUp;
+
+  /// No description provided for @shieldsStatusDown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiên đang TẮT'**
+  String get shieldsStatusDown;
+
+  /// No description provided for @shieldsBlockedThisPage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trên trang này'**
+  String get shieldsBlockedThisPage;
+
+  /// No description provided for @shieldsBlockedTotal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng đã chặn'**
+  String get shieldsBlockedTotal;
+
+  /// No description provided for @shieldsProtectionLevelLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mức độ chặn'**
+  String get shieldsProtectionLevelLabel;
+
+  /// No description provided for @shieldsLevelStandard.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiêu chuẩn'**
+  String get shieldsLevelStandard;
+
+  /// No description provided for @shieldsLevelStandardDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chặn quảng cáo, trình theo dõi và popup phổ biến mà không làm vỡ trang.'**
+  String get shieldsLevelStandardDesc;
+
+  /// No description provided for @shieldsLevelAggressive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mạnh mẽ'**
+  String get shieldsLevelAggressive;
+
+  /// No description provided for @shieldsLevelAggressiveDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chặn thêm trình phân tích bên thứ ba và gỡ khóa cuộn chống chặn quảng cáo.'**
+  String get shieldsLevelAggressiveDesc;
+
+  /// No description provided for @shieldsPopupsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chặn cửa sổ bật lên'**
+  String get shieldsPopupsTitle;
+
+  /// No description provided for @shieldsPopupsDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngăn trang web tự ý mở tab hoặc popup quảng cáo'**
+  String get shieldsPopupsDesc;
+
+  /// No description provided for @shieldsTrackingParamsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa tham số theo dõi'**
+  String get shieldsTrackingParamsTitle;
+
+  /// No description provided for @shieldsTrackingParamsDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Loại bỏ utm_*, fbclid, gclid khỏi đường dẫn trước khi tải'**
+  String get shieldsTrackingParamsDesc;
+
+  /// No description provided for @shieldsFingerprintTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chống dấu vân tay & GPC'**
+  String get shieldsFingerprintTitle;
+
+  /// No description provided for @shieldsFingerprintDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi tín hiệu Global Privacy Control và làm nhiễu dấu vân tay trình duyệt'**
+  String get shieldsFingerprintDesc;
+
+  /// No description provided for @shieldsFilterListsStatus.
+  ///
+  /// In vi, this message translates to:
+  /// **'{domains} tên miền · {cosmetics} bộ lọc giao diện'**
+  String shieldsFilterListsStatus(int domains, int cosmetics);
+
+  /// No description provided for @shieldsUpdateFiltersAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cập nhật bộ lọc'**
+  String get shieldsUpdateFiltersAction;
+
+  /// No description provided for @shieldsUpdateFiltersSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã cập nhật bộ lọc mới nhất'**
+  String get shieldsUpdateFiltersSuccess;
+
+  /// No description provided for @shieldsUpdateFiltersFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể cập nhật bộ lọc'**
+  String get shieldsUpdateFiltersFailed;
+
+  /// No description provided for @filesFilterImage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hình ảnh'**
+  String get filesFilterImage;
+
+  /// No description provided for @filesFilterImageName.
+  ///
+  /// In vi, this message translates to:
+  /// **'hình ảnh'**
+  String get filesFilterImageName;
+
+  /// No description provided for @downloadsOpenLibraryAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở thư viện'**
+  String get downloadsOpenLibraryAction;
+
+  /// No description provided for @settingsSaveLocationResetTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khôi phục thư mục mặc định'**
+  String get settingsSaveLocationResetTooltip;
+
+  /// No description provided for @settingsSaveLocationResetSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã khôi phục vị trí lưu mặc định'**
+  String get settingsSaveLocationResetSuccess;
 }
 
 class _AppLocalizationsDelegate

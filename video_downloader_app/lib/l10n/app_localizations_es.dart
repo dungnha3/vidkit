@@ -2378,4 +2378,92 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get guideMockupVideoSites => 'Sitios de video';
+
+  @override
+  String get shieldsPanelTitle => 'Escudos VidKit';
+
+  @override
+  String get shieldsGlobalSubtitle => 'Protección global del navegador';
+
+  @override
+  String get shieldsStatusUp => 'Escudos ACTIVADOS';
+
+  @override
+  String get shieldsStatusDown => 'Escudos DESACTIVADOS';
+
+  @override
+  String get shieldsBlockedThisPage => 'En esta página';
+
+  @override
+  String get shieldsBlockedTotal => 'Total bloqueado';
+
+  @override
+  String get shieldsProtectionLevelLabel => 'Nivel de bloqueo';
+
+  @override
+  String get shieldsLevelStandard => 'Estándar';
+
+  @override
+  String get shieldsLevelStandardDesc =>
+      'Bloquea anuncios, rastreadores conocidos y ventanas emergentes sin romper sitios.';
+
+  @override
+  String get shieldsLevelAggressive => 'Agresivo';
+
+  @override
+  String get shieldsLevelAggressiveDesc =>
+      'Añade bloqueo estricto de analítica de terceros y desbloqueo de desplazamiento.';
+
+  @override
+  String get shieldsPopupsTitle => 'Bloquear ventanas emergentes';
+
+  @override
+  String get shieldsPopupsDesc =>
+      'Evitar ventanas emergentes no deseadas en este sitio';
+
+  @override
+  String get shieldsTrackingParamsTitle => 'Eliminar parámetros de rastreo';
+
+  @override
+  String get shieldsTrackingParamsDesc =>
+      'Quita utm_*, fbclid y gclid de los enlaces antes de cargar';
+
+  @override
+  String get shieldsFingerprintTitle => 'Protección de huella y GPC';
+
+  @override
+  String get shieldsFingerprintDesc =>
+      'Envía Global Privacy Control y oculta señales de canvas y hardware';
+
+  @override
+  String shieldsFilterListsStatus(int domains, int cosmetics) {
+    return '$domains dominios · $cosmetics reglas estéticas';
+  }
+
+  @override
+  String get shieldsUpdateFiltersAction => 'Actualizar filtros';
+
+  @override
+  String get shieldsUpdateFiltersSuccess => 'Listas de filtros actualizadas';
+
+  @override
+  String get shieldsUpdateFiltersFailed =>
+      'No se pudieron actualizar los filtros';
+
+  @override
+  String get filesFilterImage => 'Imágenes';
+
+  @override
+  String get filesFilterImageName => 'imagen';
+
+  @override
+  String get downloadsOpenLibraryAction => 'Abrir biblioteca';
+
+  @override
+  String get settingsSaveLocationResetTooltip =>
+      'Restablecer carpeta predeterminada';
+
+  @override
+  String get settingsSaveLocationResetSuccess =>
+      'Se restableció la ubicación de guardado predeterminada';
 }

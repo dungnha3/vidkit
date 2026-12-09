@@ -35,10 +35,33 @@ class DetectedMediaReplayContext {
   const DetectedMediaReplayContext({
     required this.pageUrl,
     this.requestHeaders = const <String, String>{},
+    this.videoWidth,
+    this.videoHeight,
   });
 
   final String pageUrl;
   final Map<String, String> requestHeaders;
+  final int? videoWidth;
+  final int? videoHeight;
+
+  bool get hasAuthoritativeDimensions =>
+      (videoWidth ?? 0) > 0 && (videoHeight ?? 0) > 0;
+
+  /// Maps decoded media dimensions from a live `<video>` element to a standard
+  /// resolution label (supports both landscape and portrait videos).
+  static String? qualityFromDimensions(int? width, int? height) {
+    if (width == null || height == null || width <= 0 || height <= 0) {
+      return null;
+    }
+    final maxDim = width > height ? width : height;
+    final minDim = width < height ? width : height;
+    if (minDim >= 2160 || maxDim >= 3840) return '2160p';
+    if (minDim >= 1440 || maxDim >= 2560) return '1440p';
+    if (minDim >= 1080 || maxDim >= 1920) return '1080p';
+    if (minDim >= 720 || maxDim >= 1280) return '720p';
+    if (minDim >= 480 || maxDim >= 854) return '480p';
+    return '360p';
+  }
 }
 
 final detectedMediaReplayProvider = NotifierProvider<
@@ -56,6 +79,8 @@ class DetectedMediaReplayNotifier
     required String url,
     required String pageUrl,
     Map<String, String>? requestHeaders,
+    int? videoWidth,
+    int? videoHeight,
   }) {
     final currentTab = state[tabId] ?? const {};
     final previous = currentTab[url];
@@ -65,11 +90,16 @@ class DetectedMediaReplayNotifier
     final normalizedPageUrl = pageUrl.trim().isEmpty
         ? previous?.pageUrl ?? ''
         : pageUrl.trim();
+    final hasNewDims = (videoWidth ?? 0) > 0 && (videoHeight ?? 0) > 0;
+    final nextWidth = hasNewDims ? videoWidth : previous?.videoWidth;
+    final nextHeight = hasNewDims ? videoHeight : previous?.videoHeight;
     final nextTab = Map<String, DetectedMediaReplayContext>.unmodifiable({
       ...currentTab,
       url: DetectedMediaReplayContext(
         pageUrl: normalizedPageUrl,
         requestHeaders: nextHeaders,
+        videoWidth: nextWidth,
+        videoHeight: nextHeight,
       ),
     });
     state = Map<String, Map<String, DetectedMediaReplayContext>>.unmodifiable({

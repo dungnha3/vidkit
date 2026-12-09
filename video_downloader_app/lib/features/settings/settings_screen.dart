@@ -45,6 +45,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _appVersion = '';
   String _saveLocation = '';
+  bool _hasCustomSaveDir = false;
   bool _showAdPrivacyOptions = false;
   bool _isShowingAdPrivacyOptions = false;
   bool _isOpeningBatterySettings = false;
@@ -72,18 +73,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _loadSaveLocation() async {
+    var saveLocation = '';
+    var hasCustomSaveDir = false;
     try {
       final directories = await downloadFileStore.directories();
-      if (!mounted) return;
-      setState(() {
-        _saveLocation = directories
-            .map((directory) => directory.path)
-            .join(' • ');
-      });
+      saveLocation = directories
+          .map((directory) => directory.path)
+          .join(' • ');
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _saveLocation = '');
+      saveLocation = '';
     }
+    try {
+      final customDir = await SettingsService.getCustomDownloadDir();
+      hasCustomSaveDir = customDir != null && customDir.trim().isNotEmpty;
+    } catch (_) {
+      hasCustomSaveDir = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _saveLocation = saveLocation;
+      _hasCustomSaveDir = hasCustomSaveDir;
+    });
+  }
+
+  Future<void> _resetSaveLocation() async {
+    await SettingsService.setCustomDownloadDir(null);
+    await _loadSaveLocation();
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.settingsSaveLocationResetSuccess)),
+    );
   }
 
   Future<void> _loadAdPrivacyOptionsAvailability() async {
@@ -649,7 +669,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: _saveLocation.isEmpty
                 ? l10n.settingsLoading
                 : _saveLocation,
-            trailing: null,
+            trailing: _hasCustomSaveDir
+                ? IconButton(
+                    key: const ValueKey('settings-save-location-reset'),
+                    tooltip: l10n.settingsSaveLocationResetTooltip,
+                    icon: Icon(
+                      Icons.restore_rounded,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    onPressed: _resetSaveLocation,
+                  )
+                : null,
             onTap: () async {
               final selectedPath = await FilePicker.platform.getDirectoryPath();
               if (selectedPath == null || selectedPath.trim().isEmpty) return;

@@ -43,10 +43,13 @@ class QualityPickerSheet extends ConsumerStatefulWidget {
     this.thumbnailUrl,
     this.duration,
     required this.siteName,
+    this.initialTabIndex = 0,
     this.playerBuilder,
     this.onPlay,
     this.onViewProgress,
   });
+
+  final int initialTabIndex;
 
   @override
   ConsumerState<QualityPickerSheet> createState() => QualityPickerSheetState();
@@ -66,7 +69,11 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: widget.initialTabIndex.clamp(0, 1),
+    );
 
     _videoFormats = widget.formats.where((f) {
       final q = f.quality.toLowerCase();
@@ -339,9 +346,9 @@ class QualityPickerSheetState extends ConsumerState<QualityPickerSheet>
         await widget.onPlay!(context, fmt);
       } else {
         final l10n = AppLocalizations.of(context)!;
-        final navigator = Navigator.of(context);
-        navigator.pop();
-        await navigator.push(
+        final rootNavigator = Navigator.of(context, rootNavigator: true);
+        Navigator.of(context).pop();
+        await rootNavigator.push(
           MaterialPageRoute<void>(
             builder: (routeContext) => widget.playerBuilder != null
                 ? widget.playerBuilder!(

@@ -1199,5 +1199,41 @@
     }
   },
   "guideMockupBrowserTitle": "VidKit Browser",
-  "guideMockupVideoSites": "Video sites"
+  "guideMockupVideoSites": "Video sites",
+  "shieldsPanelTitle": "VidKit Shields",
+  "shieldsGlobalSubtitle": "Global browser protection",
+  "shieldsStatusUp": "Shields are UP",
+  "shieldsStatusDown": "Shields are DOWN",
+  "shieldsBlockedThisPage": "This page",
+  "shieldsBlockedTotal": "Total blocked",
+  "shieldsProtectionLevelLabel": "Blocking mode",
+  "shieldsLevelStandard": "Standard",
+  "shieldsLevelStandardDesc": "Blocks ads, known trackers, and popups without breaking most sites.",
+  "shieldsLevelAggressive": "Aggressive",
+  "shieldsLevelAggressiveDesc": "Adds strict third-party analytics blocking and anti-scroll-lock recovery.",
+  "shieldsPopupsTitle": "Block popups",
+  "shieldsPopupsDesc": "Prevent unwanted popup windows on this site",
+  "shieldsTrackingParamsTitle": "Strip tracking parameters",
+  "shieldsTrackingParamsDesc": "Remove utm_*, fbclid, and gclid trackers from links",
+  "shieldsFingerprintTitle": "Fingerprint protection & GPC",
+  "shieldsFingerprintDesc": "Send Global Privacy Control and mask canvas/hardware signals",
+  "shieldsFilterListsStatus": "{domains} domains · {cosmetics} cosmetic rules",
+  "@shieldsFilterListsStatus": {
+    "placeholders": {
+      "domains": {
+        "type": "int"
+      },
+      "cosmetics": {
+        "type": "int"
+      }
+    }
+  },
+  "shieldsUpdateFiltersAction": "Update filter lists",
+  "shieldsUpdateFiltersSuccess": "Filter lists updated",
+  "shieldsUpdateFiltersFailed": "Could not update filter lists",
+  "filesFilterImage": "Images",
+  "filesFilterImageName": "image",
+  "downloadsOpenLibraryAction": "Open library",
+  "settingsSaveLocationResetTooltip": "Reset to default folder",
+  "settingsSaveLocationResetSuccess": "Restored default save location"
 }

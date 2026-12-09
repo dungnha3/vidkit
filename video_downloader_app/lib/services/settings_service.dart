@@ -163,6 +163,15 @@ class SettingsService {
   }
 
   static Future<String?> getCustomDownloadDir() async {
+    if (testReadOverride != null) {
+      try {
+        final path = await testReadOverride!('.custom_download_dir');
+        if (path.trim().isEmpty) return null;
+        return path;
+      } catch (_) {
+        return null;
+      }
+    }
     final file = await _file('.custom_download_dir');
     if (!await file.exists()) return null;
     final path = await file.readAsString();
@@ -171,7 +180,56 @@ class SettingsService {
   }
 
   static Future<void> setCustomDownloadDir(String? path) async {
+    if (testWriteOverride != null) {
+      await testWriteOverride!('.custom_download_dir', path ?? '');
+      return;
+    }
     final file = await _file('.custom_download_dir');
     await file.writeAsString(path ?? '');
+  }
+
+  static Future<String> getShieldLevel() async {
+    final file = await _file('.shield_level');
+    if (!await file.exists()) return 'standard';
+    final value = (await file.readAsString()).trim();
+    return value == 'aggressive' ? 'aggressive' : 'standard';
+  }
+
+  static Future<void> setShieldLevel(String value) async {
+    final file = await _file('.shield_level');
+    await file.writeAsString(value);
+  }
+
+  static Future<bool> isTrackingParamStripEnabled() async {
+    final file = await _file('.shield_strip_tracking_params');
+    if (!await file.exists()) return true;
+    return (await file.readAsString()).trim() == 'true';
+  }
+
+  static Future<void> setTrackingParamStripEnabled(bool value) async {
+    final file = await _file('.shield_strip_tracking_params');
+    await file.writeAsString(value.toString());
+  }
+
+  static Future<bool> isFingerprintProtectionEnabled() async {
+    final file = await _file('.shield_fingerprint_protection');
+    if (!await file.exists()) return true;
+    return (await file.readAsString()).trim() == 'true';
+  }
+
+  static Future<void> setFingerprintProtectionEnabled(bool value) async {
+    final file = await _file('.shield_fingerprint_protection');
+    await file.writeAsString(value.toString());
+  }
+
+  static Future<int> getTotalBlockedCount() async {
+    final file = await _file('.shield_total_blocked_count');
+    if (!await file.exists()) return 0;
+    return int.tryParse((await file.readAsString()).trim()) ?? 0;
+  }
+
+  static Future<void> setTotalBlockedCount(int count) async {
+    final file = await _file('.shield_total_blocked_count');
+    await file.writeAsString(count.toString());
   }
 }

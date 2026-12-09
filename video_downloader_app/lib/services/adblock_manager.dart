@@ -5,6 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path_provider/path_provider.dart';
 
+/// Protection aggressiveness for Brave Shields.
+enum ShieldLevel { standard, aggressive }
+
 /// Represents a network rule from an AdBlock-compatible filter list.
 class AdBlockRule {
   AdBlockRule(this.rawRule)
@@ -363,12 +366,69 @@ class AdBlockManager {
     'amazon-adsystem.com',
   };
 
+  static const _aggressiveThirdPartyTrackerHosts = <String>{
+    'analytics.google.com',
+    'stats.wp.com',
+    'connect.facebook.net',
+    'bat.bing.com',
+    'snap.licdn.com',
+    'px.ads.linkedin.com',
+    'hotjar.com',
+    'mixpanel.com',
+    'segment.io',
+    'amplitude.com',
+    'clarity.ms',
+    'mc.yandex.ru',
+    'analytics.tiktok.com',
+  };
+
+  static const _aggressiveThirdPartyPathSnippets = <String>[
+    '/fbevents.js',
+    '/gtag/js',
+    '/gtm.js',
+    '/analytics.js',
+    '/pagead/',
+    '/collect?',
+    '/tr?id=',
+  ];
+
+  static const _trackingQueryParams = <String>{
+    'utm_source',
+    'utm_medium',
+    'utm_campaign',
+    'utm_term',
+    'utm_content',
+    'utm_id',
+    'utm_cid',
+    'fbclid',
+    'gclid',
+    'dclid',
+    'gbraid',
+    'wbraid',
+    'yclid',
+    'mc_cid',
+    'mc_eid',
+    'igshid',
+    'mkt_tok',
+    '_hsenc',
+    '_hsmi',
+    'msclkid',
+    'twclid',
+    'vero_id',
+    'oly_enc_id',
+    'oly_anon_id',
+    's_cid',
+    'ref_src',
+    'ref_url',
+  };
+
   static const _filterListUrls = [
     'https://easylist.to/easylist/easylist.txt',
     'https://easylist.to/easylist/easyprivacy.txt',
     'https://filters.adtidy.org/extension/ublock/filters/3.txt',
     'https://filters.adtidy.org/extension/ublock/filters/14.txt',
     'https://raw.githubusercontent.com/bigdargon/hostsVN/master/option/hosts-VN',
+    'https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext',
   ];
 
   final Dio _dio = Dio(
@@ -392,9 +452,14 @@ class AdBlockManager {
   final Map<String, String> _cssByHost = <String, String>{};
   List<ContentBlocker>? _cachedContentBlockers;
   Future<void>? _initializing;
+  DateTime? _lastUpdatedAt;
   bool _isInitialized = false;
 
   bool get isInitialized => _isInitialized;
+  int get networkRuleCount => _rules.length;
+  int get cosmeticRuleCount => _cosmeticRules.length;
+  int get blockedDomainCount => _blockedDomains.length + _hardcodedAdHosts.length;
+  DateTime? get lastUpdatedAt => _lastUpdatedAt;
 
   /// Backward-compatible global cosmetic CSS. Prefer [getAdBlockingCSSForHost].
   String getAdBlockingCSS() => getAdBlockingCSSForHost('');
@@ -643,7 +708,20 @@ class AdBlockManager {
     });
   }
 
-  Future<void> _initializeInternal() async {
+  /// Forces an immediate refresh of all filter lists, bypassing the 3-day cache TTL.
+  Future<void> forceUpdate() async {
+    final active = _initializing;
+    if (active != null) {
+      await active;
+    }
+    final future = _initializeInternal(forceRefresh: true);
+    _initializing = future;
+    await future.whenComplete(() {
+      if (identical(_initializing, future)) _initializing = null;
+    });
+  }
+
+  Future<void> _initializeInternal({bool forceRefresh = false}) async {
     final rules = <AdBlockRule>[];
     final cosmeticRules = <_CosmeticRule>[];
     final blockedDomains = <String>{};
@@ -653,7 +731,10 @@ class AdBlockManager {
 
     for (final url in _filterListUrls) {
       try {
-        final rulesText = await _downloadFilterList(url);
+        final rulesText = await _downloadFilterList(
+          url,
+          forceRefresh: forceRefresh,
+        );
         if (rulesText.isEmpty) continue;
         final parsed = await compute(_parseRulesInIsolate, rulesText);
         for (final rule in parsed.rules) {
@@ -679,10 +760,14 @@ class AdBlockManager {
     _rebuildNetworkIndex();
     _rebuildCosmeticIndex();
     _cachedContentBlockers = null;
+    _lastUpdatedAt = DateTime.now();
     _isInitialized = true;
   }
 
-  Future<String> _downloadFilterList(String url) async {
+  Future<String> _downloadFilterList(
+    String url, {
+    bool forceRefresh = false,
+  }) async {
     final dir = await getApplicationDocumentsDirectory();
     final uri = Uri.parse(url);
     final filename = uri.pathSegments.isEmpty
@@ -691,7 +776,7 @@ class AdBlockManager {
     final file = File('${dir.path}/$filename');
 
     try {
-      if (await file.exists()) {
+      if (!forceRefresh && await file.exists()) {
         final lastModified = await file.lastModified();
         if (DateTime.now().difference(lastModified) < const Duration(days: 3)) {
           return file.readAsString();
@@ -715,22 +800,29 @@ class AdBlockManager {
   ///
   /// The small built-in denylist stays available before downloaded lists finish
   /// initializing so a newly-created WebView is never completely unprotected.
-  bool shouldBlockRequest(String url, {String? pageHost}) => _evaluateBlocking(
+  bool shouldBlockRequest(
+    String url, {
+    String? pageHost,
+    ShieldLevel level = ShieldLevel.standard,
+  }) => _evaluateBlocking(
     url,
     pageHost: pageHost,
     isNavigation: false,
     isPopup: false,
+    level: level,
   );
 
   bool shouldBlockNavigation(
     String url, {
     String? pageHost,
     bool isPopup = false,
+    ShieldLevel level = ShieldLevel.standard,
   }) => _evaluateBlocking(
     url,
     pageHost: pageHost,
     isNavigation: true,
     isPopup: isPopup,
+    level: level,
   );
 
   bool _evaluateBlocking(
@@ -738,49 +830,180 @@ class AdBlockManager {
     String? pageHost,
     required bool isNavigation,
     required bool isPopup,
+    ShieldLevel level = ShieldLevel.standard,
   }) {
     final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
     if (host.isEmpty) return false;
     if (_matchesDomainSet(_hardcodedAdHosts, host)) return true;
-    if (!_isInitialized) return false;
 
-    // Exception rules must win before any downloaded block is considered.
-    if (_matchesDomainSet(_exceptionDomains, host) ||
-        _matchesOptionDomainMap(
-          _optionExceptionDomains,
-          host,
-          pageHost: pageHost,
-          isNavigation: isNavigation,
-          isPopup: isPopup,
-        ) ||
-        _matchesIndexedRules(
-          _indexedExceptionRules,
-          url,
-          host,
-          pageHost: pageHost,
-          isNavigation: isNavigation,
-          isPopup: isPopup,
-        )) {
+    // Exception rules must win before any downloaded or aggressive block is considered.
+    if (_isInitialized &&
+        (_matchesDomainSet(_exceptionDomains, host) ||
+            _matchesOptionDomainMap(
+              _optionExceptionDomains,
+              host,
+              pageHost: pageHost,
+              isNavigation: isNavigation,
+              isPopup: isPopup,
+            ) ||
+            _matchesIndexedRules(
+              _indexedExceptionRules,
+              url,
+              host,
+              pageHost: pageHost,
+              isNavigation: isNavigation,
+              isPopup: isPopup,
+            ))) {
       return false;
     }
-    if (_matchesDomainSet(_blockedDomains, host)) return true;
-    if (_matchesOptionDomainMap(
-      _optionBlockedDomains,
-      host,
-      pageHost: pageHost,
-      isNavigation: isNavigation,
-      isPopup: isPopup,
-    )) {
-      return true;
+
+    if (_isInitialized) {
+      if (_matchesDomainSet(_blockedDomains, host)) return true;
+      if (_matchesOptionDomainMap(
+        _optionBlockedDomains,
+        host,
+        pageHost: pageHost,
+        isNavigation: isNavigation,
+        isPopup: isPopup,
+      )) {
+        return true;
+      }
+      if (_matchesIndexedRules(
+        _indexedBlockRules,
+        url,
+        host,
+        pageHost: pageHost,
+        isNavigation: isNavigation,
+        isPopup: isPopup,
+      )) {
+        return true;
+      }
     }
-    return _matchesIndexedRules(
-      _indexedBlockRules,
-      url,
-      host,
-      pageHost: pageHost,
-      isNavigation: isNavigation,
-      isPopup: isPopup,
+
+    if (level == ShieldLevel.aggressive &&
+        pageHost != null &&
+        pageHost.trim().isNotEmpty &&
+        _isThirdPartyHost(host, pageHost)) {
+      if (_matchesDomainSet(_aggressiveThirdPartyTrackerHosts, host)) {
+        return true;
+      }
+      final urlLower = url.toLowerCase();
+      for (final snippet in _aggressiveThirdPartyPathSnippets) {
+        if (urlLower.contains(snippet)) return true;
+      }
+    }
+
+    return false;
+  }
+
+  /// Strips known ad-tech / analytics tracking query parameters (e.g. `fbclid`,
+  /// `gclid`, `utm_*`) while preserving functional parameters and fragments.
+  static ({String url, int strippedCount}) stripTrackingParamsWithCount(
+    String rawUrl,
+  ) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || uri.queryParametersAll.isEmpty) {
+      return (url: rawUrl, strippedCount: 0);
+    }
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') {
+      return (url: rawUrl, strippedCount: 0);
+    }
+
+    var removed = 0;
+    final kept = <String, List<String>>{};
+    for (final entry in uri.queryParametersAll.entries) {
+      if (_trackingQueryParams.contains(entry.key.toLowerCase())) {
+        removed += entry.value.isEmpty ? 1 : entry.value.length;
+      } else {
+        kept[entry.key] = entry.value;
+      }
+    }
+    if (removed == 0) {
+      return (url: rawUrl, strippedCount: 0);
+    }
+
+    final cleaned = Uri(
+      scheme: uri.scheme,
+      userInfo: uri.userInfo.isEmpty ? null : uri.userInfo,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: uri.path,
+      queryParameters: kept.isEmpty ? null : kept,
+      fragment: uri.hasFragment ? uri.fragment : null,
     );
+    return (url: cleaned.toString(), strippedCount: removed);
+  }
+
+  static String stripTrackingParams(String rawUrl) =>
+      stripTrackingParamsWithCount(rawUrl).url;
+
+  /// Builds an idempotent privacy & anti-fingerprinting JavaScript payload.
+  static String buildPrivacyProtectionScript({
+    required bool fingerprintProtection,
+    required bool aggressive,
+  }) {
+    return '''
+      (function() {
+        try {
+          Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', {
+            get: function() { return true; },
+            configurable: true
+          });
+        } catch (_) {}
+        try {
+          Object.defineProperty(Navigator.prototype, 'doNotTrack', {
+            get: function() { return '1'; },
+            configurable: true
+          });
+        } catch (_) {}
+        window.__vidkitFingerprintProtection = ${fingerprintProtection ? 'true' : 'false'};
+        if (window.__vidkitFingerprintProtection && !window.__vidkitFingerprintGuardInstalled) {
+          window.__vidkitFingerprintGuardInstalled = true;
+          try {
+            var origToDataURL = HTMLCanvasElement.prototype.toDataURL;
+            HTMLCanvasElement.prototype.toDataURL = function() {
+              try {
+                if (this.width > 0 && this.height > 0) {
+                  var ctx = this.getContext('2d');
+                  if (ctx) {
+                    var pixel = ctx.getImageData(0, 0, 1, 1);
+                    pixel.data[0] = pixel.data[0] ^ 1;
+                    ctx.putImageData(pixel, 0, 0);
+                  }
+                }
+              } catch (_) {}
+              return origToDataURL.apply(this, arguments);
+            };
+          } catch (_) {}
+          try {
+            Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', {
+              get: function() { return 4; },
+              configurable: true
+            });
+          } catch (_) {}
+          try {
+            Object.defineProperty(Navigator.prototype, 'deviceMemory', {
+              get: function() { return 4; },
+              configurable: true
+            });
+          } catch (_) {}
+        }
+        if (${aggressive ? 'true' : 'false'}) {
+          try {
+            var hasDialog = !!document.querySelector('[role="dialog"], dialog[open], [aria-modal="true"]');
+            if (!hasDialog) {
+              if (document.documentElement && document.documentElement.style.overflow === 'hidden') {
+                document.documentElement.style.overflow = '';
+              }
+              if (document.body && document.body.style.overflow === 'hidden') {
+                document.body.style.overflow = '';
+              }
+            }
+          } catch (_) {}
+        }
+      })();
+    ''';
   }
 
   static bool _matchesDomainSet(Set<String> domains, String host) {
@@ -981,6 +1204,7 @@ class AdBlockManager {
     _cssByHost.clear();
     _cachedContentBlockers = null;
     _initializing = null;
+    _lastUpdatedAt = null;
     _isInitialized = false;
   }
 }

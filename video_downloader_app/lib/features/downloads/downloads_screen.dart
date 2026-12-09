@@ -16,13 +16,14 @@ import 'package:video_downloader_app/features/settings/providers/subscription_pr
 import 'package:video_downloader_app/services/ad_service.dart';
 import 'package:video_downloader_app/services/clipboard_service.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
+import 'package:video_downloader_app/services/legal_compliance_service.dart';
 import 'package:video_downloader_app/services/social_features_service.dart';
 import 'package:video_downloader_app/theme/app_theme.dart';
 import 'package:video_downloader_app/l10n/app_localizations.dart';
 
 part 'download_item.dart';
 
-enum DownloadFilter { all, video, audio }
+enum DownloadFilter { all, video, audio, image }
 
 class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
@@ -144,6 +145,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         DownloadFilter.all => true,
         DownloadFilter.audio => d.mediaType == DownloadMediaType.audio,
         DownloadFilter.video => d.mediaType == DownloadMediaType.video,
+        DownloadFilter.image => d.mediaType == DownloadMediaType.image,
       };
     }).toList();
 
@@ -201,6 +203,11 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                 key: const ValueKey('downloads-filter-audio'),
                 value: DownloadFilter.audio,
                 child: Text(l10n.filesFilterAudio),
+              ),
+              PopupMenuItem(
+                key: const ValueKey('downloads-filter-image'),
+                value: DownloadFilter.image,
+                child: Text(l10n.filesFilterImage),
               ),
             ],
           ),
@@ -264,11 +271,14 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                     title: l10n.clipboardTitle,
                     sub: l10n.clipboardSub,
                     onTap: () async {
-                      final text = await ClipboardService.getClipboardText();
+                      final text = (await ClipboardService.getClipboardText())
+                          ?.trim();
                       final hasUrl =
                           text != null &&
                           text.isNotEmpty &&
-                          ClipboardService.hasVideoUrl(text);
+                          ClipboardService.hasVideoUrl(text) &&
+                          !LegalComplianceService.instance
+                              .shouldBlockNavigation(text);
                       if (!context.mounted) return;
                       Navigator.pushNamed(
                         context,
@@ -388,9 +398,13 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                           Text(
                             downloads.isNotEmpty
                                 ? l10n.filesFilteredEmpty(
-                                    _filterType == DownloadFilter.audio
-                                        ? l10n.filesFilterAudioName
-                                        : l10n.filesFilterVideoName,
+                                    switch (_filterType) {
+                                      DownloadFilter.audio =>
+                                        l10n.filesFilterAudioName,
+                                      DownloadFilter.image =>
+                                        l10n.filesFilterImageName,
+                                      _ => l10n.filesFilterVideoName,
+                                    },
                                   )
                                 : l10n.downloadsEmpty,
                             textAlign: TextAlign.center,
@@ -572,42 +586,73 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     return Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 8),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.0,
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      color: colorScheme.onSurfaceVariant,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              '$count',
-              style: TextStyle(
-                color: colorScheme.onSurfaceVariant,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const Spacer(),
           if (showClearAction)
-            TextButton.icon(
-              key: const ValueKey('downloads-clear-completed-button'),
-              onPressed: _clearCompletedDownloads,
-              icon: const Icon(Icons.clear_all, size: 16),
-              label: Text(l10n.downloadsClearCompletedAction),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                minimumSize: const Size(48, 40),
-              ),
+            Wrap(
+              spacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton.icon(
+                  key: const ValueKey('downloads-open-library-action'),
+                  onPressed: () {
+                    ref.read(tabIndexProvider.notifier).setIndex(2);
+                  },
+                  icon: const Icon(Icons.video_library_outlined, size: 16),
+                  label: Text(l10n.downloadsOpenLibraryAction),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(48, 40),
+                  ),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('downloads-clear-completed-button'),
+                  onPressed: _clearCompletedDownloads,
+                  icon: const Icon(Icons.clear_all, size: 16),
+                  label: Text(l10n.downloadsClearCompletedAction),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(48, 40),
+                  ),
+                ),
+              ],
             ),
         ],
       ),

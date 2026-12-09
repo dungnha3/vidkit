@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:video_downloader_app/features/browser/providers/adblock_provider.dart';
 import 'package:video_downloader_app/features/browser/widgets/running_downloads_progress_bar.dart';
+import 'package:video_downloader_app/features/browser/widgets/shields_panel_sheet.dart';
 import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/features/browser/providers/tabs_provider.dart';
 import 'package:video_downloader_app/features/browser/providers/bookmarks_provider.dart';
@@ -26,6 +28,7 @@ import 'package:video_downloader_app/features/settings/providers/subscription_pr
 import 'package:video_downloader_app/features/settings/providers/settings_providers.dart';
 import 'package:video_downloader_app/models/tab_instance.dart';
 import 'package:video_downloader_app/services/ad_service.dart';
+import 'package:video_downloader_app/services/adblock_manager.dart';
 import 'package:video_downloader_app/services/legal_compliance_service.dart';
 import 'package:video_downloader_app/models/extract_format.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
@@ -38,24 +41,8 @@ import 'package:video_downloader_app/theme/app_theme.dart';
 
 part 'browser_tabs.dart';
 
-bool _isAdBlockDisabledForHost(String host, List<String> disabledDomains) {
-  host = host.toLowerCase().trim();
-  if (host.isEmpty) return false;
-  if (host.startsWith('www.')) {
-    host = host.substring(4);
-  }
-  for (final disabled in disabledDomains) {
-    var d = disabled.toLowerCase().trim();
-    if (d.isEmpty) continue;
-    if (d.startsWith('www.')) {
-      d = d.substring(4);
-    }
-    if (host == d || host.endsWith('.$d') || d.endsWith('.$host')) {
-      return true;
-    }
-  }
-  return false;
-}
+bool _isAdBlockDisabledForHost(String host, List<String> disabledDomains) =>
+    isHostInShieldDomains(host, disabledDomains);
 
 bool _isSameSiteHost(String firstHost, String secondHost) {
   var a = firstHost.toLowerCase().trim();
@@ -428,6 +415,14 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
     await controller.evaluateJavascript(
       source: _popupGuardScript(isPopupBlockActiveForPage),
     );
+    if (isAdBlockActiveForPage) {
+      await controller.evaluateJavascript(
+        source: AdBlockManager.buildPrivacyProtectionScript(
+          fingerprintProtection: ref.read(fingerprintProtectionProvider),
+          aggressive: ref.read(shieldLevelProvider) == ShieldLevel.aggressive,
+        ),
+      );
+    }
 
     await controller.reload();
   }
@@ -464,6 +459,32 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
       previous,
       next,
     ) {
+      final controller = ref
+          .read(tabsProvider.notifier)
+          .getController(widget.tabId);
+      if (controller != null) {
+        _updateControllerAdBlockSettings(
+          controller,
+          ref.read(adBlockerEnabledProvider),
+          ref.read(adBlockDisabledDomainsProvider),
+        );
+      }
+    });
+
+    ref.listen<ShieldLevel>(shieldLevelProvider, (previous, next) {
+      final controller = ref
+          .read(tabsProvider.notifier)
+          .getController(widget.tabId);
+      if (controller != null) {
+        _updateControllerAdBlockSettings(
+          controller,
+          ref.read(adBlockerEnabledProvider),
+          ref.read(adBlockDisabledDomainsProvider),
+        );
+      }
+    });
+
+    ref.listen<bool>(fingerprintProtectionProvider, (previous, next) {
       final controller = ref
           .read(tabsProvider.notifier)
           .getController(widget.tabId);
@@ -545,6 +566,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                 ref
                     .read(tabsProvider.notifier)
                     .incrementBlockedCount(widget.tabId);
+                ref.read(totalBlockedCountProvider.notifier).increment();
                 return null;
               },
             );
@@ -558,6 +580,12 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                   final resourceType = args.length > 1 && args[1] is String
                       ? args[1] as String
                       : '';
+                  final videoWidth = args.length > 2 && args[2] is num
+                      ? (args[2] as num).toInt()
+                      : null;
+                  final videoHeight = args.length > 3 && args[3] is num
+                      ? (args[3] as num).toInt()
+                      : null;
                   if (videoUrl.isNotEmpty &&
                       !videoUrl.startsWith('blob:') &&
                       !videoUrl.startsWith('data:')) {
@@ -573,6 +601,8 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                           videoUrl,
                           resourceType: resourceType,
                           pageUrl: tabIndex == -1 ? '' : tabs[tabIndex].url,
+                          videoWidth: videoWidth,
+                          videoHeight: videoHeight,
                         );
                       } on NetworkDestinationException {
                         // Ignore media candidates targeting local/private networks.
@@ -648,6 +678,13 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                   await controller.injectCSSCode(source: css);
                 }
               }
+              await controller.evaluateJavascript(
+                source: AdBlockManager.buildPrivacyProtectionScript(
+                  fingerprintProtection: ref.read(fingerprintProtectionProvider),
+                  aggressive:
+                      ref.read(shieldLevelProvider) == ShieldLevel.aggressive,
+                ),
+              );
             }
             await controller.evaluateJavascript(
               source: _popupGuardScript(livePopupBlockActive),
@@ -657,28 +694,36 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             await controller.evaluateJavascript(
               source: '''
               (function() {
+                function reportVideo(v, url) {
+                  if (url && !url.startsWith('blob:') && !url.startsWith('data:')) {
+                    window.flutter_inappwebview.callHandler(
+                      'onVideoDetected',
+                      url,
+                      'media',
+                      v ? (v.videoWidth || 0) : 0,
+                      v ? (v.videoHeight || 0) : 0
+                    );
+                  }
+                }
                 function scanVideos() {
                   document.querySelectorAll('video').forEach(function(v) {
                     var src = v.currentSrc || v.src;
-                    if (src && !src.startsWith('blob:') && !src.startsWith('data:')) {
-                      window.flutter_inappwebview.callHandler('onVideoDetected', src, 'media');
-                    }
-                    
+                    reportVideo(v, src);
+
                     if (!v.hasVideoPlayListener) {
                       v.hasVideoPlayListener = true;
+                      v.addEventListener('loadedmetadata', function() {
+                        reportVideo(v, v.currentSrc || v.src);
+                      });
                       v.addEventListener('play', function() {
-                        var pSrc = v.currentSrc || v.src;
-                        if (pSrc && !pSrc.startsWith('blob:') && !pSrc.startsWith('data:')) {
-                          window.flutter_inappwebview.callHandler('onVideoDetected', pSrc, 'media');
-                        }
+                        reportVideo(v, v.currentSrc || v.src);
                       });
                     }
                   });
 
                   document.querySelectorAll('video source').forEach(function(s) {
-                    if (s.src && !s.src.startsWith('blob:') && !s.src.startsWith('data:')) {
-                      window.flutter_inappwebview.callHandler('onVideoDetected', s.src, 'media');
-                    }
+                    var parentVideo = s.closest ? s.closest('video') : s.parentElement;
+                    reportVideo(parentVideo, s.src);
                   });
                 }
 
@@ -743,6 +788,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                       targetUrl,
                       pageHost: pageHost,
                       isPopup: true,
+                      level: ref.read(shieldLevelProvider),
                     );
             final isPopupBlockActive = _isPopupBlockActiveForHost(pageHost);
             final outcome = evaluateCreateWindowPolicy(
@@ -775,6 +821,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
               ref
                   .read(tabsProvider.notifier)
                   .incrementBlockedCount(widget.tabId);
+              ref.read(totalBlockedCountProvider.notifier).increment();
             }
             return false;
           },
@@ -830,6 +877,7 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                 url,
                 pageHost: pageHost,
                 isPopup: !isMainFrame,
+                level: ref.read(shieldLevelProvider),
               )) {
                 if (isMainFrame) {
                   await _rollbackNavigation(controller);
@@ -837,7 +885,27 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
                 ref
                     .read(tabsProvider.notifier)
                     .incrementBlockedCount(widget.tabId);
+                ref.read(totalBlockedCountProvider.notifier).increment();
                 return NavigationActionPolicy.CANCEL;
+              }
+              if (isMainFrame && ref.read(trackingParamStripProvider)) {
+                final cleaned = AdBlockManager.stripTrackingParamsWithCount(
+                  url,
+                );
+                if (cleaned.strippedCount > 0 && cleaned.url != url) {
+                  for (var i = 0; i < cleaned.strippedCount; i++) {
+                    ref
+                        .read(tabsProvider.notifier)
+                        .incrementBlockedCount(widget.tabId);
+                  }
+                  ref
+                      .read(totalBlockedCountProvider.notifier)
+                      .increment(cleaned.strippedCount);
+                  await controller.loadUrl(
+                    urlRequest: URLRequest(url: WebUri(cleaned.url)),
+                  );
+                  return NavigationActionPolicy.CANCEL;
+                }
               }
             }
 
@@ -919,12 +987,17 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
       // safely. Video chunks are skipped to keep playback smooth.
       if (isAdBlockActiveForPage) {
         final adBlockManager = ref.read(adBlockManagerProvider);
-        if (adBlockManager.shouldBlockRequest(url, pageHost: pageHost)) {
+        if (adBlockManager.shouldBlockRequest(
+          url,
+          pageHost: pageHost,
+          level: ref.read(shieldLevelProvider),
+        )) {
           final host = Uri.tryParse(url)?.host ?? 'unknown';
           debugPrint('🚫 AdBlock blocked request from host: $host');
           // Increment blocked count silently
           Future.microtask(() {
             ref.read(tabsProvider.notifier).incrementBlockedCount(widget.tabId);
+            ref.read(totalBlockedCountProvider.notifier).increment();
           });
           return WebResourceResponse(
             contentType: 'text/plain',
@@ -956,6 +1029,8 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
     String resourceType = '',
     String pageUrl = '',
     Map<String, String>? requestHeaders,
+    int? videoWidth,
+    int? videoHeight,
   }) {
     final added = ref
         .read(detectedMediaProvider.notifier)
@@ -979,6 +1054,8 @@ class _BrowserViewState extends ConsumerState<BrowserView> {
             url: videoUrl,
             pageUrl: pageUrl,
             requestHeaders: sanitized,
+            videoWidth: videoWidth,
+            videoHeight: videoHeight,
           );
     }
     if (added) {

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:video_downloader_app/features/browser/providers/browser_providers.dart';
 import 'package:video_downloader_app/models/extract_format.dart';
 import 'package:video_downloader_app/services/feature_gate.dart';
 import 'package:video_downloader_app/services/direct_media_policy.dart';
@@ -36,9 +37,11 @@ class PasteLinkController extends ValueNotifier<PasteLinkState> {
   PasteLinkController() : super(const PasteLinkState());
 
   var _generation = 0;
+  final Map<String, ({int width, int height})> _videoDimensions = {};
 
   int beginResolution(String pageUrl) {
     final session = ++_generation;
+    _videoDimensions.clear();
     value = PasteLinkState(
       status: PasteLinkStatus.resolving,
       pageUrl: _normalizePageUrl(pageUrl),
@@ -48,6 +51,7 @@ class PasteLinkController extends ValueNotifier<PasteLinkState> {
 
   int beginPage(String pageUrl) {
     final session = ++_generation;
+    _videoDimensions.clear();
     value = PasteLinkState(
       status: PasteLinkStatus.previewReady,
       pageUrl: _normalizePageUrl(pageUrl),
@@ -87,17 +91,35 @@ class PasteLinkController extends ValueNotifier<PasteLinkState> {
     String? pageUrl,
     String contentType = '',
     String resourceType = '',
+    int? videoWidth,
+    int? videoHeight,
   }) {
     if (!_ownsOptional(session, pageUrl) ||
         value.status == PasteLinkStatus.downloadStarted) {
       return;
     }
     if (!isDownloadableMediaUrl(
-          url,
-          contentType: contentType,
-          resourceType: resourceType,
-        ) ||
-        value.mediaUrls.contains(url)) {
+      url,
+      contentType: contentType,
+      resourceType: resourceType,
+    )) {
+      return;
+    }
+
+    var dimensionsUpdated = false;
+    if (videoWidth != null &&
+        videoHeight != null &&
+        videoWidth > 0 &&
+        videoHeight > 0) {
+      final nextDims = (width: videoWidth, height: videoHeight);
+      if (_videoDimensions[url] != nextDims) {
+        _videoDimensions[url] = nextDims;
+        dimensionsUpdated = true;
+      }
+    }
+
+    final alreadyPresent = value.mediaUrls.contains(url);
+    if (alreadyPresent && !dimensionsUpdated) {
       return;
     }
 
@@ -106,7 +128,7 @@ class PasteLinkController extends ValueNotifier<PasteLinkState> {
       pageUrl: value.pageUrl,
       title: value.title,
       thumbnailUrl: value.thumbnailUrl,
-      mediaUrls: [...value.mediaUrls, url],
+      mediaUrls: alreadyPresent ? value.mediaUrls : [...value.mediaUrls, url],
     );
   }
 
@@ -156,6 +178,7 @@ class PasteLinkController extends ValueNotifier<PasteLinkState> {
 
   void invalidate() {
     _generation++;
+    _videoDimensions.clear();
     value = const PasteLinkState();
   }
 
@@ -169,12 +192,17 @@ class PasteLinkController extends ValueNotifier<PasteLinkState> {
   List<ExtractFormat> get formats => value.mediaUrls
       .map(
         (url) {
+          final dims = _videoDimensions[url];
+          final decodedQuality = DetectedMediaReplayContext.qualityFromDimensions(
+            dims?.width,
+            dims?.height,
+          );
           final hint = FeatureGate.inferQualityFromUrl(url);
           final pageUri = Uri.tryParse(value.pageUrl);
           return ExtractFormat(
-            quality: hint,
-            isAuthoritative: false,
-            displayHint: hint,
+            quality: decodedQuality ?? hint,
+            isAuthoritative: decodedQuality != null,
+            displayHint: decodedQuality ?? hint,
             ext: _extensionFor(url),
             url: url,
             size: null,
